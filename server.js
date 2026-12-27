@@ -1,0 +1,2417 @@
+const express = require("express");
+const http = require("http");
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const { WebSocketServer } = require("ws");
+const esbuild = require("esbuild");
+
+const PORT = process.env.PORT || 3000;
+const CONFIG_PATH = path.join(__dirname, "config.json");
+const DATA_PATH = path.join(__dirname, "players_data.json");
+const STATS_PATH = path.join(__dirname, "server_stats.json");
+const BGM_DIR = path.join(__dirname, "bgm");
+const UPSTASH_PLAYERS_KEY = "sansan_garden_players_v1";
+const UPSTASH_STATS_KEY = "sansan_garden_server_v2";
+
+const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
+const round1 = (n) => Math.round(n * 10) / 10;
+const round2 = (n) => Math.round(n * 100) / 100;
+
+let localConfig = {};
+if (fs.existsSync(CONFIG_PATH)) {
+  try { localConfig = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8")); } catch (e) {}
+}
+const discordConfig = {
+  DISCORD_CLIENT_ID: cleanEnv(process.env.DISCORD_CLIENT_ID || localConfig.DISCORD_CLIENT_ID),
+  DISCORD_CLIENT_SECRET: cleanEnv(process.env.DISCORD_CLIENT_SECRET || localConfig.DISCORD_CLIENT_SECRET),
+};
+const upstashConfig = {
+  url: cleanEnv(process.env.UPSTASH_REDIS_REST_URL || localConfig.UPSTASH_REDIS_REST_URL).replace(/\/+$/, ""),
+  token: cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN || localConfig.UPSTASH_REDIS_REST_TOKEN),
+};
+const useUpstash = Boolean(upstashConfig.url && upstashConfig.token);
+
+async function upstashCommand(cmd) {
+  const resp = await fetch(upstashConfig.url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${upstashConfig.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(cmd),
+  });
+  const data = await resp.json();
+  if (!resp.ok || data.error) throw new Error(data.error || `HTTP ${resp.status}`);
+  return data.result;
+}
+
+const app = express();
+app.use(express.json());
+app.use("/bgm", express.static(BGM_DIR));
+app.use("/.proxy/bgm", express.static(BGM_DIR));
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server });
+
+let discordSdkBundle = "";
+try {
+  const built = esbuild.buildSync({
+    stdin: { contents: 'export { DiscordSDK } from "@discord/embedded-app-sdk";', resolveDir: __dirname, loader: "js" },
+    bundle: true, format: "iife", globalName: "DiscordAppSdk", write: false,
+  });
+  discordSdkBundle = built.outputFiles[0].text;
+} catch (e) {}
+
+app.get(["/", "/.proxy", "/.proxy/"], (req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get(["/discord-sdk.js", "/.proxy/discord-sdk.js"], (req, res) => res.type("application/javascript").send(discordSdkBundle));
+
+const pendingAuth = new Map();
+app.post(["/api/token", "/.proxy/api/token"], async (req, res) => {
+  const code = req.body && req.body.code;
+  if (!code) return res.status(400).json({ error: "認証コードがありません" });
+  const { DISCORD_CLIENT_ID: clientId, DISCORD_CLIENT_SECRET: clientSecret } = discordConfig;
+  if (!clientId || !clientSecret || clientSecret.includes("ここに")) {
+    return res.status(500).json({ error: "DISCORD_CLIENT_ID / SECRET が未設定です" });
+  }
+  try {
+    const tokenResp = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "authorization_code", code: String(code) }),
+    });
+    const tokenData = await tokenResp.json();
+    if (!tokenResp.ok || !tokenData.access_token) return res.status(400).json({ error: tokenData.error_description || "トークン交換失敗" });
+    const userResp = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${tokenData.access_token}` } });
+    const userData = await userResp.json();
+    if (!userResp.ok || !userData.id) return res.status(400).json({ error: "ユーザー情報取得失敗" });
+    const discordId = `dc_${userData.id}`;
+    const displayName = String(userData.global_name || userData.username || "Discordユーザー").trim().slice(0, 12);
+    const authToken = crypto.randomBytes(24).toString("hex");
+    pendingAuth.set(authToken, { id: discordId, name: displayName, expiresAt: Date.now() + 300000 });
+    res.json({ access_token: tokenData.access_token, authToken, user: { id: discordId, name: displayName } });
+  } catch (err) {
+    res.status(500).json({ error: "Discord通信エラー" });
+  }
+});
+
+// --- ゲーム定数 ---
+const BETTING_SEC = 30.0;
+const JPC_PREP_SEC = 33.0;          // JPCベットタイム33秒
+const JPC_RESULT_SEC = 25.0;        // JP当選時の紙吹雪＆待機25秒
+const PERFECT_HOLD_SEC = 4.5;
+const RESULT_SEC = 13.0;
+const HIT_FLASH_SEC = 5.0;          // 入賞ポケット5秒間高速点滅
+const INNER_DELAY_SEC = 5.0;        // 内周発射までの5秒遅延
+const OUTER_DELAY_SEC = 5.0;        // ベット後・ズームアウト完了後の5秒遅延
+const ZOOM_OUT_SEC = 0.9;           // 内周→外周ズームアウト完了待ち
+const REVIVAL_SILENCE_SEC = 5.0;    // 10球以内OUT後の5秒沈黙（煽り演出）
+const LAUNCH_PAUSE_SEC = 0.65;      // 通常回収後の短いリフト間合い
+
+const MAX_BALLS = 50;
+const INITIAL_MEDALS = 1000;
+const MIN_BET = 10;
+const MAX_BET = 1000;
+const ALLOWED_ADD_BETS = [10, 100, 1000];
+const RECOVERY_THRESHOLD = 100;     // 100枚未満で自然回復
+const RECOVERY_AMOUNT = 10;         // 30秒ごとに10枚回復
+const RECOVERY_INTERVAL_MS = 30000;
+
+const MAX_JP_STEPS = 10;
+const JPC_ENTRY_STEPS = 5;
+const BINGO_DOUBLE_OPEN_RATE = 0.18;
+const PO_WINDOW_CAP = 20000;
+
+// バルーン特殊列出現率（JPバルーンは100球4個ペース校正のため6%/層）
+const BALLOON_JP_COL_RATE = 0.06;   // 稀に配当の代わりにJPバルーン出現（6%）
+const BALLOON_PAIR_COL_RATE = 0.14; // 稀に2色バルーンが1列だけ出現（14%）
+
+// JPステップ部門別の達成しきい値（1ゲーム最大2個：積立1＋運ゲー1 / 4ゲーム計最大8個）
+const STEP_TARGETS = {
+  balloonStockStage: 7,     // ステージ7到達（NEXT 6回突破）
+  bingoStockCellsA: 17,     // Type A: FREE込み17マス開放
+  bingoStockCellsB: 18,     // Type B: FREE込み18マス開放
+  bingoLuckLinesA: 1,       // Type A: ⭐2個両方開放＆1LINE以上
+  bingoLuckLinesB: 2,       // Type B: ⭐2個両方開放＆2LINE以上
+  towerSingleStock: 8,      // 1色タワー: 8段到達
+  towerSingleLuckCombo: 3,  // 1色タワー: 外周単色3連続HIT
+  towerPairStockSum: 13,    // 2色タワー: 構成2色の合計13段到達
+  baccaratStockUpdates: 13, // P/B: 選択陣営13回更新
+  baccaratDrawStockBall: 31,// DRAW: 第31球到達
+};
+
+// 各ゲームのJPステップ獲得条件（互換1行テキスト＋積立/運ゲー構造化テキスト）
+const JP_STEP_CONDITIONS = {
+  balloon:  "⭐【積立】St.7到達で+1 ／ 【運】JPバルーン破壊で+1（各1回/R）",
+  bingo:    "⭐【積立】17(A)/18(B)マス開放で+1 ／ 【運】⭐2個開放＆1(A)/2(B)LINEで+1（各1回/R）",
+  tower:    "⭐【積立】8段(ペア合算13段)で+1 ／ 【運】外周3連続(ペア1段)で+1（各1回/R）",
+  baccarat: "⭐【積立】13回更新(D:31球)で+1 ／ 【運】ファイブ成立orフォー以上勝利(D:両フル以上引分)で+1（各1回/R）",
+};
+const JP_STEP_DETAIL = {
+  balloon:  { stock: "ステージ7到達で +1", luck: "JPバルーン破壊で +1" },
+  bingo:    { stock: "FREE含み17(A)/18(B)マス開放で +1", luck: "⭐2個両方開放＆1(A)/2(B)LINE以上で +1" },
+  tower:    { stock: "1色:8段到達 / ペア:2色合計13段で +1", luck: "1色:外周単色3連続 / ペア:直撃1段で +1" },
+  baccarat: { stock: "P/B:13回更新 / D:31球到達で +1", luck: "P/B:ファイブ成立 or フォー以上勝利 / D:ファイブ or 両フル以上DRAWで +1" },
+};
+
+const SUITS = ["sun", "drop", "leaf", "flower"];
+const SUIT_INFO = {
+  sun:     { name: "太陽",             emoji: "☀️" },
+  drop:    { name: "しずく",           emoji: "💧" },
+  leaf:    { name: "わかば",           emoji: "🌿" },
+  flower:  { name: "はなびら",         emoji: "🌸" },
+  special: { name: "スペシャルタイム", emoji: "🌈" },
+  out:     { name: "枯れ葉OUT",        emoji: "🍂" },
+};
+
+const TWO_SUIT_PAIRS = [
+  { id: "sun_drop",    suits: ["sun", "drop"],     emoji: "☀️💧", label: "太陽＆しずく 同時HIT！",   color: "#2980b9" },
+  { id: "sun_leaf",    suits: ["sun", "leaf"],     emoji: "☀️🌿", label: "太陽＆わかば 同時HIT！",   color: "#27ae60" },
+  { id: "sun_flower",  suits: ["sun", "flower"],   emoji: "☀️🌸", label: "太陽＆はなびら 同時HIT！", color: "#c0392b" },
+  { id: "drop_leaf",   suits: ["drop", "leaf"],    emoji: "💧🌿", label: "しずく＆わかば 同時HIT！", color: "#16a085" },
+  { id: "drop_flower", suits: ["drop", "flower"],  emoji: "💧🌸", label: "しずく＆はなびら 同時HIT！", color: "#8e44ad" },
+  { id: "leaf_flower", suits: ["leaf", "flower"],  emoji: "🌿🌸", label: "わかば＆はなびら 同時HIT！", color: "#e84393" },
+];
+const PAIR_IDS = TWO_SUIT_PAIRS.map((p) => p.id);
+const PAIR_BY_ID = Object.fromEntries(TWO_SUIT_PAIRS.map((p) => [p.id, p]));
+
+const SP_VARIANTS = {
+  hidden: { id: "sp_hidden", emoji: "❓SP",  label: "SP枠",               color: "#d4a64a" },
+  mult10: { id: "sp_m10",    multAdd: 0.1,  emoji: "+10%",  label: "配当 +10% UP！",      color: "#d35400" },
+  mult50: { id: "sp_m50",    multAdd: 0.5,  emoji: "+50%",  label: "配当 +50% 大UP！",    color: "#f39c12" },
+  jpc:    { id: "sp_jpc",    isJpc: true,   emoji: "🌟JPC", label: "🌟 JP Chance 突入！！", color: "#ff5e57" },
+};
+
+const OUTER_PATTERNS = [
+  { name: "配列A", pockets: ["sun","drop","leaf","flower","special","sun","drop","leaf","flower","out","sun","drop","leaf","flower","special","sun","drop","leaf","flower","out"] },
+  { name: "配列B", pockets: ["sun","sun","drop","drop","special","leaf","leaf","flower","flower","out","sun","drop","leaf","flower","special","flower","leaf","drop","sun","out"] },
+  { name: "配列C", pockets: ["out","special","sun","leaf","drop","flower","sun","flower","drop","leaf","special","out","flower","sun","leaf","drop","flower","drop","sun","leaf"] },
+];
+
+const REVIVAL_OUTER_POCKETS = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? "rev_ok" : "rev_ng"));
+const JPC_OUTER_POCKETS = [1,2,3,4,5,6,7,8,9,10,1,2,3,4,5,6,7,8,9,10].map((n) => `st_${n}`);
+
+// JPC内周：7ポケット（MISS×4・JP×2・JP 2倍×1）
+const JPC_INNER_POCKETS = [
+  { id: "jp2x", isJp: true,  jpMult: 2, emoji: "👑JP×2", color: "#ff9f43" },
+  { id: "m1",   isJp: false, jpMult: 0, emoji: "MISS",  color: "#4b5563" },
+  { id: "jp1",  isJp: true,  jpMult: 1, emoji: "👑JP",   color: "#f1c40f" },
+  { id: "m2",   isJp: false, jpMult: 0, emoji: "MISS",  color: "#4b5563" },
+  { id: "m3",   isJp: false, jpMult: 0, emoji: "MISS",  color: "#4b5563" },
+  { id: "jp2",  isJp: true,  jpMult: 1, emoji: "👑JP",   color: "#f1c40f" },
+  { id: "m4",   isJp: false, jpMult: 0, emoji: "MISS",  color: "#4b5563" },
+];
+
+const RC_ITEM = {
+  p100: { multAdd: 1.0, emoji: "+100%", label: "復活＆配当 +100% 大UP！！", color: "#f1c40f" },
+  p50:  { multAdd: 0.5, emoji: "+50%",  label: "復活＆配当 +50% UP！",      color: "#e67e22" },
+  p10:  { multAdd: 0.1, emoji: "+10%",  label: "復活＆配当 +10% UP！",      color: "#16a085" },
+  miss: { multAdd: 0.0, emoji: "MISS",  label: "上乗せなし（復活再開！）",   color: "#576574" },
+};
+const REVIVAL_CONTINUE_PATTERNS = [
+  ["p100","p10","miss","p50","p10","miss","p10","miss"],
+  ["p100","p50","p10","miss","p50","p10","miss","miss"],
+  ["p100","miss","p10","p50","miss","p10","p10","miss"],
+  ["p50","p100","miss","p10","miss","p50","miss","p10"],
+].map((arr, pIdx) => arr.map((k, i) => ({ id: `rc_${pIdx}_${i}`, ...RC_ITEM[k] })));
+
+const RR_ITEM = {
+  r20:  { retMult: 2.0, emoji: "×2.0", label: "BETの2.0倍 返還！！", color: "#f1c40f" },
+  r10:  { retMult: 1.0, emoji: "×1.0", label: "BETの1.0倍 返還！",   color: "#2ecc71" },
+  r05:  { retMult: 0.5, emoji: "×0.5", label: "BETの0.5倍 返還！",   color: "#3498db" },
+  miss: { retMult: 0.0, emoji: "MISS", label: "返還なし（MISS）",    color: "#576574" },
+};
+const REVIVAL_RETURN_PATTERNS = [
+  ["r20","r05","miss","r10","r05","miss","r10","r05"],
+  ["r20","r10","r05","miss","r10","r05","miss","miss"],
+  ["r20","miss","r10","r05","miss","r10","r05","r05"],
+  ["r10","r20","miss","r05","r05","r10","miss","miss"],
+].map((arr, pIdx) => arr.map((k, i) => ({ id: `rr_${pIdx}_${i}`, ...RR_ITEM[k] })));
+
+// --- P/O 96.0% 校正済み配当テーブル ---
+function calcTowerSingleRate(steps) {
+  const t = [0, 0.05, 0.20, 0.40, 0.65, 0.95, 1.30, 1.75, 2.25, 2.80, 3.45];
+  return steps < t.length ? t[steps] : round2(3.45 + (steps - 10) * 0.75);
+}
+function calcTowerPairRate(steps) {
+  const t = [0, 3.0, 12.0, 32.0, 80.0];
+  return steps < t.length ? t[steps] : round2(80.0 + (steps - 4) * 50.0);
+}
+const BINGO_RATE_TABLE_A = [0, 1.0, 2.0, 4.0, 7.0, 11.5, 17.5, 25.0, 34.0, 45.0, 60.0, 80.0, 110.0];
+const BINGO_RATE_TABLE_B = [0, 0.5, 1.0, 2.0, 3.5, 5.5, 8.5, 12.0, 17.0, 23.0, 32.0, 45.0, 65.0];
+function calcBingoLineRate(lines, type = "A") {
+  const tbl = type === "B" ? BINGO_RATE_TABLE_B : BINGO_RATE_TABLE_A;
+  return tbl[Math.max(0, Math.min(12, lines))];
+}
+
+const BINGO_SUIT_RANGES = { sun: { min: 1, max: 14 }, drop: { min: 15, max: 28 }, leaf: { min: 29, max: 42 }, flower: { min: 43, max: 55 } };
+const getBingoNumSuit = (n) => (n <= 14 ? "sun" : n <= 28 ? "drop" : n <= 42 ? "leaf" : "flower");
+const BINGO_LINES = [
+  [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+  [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+  [0,6,12,18,24],[4,8,12,16,20],
+];
+
+// --- 物理＆回収ゲート定数 ---
+const CX = 240, CY = 240;
+const R_OUTER_WALL = 224, R_OUTER_POCKET_RING = 152, OUTER_POCKET_R = 16.5, R_MID_WALL = 114;
+const R_INNER_WALL = 104, R_INNER_POCKET_RING = 58, INNER_POCKET_R = 15.0, R_HUB = 22, BALL_R = 9;
+const OUTER_OMEGA = 0.013;
+const INNER_OMEGA = -0.020;
+const COLLECTION_ANGLE = Math.PI / 2;
+
+function pickBallStickDuration() {
+  const r = Math.random();
+  if (r < 0.28) return 5.0 + Math.random() * 4.5;
+  if (r < 0.68) return 9.5 + Math.random() * 6.0;
+  if (r < 0.88) return 15.5 + Math.random() * 7.5;
+  return 23.0 + Math.random() * 7.0;
+}
+
+// --- 永続データ＆ステーション着席管理 ---
+const players = new Map();
+const stationSeats = new Map();
+const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0 };
+let guestCounter = 1, saveTimer = null, isSaving = false, savePending = false;
+
+function recordPoStat(inDelta, outDelta) {
+  if (inDelta > 0) serverStats.recentIn += inDelta;
+  if (outDelta > 0) serverStats.recentOut += outDelta;
+  if (serverStats.recentIn > PO_WINDOW_CAP) {
+    const ratio = PO_WINDOW_CAP / serverStats.recentIn;
+    serverStats.recentIn = Math.round(serverStats.recentIn * ratio);
+    serverStats.recentOut = Math.round(serverStats.recentOut * ratio);
+  }
+}
+
+function assignStationToPlayer(playerId) {
+  for (const [stNo, pid] of stationSeats.entries()) {
+    if (pid === playerId) return stNo;
+  }
+  const freeSeats = [];
+  for (let i = 1; i <= 10; i++) {
+    if (!stationSeats.has(i)) freeSeats.push(i);
+  }
+  if (freeSeats.length > 0) {
+    const picked = freeSeats[Math.floor(Math.random() * freeSeats.length)];
+    stationSeats.set(picked, playerId);
+    return picked;
+  }
+  return Math.floor(Math.random() * 10) + 1;
+}
+
+function releaseStationIfDisconnected(playerId) {
+  for (const c of wss.clients) {
+    if (c.readyState === 1 && c.playerId === playerId) return;
+  }
+  for (const [stNo, pid] of stationSeats.entries()) {
+    if (pid === playerId) stationSeats.delete(stNo);
+  }
+}
+
+function restorePlayersFromObject(raw) {
+  let count = 0;
+  if (raw && typeof raw === "object") {
+    for (const [id, d] of Object.entries(raw)) {
+      if (d && typeof d.medals === "number") {
+        const steps = Math.max(0, Math.min(MAX_JP_STEPS, Math.floor(Number(d.jpSteps) || 0)));
+        players.set(id, {
+          id, name: String(d.name || "プレイヤー").slice(0, 12),
+          medals: Math.max(0, Math.floor(d.medals)),
+          isDiscord: Boolean(d.isDiscord),
+          jpSteps: steps,
+          jpValue: steps > 0 ? Math.max(0, Math.floor(Number(d.jpValue) || 0)) : 0,
+          stationNo: null,
+          bingoType: "A",
+          balloonType: "A",
+          lastRoundBets: null,
+          jpcEnteredThisRound: false,
+        });
+        count++;
+      }
+    }
+  }
+  guestCounter = count + 1;
+  return count;
+}
+
+function restoreStatsFromObject(raw) {
+  if (!raw || typeof raw !== "object") return;
+  if (typeof raw.recentIn === "number") serverStats.recentIn = Math.max(0, Math.min(PO_WINDOW_CAP, raw.recentIn));
+  if (typeof raw.recentOut === "number") serverStats.recentOut = Math.max(0, raw.recentOut);
+  if (typeof raw.ballsSinceLastJpc === "number") serverStats.ballsSinceLastJpc = Math.max(0, Math.floor(raw.ballsSinceLastJpc));
+}
+
+async function loadAllData() {
+  if (useUpstash) {
+    try {
+      const pRes = await upstashCommand(["GET", UPSTASH_PLAYERS_KEY]);
+      if (pRes) restorePlayersFromObject(typeof pRes === "string" ? JSON.parse(pRes) : pRes);
+      const sRes = await upstashCommand(["GET", UPSTASH_STATS_KEY]);
+      if (sRes) restoreStatsFromObject(typeof sRes === "string" ? JSON.parse(sRes) : sRes);
+      console.log(`☁️ Upstash読込完了（${players.size}人分）`);
+      return;
+    } catch (e) { console.error("⚠️ Upstash読込エラー:", e.message); }
+  }
+  if (fs.existsSync(DATA_PATH)) try { restorePlayersFromObject(JSON.parse(fs.readFileSync(DATA_PATH, "utf8"))); } catch (e) {}
+  if (fs.existsSync(STATS_PATH)) try { restoreStatsFromObject(JSON.parse(fs.readFileSync(STATS_PATH, "utf8"))); } catch (e) {}
+}
+
+async function saveAllDataNow() {
+  if (isSaving) { savePending = true; return; }
+  isSaving = true;
+  try {
+    do {
+      savePending = false;
+      const pObj = {};
+      for (const [id, p] of players.entries()) {
+        pObj[id] = {
+          name: p.name,
+          medals: p.medals,
+          isDiscord: Boolean(p.isDiscord),
+          jpSteps: p.jpSteps || 0,
+          jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0,
+        };
+      }
+      const pStr = JSON.stringify(pObj);
+      const sStr = JSON.stringify({
+        recentIn: serverStats.recentIn,
+        recentOut: serverStats.recentOut,
+        ballsSinceLastJpc: serverStats.ballsSinceLastJpc,
+      });
+      if (useUpstash) {
+        try {
+          await upstashCommand(["SET", UPSTASH_PLAYERS_KEY, pStr]);
+          await upstashCommand(["SET", UPSTASH_STATS_KEY, sStr]);
+        } catch (e) { console.error("⚠️ Upstash保存エラー:", e.message); }
+      } else {
+        try { fs.writeFileSync(DATA_PATH, JSON.stringify(pObj, null, 2), "utf8"); fs.writeFileSync(STATS_PATH, sStr, "utf8"); } catch (e) {}
+      }
+    } while (savePending);
+  } finally { isSaving = false; }
+}
+const scheduleSaveAll = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveAllDataNow(), 300); };
+
+// --- メダル自然回復（100枚未満のオンラインプレイヤーへ30秒ごとに+10枚） ---
+setInterval(() => {
+  let recoveredAny = false;
+  const seen = new Set();
+  for (const c of wss.clients) {
+    if (c.readyState !== 1 || !c.playerId || seen.has(c.playerId)) continue;
+    seen.add(c.playerId);
+    const p = players.get(c.playerId);
+    if (p && p.medals < RECOVERY_THRESHOLD) {
+      p.medals = Math.min(RECOVERY_THRESHOLD, p.medals + RECOVERY_AMOUNT);
+      recoveredAny = true;
+      for (const cl of wss.clients) {
+        if (cl.readyState === 1 && cl.playerId === p.id) sendPlayerUpdate(cl, p);
+      }
+    }
+  }
+  if (recoveredAny) scheduleSaveAll();
+}, RECOVERY_INTERVAL_MS);
+
+// --- 動的確率（P/O 96.0%へ追従） ---
+function getServerActualPo() {
+  const BASE_IN = 6000;
+  const BASE_OUT = 5760;
+  return (BASE_OUT + serverStats.recentOut) / (BASE_IN + serverStats.recentIn);
+}
+
+function getDynamicRevivalTriggerRate() {
+  const actualPo = getServerActualPo();
+  return Math.min(0.80, Math.max(0.25, 0.50 + (0.96 - actualPo) * 3.5));
+}
+
+function rollDynamicSpVariant() {
+  const b = serverStats.ballsSinceLastJpc;
+  const [jpcP, m50P] = b < 30 ? [0.05, 0.35] : b < 70 ? [0.25, 0.30] : b < 120 ? [0.50, 0.25] : b < 180 ? [0.75, 0.15] : [1.0, 0.0];
+  const r = Math.random();
+  return r < jpcP ? "jpc" : r < jpcP + m50P ? "mult50" : "mult10";
+}
+
+// --- ミニゲームヘルパー ---
+const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const randomSuit = () => SUITS[Math.floor(Math.random() * 4)];
+const generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
+
+function evaluatePokerHand(cards) {
+  const counts = {};
+  for (const c of cards) counts[c] = (counts[c] || 0) + 1;
+  const f = Object.values(counts).sort((a, b) => b - a);
+  if (f[0] === 5) return { rank: 6, name: "ファイブカード", add: 1.0 };
+  if (f[0] === 4) return { rank: 5, name: "フォーカード",   add: 0.5 };
+  if (f[0] === 3 && f[1] === 2) return { rank: 4, name: "フルハウス", add: 0.4 };
+  if (f[0] === 3) return { rank: 3, name: "スリーカード",   add: 0.3 };
+  if (f[0] === 2 && f[1] === 2) return { rank: 2, name: "ツーペア",   add: 0.2 };
+  return { rank: 1, name: "ワンペア", add: 0.1 };
+}
+
+// --- 5列グロウバルーン ---
+function calcBalloonSlotValues(role, initHp, stage, levelUps) {
+  const boostA = 1 + (stage - 1) * 0.22 + levelUps * 0.20;
+  const boostB = 1 + (stage - 1) * 0.34 + levelUps * 0.52;
+  if (role === "prize") {
+    const baseA = initHp === 1 ? 0.11 : initHp === 2 ? 0.20 : 0.30;
+    const baseB = initHp === 1 ? 0.06 : initHp === 2 ? 0.11 : 0.18;
+    return { rateA: round2(baseA * boostA), rateB: round2(baseB * boostB), jpMult: 0 };
+  }
+  if (role === "pair") {
+    return { rateA: round2(0.85 * boostA), rateB: round2(0.75 * boostB), jpMult: 0 };
+  }
+  if (role === "jp") {
+    const jpMult = round2(1.8 + (stage - 1) * 0.45 + levelUps * 0.65);
+    return { rateA: 0, rateB: 0, jpMult };
+  }
+  return { rateA: 0, rateB: 0, jpMult: 0 };
+}
+
+function recalcLayerMeta(layer) {
+  const singlePrizeSuits = new Set();
+  let maxHpAll = 1;
+  for (const sl of layer.slots) {
+    if (sl.maxHp > maxHpAll) maxHpAll = sl.maxHp;
+    if ((sl.role === "prize" || sl.role === "jp") && sl.suit) singlePrizeSuits.add(sl.suit);
+  }
+  layer.prizeColorCount = singlePrizeSuits.size;
+  layer.isColorUnified = singlePrizeSuits.size <= 1;
+  layer.isHpUnified = maxHpAll <= 1;
+}
+
+function createBalloonLayer(stage) {
+  const order = shuffleArray(SUITS);
+  const nextSuit = order[0];
+  const prizeSuits = order.slice(1);
+  const primarySuit = prizeSuits[0];
+  const colSuits = shuffleArray([primarySuit, primarySuit, prizeSuits[1], prizeSuits[2]]);
+  const nextHp = stage === 1 ? 1 : (Math.random() < 0.5 ? 1 : 2);
+
+  const slots = [{
+    col: 0, role: "next", suit: nextSuit, pairId: null,
+    hp: nextHp, maxHp: nextHp, initHp: nextHp,
+    rateA: 0, rateB: 0, jpMult: 0, popped: false,
+  }];
+
+  const hpPool = stage === 1 ? shuffleArray([1, 2, 2, 3]) : shuffleArray([1, 2, 3, 3]);
+  for (let i = 0; i < 4; i++) {
+    const hp = hpPool[i];
+    const vals = calcBalloonSlotValues("prize", hp, stage, 0);
+    slots.push({
+      col: i + 1, role: "prize", suit: colSuits[i], pairId: null,
+      hp, maxHp: hp, initHp: hp,
+      rateA: vals.rateA, rateB: vals.rateB, jpMult: 0, popped: false,
+    });
+  }
+
+  let jpSlotIdx = -1;
+  if (Math.random() < BALLOON_JP_COL_RATE) {
+    jpSlotIdx = 1 + Math.floor(Math.random() * 4);
+    const sl = slots[jpSlotIdx];
+    const hp = Math.random() < 0.5 ? 1 : 2;
+    const vals = calcBalloonSlotValues("jp", hp, stage, 0);
+    sl.role = "jp"; sl.hp = hp; sl.maxHp = hp; sl.initHp = hp;
+    sl.rateA = 0; sl.rateB = 0; sl.jpMult = vals.jpMult;
+  }
+
+  if (Math.random() < BALLOON_PAIR_COL_RATE) {
+    const candidates = [1, 2, 3, 4].filter((idx) => idx !== jpSlotIdx);
+    const pairIdx = candidates[Math.floor(Math.random() * candidates.length)];
+    const sl = slots[pairIdx];
+    const pickedPair = TWO_SUIT_PAIRS[Math.floor(Math.random() * TWO_SUIT_PAIRS.length)];
+    const vals = calcBalloonSlotValues("pair", 1, stage, 0);
+    sl.role = "pair"; sl.suit = null; sl.pairId = pickedPair.id;
+    sl.hp = 1; sl.maxHp = 1; sl.initHp = 1;
+    sl.rateA = vals.rateA; sl.rateB = vals.rateB; sl.jpMult = 0;
+  }
+
+  const layer = { stage, levelUps: 0, nextSuit, primarySuit, prizeColorCount: 3, isColorUnified: false, isHpUnified: false, slots };
+  recalcLayerMeta(layer);
+  return layer;
+}
+
+function upgradeBalloonNextLayer(layer) {
+  layer.levelUps += 1;
+  const diffCols = layer.slots.filter((sl) => (sl.role === "prize" || sl.role === "jp") && sl.suit !== layer.primarySuit);
+  if (diffCols.length > 0) diffCols[0].suit = layer.primarySuit;
+
+  const multiHpCols = layer.slots.filter((sl) => sl.hp > 1).sort((a, b) => b.hp - a.hp);
+  for (let i = 0; i < Math.min(2, multiHpCols.length); i++) {
+    multiHpCols[i].hp -= 1;
+    multiHpCols[i].maxHp = multiHpCols[i].hp;
+  }
+  for (const sl of layer.slots) {
+    if (sl.role === "prize" || sl.role === "pair" || sl.role === "jp") {
+      const vals = calcBalloonSlotValues(sl.role, sl.initHp, layer.stage, layer.levelUps);
+      sl.rateA = vals.rateA; sl.rateB = vals.rateB; sl.jpMult = vals.jpMult;
+    }
+  }
+  recalcLayerMeta(layer);
+}
+
+function createBingoCard(type = "A") {
+  const freeSet = new Set([12]);
+  if (type === "B") {
+    const safePresets = [
+      [1, 9, 15, 23],
+      [3, 5, 19, 21],
+      [0, 7, 17, 24],
+      [2, 5, 19, 22],
+      [1, 8, 16, 23],
+    ];
+    const pickedFree = safePresets[Math.floor(Math.random() * safePresets.length)];
+    for (const idx of pickedFree) freeSet.add(idx);
+  }
+  const nonFreeIndices = [];
+  for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFreeIndices.push(i);
+  const nums = shuffleArray(Array.from({ length: 55 }, (_, i) => i + 1)).slice(0, nonFreeIndices.length);
+  const starPositions = new Set(shuffleArray(nonFreeIndices).slice(0, 2));
+
+  const cells = [];
+  let nIdx = 0;
+  for (let i = 0; i < 25; i++) {
+    if (freeSet.has(i)) {
+      cells.push({ num: 0, suit: "free", star: false, opened: true });
+    } else {
+      const n = nums[nIdx++];
+      cells.push({ num: n, suit: getBingoNumSuit(n), star: starPositions.has(i), opened: false });
+    }
+  }
+  const winLines = getWinningBingoLines(cells);
+  return { type, cells, lines: winLines.length, winningLines: winLines };
+}
+
+function getWinningBingoLines(cells) {
+  const res = [];
+  BINGO_LINES.forEach((ln, idx) => {
+    if (ln.every((cIdx) => cells[cIdx].opened)) res.push(idx);
+  });
+  return res;
+}
+
+// --- 個人JPステップ＆ベット連動ランダムJP値加算（0スタート・満タン時は加算なし・他者と非共有） ---
+function rollJpStepIncrease(betAmount, bonusMult = 1.0) {
+  const bet = Math.max(MIN_BET, Math.floor(Number(betAmount) || 0));
+  const r = Math.random();
+  let mult;
+  if (r < 0.75) mult = 0.8 + Math.random() * 0.8;
+  else if (r < 0.95) mult = 1.6 + Math.random() * 0.8;
+  else mult = 2.4 + Math.random() * 0.8;
+  return Math.max(1, Math.round(bet * mult * bonusMult));
+}
+
+function addJpStep(player, amount = 1, betAmount = 0, jpBonusMult = 1.0, sourceLabel = "") {
+  if (!player || amount <= 0) return 0;
+  let addedSteps = 0;
+  let addedValue = 0;
+  for (let i = 0; i < amount; i++) {
+    if ((player.jpSteps || 0) >= MAX_JP_STEPS) break;
+    player.jpSteps = (player.jpSteps || 0) + 1;
+    addedSteps += 1;
+    if (betAmount > 0) {
+      const inc = rollJpStepIncrease(betAmount, jpBonusMult);
+      player.jpValue = Math.max(0, Math.floor((player.jpValue || 0) + inc));
+      addedValue += inc;
+    }
+  }
+  if (addedSteps > 0) {
+    for (const c of wss.clients) {
+      if (c.readyState === 1 && c.playerId === player.id) {
+        c.send(JSON.stringify({
+          type: "jpGain",
+          addedSteps,
+          addedValue,
+          jpSteps: player.jpSteps,
+          jpValue: player.jpValue,
+          sourceLabel,
+        }));
+      }
+    }
+  }
+  return addedValue;
+}
+
+// --- ゲーム状態管理 ---
+const game = {
+  phase: "BETTING",
+  countdown: BETTING_SEC,
+  ballCount: 0,
+  firstThreeOuts: 0,
+  patternIndex: 0,
+  outerMode: "normal",
+  innerMode: "special",
+  revivalContPatternIdx: 0,
+  revivalRetPatternIdx: 0,
+  spVariant: "hidden",
+  spRevealed: false,
+  spTeasing: false,
+  revivalUsed: false,
+  betsLocked: false,
+  bonusMult: 1.0,
+  suitHits: { sun: 0, drop: 0, leaf: 0, flower: 0 },
+  suitCombos: { sun: 0, drop: 0, leaf: 0, flower: 0 }, // 外周単色連続HIT数（タワー運ゲー用）
+  pairHits: {},
+  balloon: {
+    stage: 1,
+    levelUpSeq: 0,
+    totalRateA: 0,
+    totalRateB: 0,
+    poppedCount: 0,
+    current: null,
+    next: null,
+  },
+  bingoCalled: [],
+  bingoNextNums: { sun: null, drop: null, leaf: null, flower: null },
+  bingoCards: new Map(),
+  // バカラ：P/O 96.0%校正済み（P/B初期0.4・DRAW初期0.3）＋更新回数追跡
+  baccarat: {
+    playerCards: [], bankerCards: [],
+    playerHand: { rank: 1, name: "ワンペア", add: 0.1 },
+    bankerHand: { rank: 1, name: "ワンペア", add: 0.1 },
+    playerMult: 0.4, bankerMult: 0.4, drawMult: 0.3,
+    playerUpdates: 0, bankerUpdates: 0,
+    winner: "draw",
+  },
+  jpc: {
+    active: false,
+    stations: [],
+    challengerNum: null,
+    miniBets: new Map(),
+    miniWinners: [],
+    winnerStation: null,
+    winnerName: "",
+    winnerJpMult: 1,
+  },
+  history: [],
+  bets: new Map(),
+  roundStepTrack: new Map(), // playerId -> { balloon:{stock,luck}, bingo:{stock,luck}, tower:{stock,luck}, baccarat:{stock,luck} }
+  roundMiniTotalBets: new Map(),
+  roundJpcLogs: [],
+  lastReturnMult: 0,
+  lastResults: [],
+  nextAction: null,
+  pendingEndText: "",
+  pendingReturnMult: 0,
+  statusMessage: "ベット受付中（10 / 100 / 1000 加算式・最大1,000枚）",
+};
+
+// --- 1ゲームにつき積立1個・運ゲー1個（計8個/R）厳密管理ヘルパー ---
+function getOrCreateStepTrack(pid) {
+  if (!game.roundStepTrack.has(pid)) {
+    game.roundStepTrack.set(pid, {
+      balloon:  { stock: false, luck: false },
+      bingo:    { stock: false, luck: false },
+      tower:    { stock: false, luck: false },
+      baccarat: { stock: false, luck: false },
+    });
+  }
+  return game.roundStepTrack.get(pid);
+}
+
+function grantGameJpStep(pid, gKey, category, betAmount, jpBonusMult = 1.0, sourceLabel = "") {
+  if (!pid || betAmount <= 0) return 0;
+  const pl = players.get(pid);
+  if (!pl) return 0;
+  const track = getOrCreateStepTrack(pid);
+  if (!track[gKey] || track[gKey][category]) return 0;
+  track[gKey][category] = true;
+  const catLabel = category === "stock" ? "積立" : "運ゲー";
+  return addJpStep(pl, 1, betAmount, jpBonusMult, `${sourceLabel}（${catLabel}）`);
+}
+
+let outerAngle = 0, innerAngle = 0;
+const rimFlashes = [];
+let collectFlash = 0;
+
+const ball = {
+  active: false, mode: "outer", x: CX, y: CY, vx: 0, vy: 0,
+  age: 0, stickDuration: 13.0, lockedIndex: null, lockAge: 0, lastRimSound: 0,
+};
+
+function pickRandomPattern(exclude = -1) {
+  const c = OUTER_PATTERNS.map((_, i) => i).filter((i) => i !== exclude);
+  return c[Math.floor(Math.random() * c.length)];
+}
+
+function getCurrentOuterPockets() {
+  if (game.outerMode === "revival") return REVIVAL_OUTER_POCKETS;
+  if (game.outerMode === "jpc") return JPC_OUTER_POCKETS;
+  return OUTER_PATTERNS[game.patternIndex].pockets;
+}
+
+function getCurrentInnerPockets() {
+  if (game.innerMode === "revival_continue") return REVIVAL_CONTINUE_PATTERNS[game.revivalContPatternIdx];
+  if (game.innerMode === "revival_return") return REVIVAL_RETURN_PATTERNS[game.revivalRetPatternIdx];
+  if (game.innerMode === "jpc") return JPC_INNER_POCKETS;
+  const spKey = game.spRevealed ? game.spVariant : "hidden";
+  return [...TWO_SUIT_PAIRS, SP_VARIANTS[spKey] || SP_VARIANTS.hidden];
+}
+
+function getOuterPocketPos(idx) {
+  const a = outerAngle + (idx / 20) * Math.PI * 2;
+  return { x: CX + Math.cos(a) * R_OUTER_POCKET_RING, y: CY + Math.sin(a) * R_OUTER_POCKET_RING, angle: a };
+}
+function getInnerPocketPos(idx) {
+  const n = getCurrentInnerPockets().length || 7;
+  const a = innerAngle + (idx / n) * Math.PI * 2;
+  return { x: CX + Math.cos(a) * R_INNER_POCKET_RING, y: CY + Math.sin(a) * R_INNER_POCKET_RING, angle: a };
+}
+
+function normalizeAngleDiff(a, b) {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+
+function pickNextBingoNumberForSuit(suit) {
+  const usedSet = new Set(game.bingoCalled);
+  for (const s of SUITS) {
+    if (s !== suit && game.bingoNextNums[s] !== null) usedSet.add(game.bingoNextNums[s]);
+  }
+  const { min, max } = BINGO_SUIT_RANGES[suit];
+  const cand = [];
+  for (let n = min; n <= max; n++) if (!usedSet.has(n)) cand.push(n);
+  if (cand.length === 0) {
+    for (let n = 1; n <= 55; n++) if (!usedSet.has(n)) cand.push(n);
+  }
+  if (cand.length === 0) return null;
+  return cand[Math.floor(Math.random() * cand.length)];
+}
+
+function initBingoNextNums() {
+  game.bingoNextNums = { sun: null, drop: null, leaf: null, flower: null };
+  for (const s of SUITS) game.bingoNextNums[s] = pickNextBingoNumberForSuit(s);
+}
+
+function consumeBingoNumberForSuit(suit) {
+  let picked = game.bingoNextNums[suit];
+  if (picked === null || game.bingoCalled.includes(picked)) picked = pickNextBingoNumberForSuit(suit);
+  if (picked === null) return null;
+  game.bingoCalled.push(picked);
+  game.bingoNextNums[suit] = pickNextBingoNumberForSuit(suit);
+  return picked;
+}
+
+function getBgmScene() {
+  if (game.phase === "REVIVAL_SILENCE") return "silence";
+  if (game.phase === "BETTING") return "betting";
+  if (game.phase === "RESULT") return "result";
+  if (game.phase === "PERFECT_HOLD") return "perfect";
+  if (game.phase === "JPC_PREP") return "jpc_start";
+  if (game.phase === "JPC_RESULT") return "jpc_win";
+
+  if (
+    game.phase === "ROLLING_JPC_INNER" ||
+    (game.phase === "INNER_DELAY" && game.nextAction === "jpc_inner") ||
+    (game.phase === "COLLECTING" && game.innerMode === "jpc" && ball.mode === "inner")
+  ) return "jpc_inner";
+
+  if (
+    game.phase === "ROLLING_JPC_OUTER" ||
+    (game.phase === "OUTER_DELAY" && game.nextAction === "jpc_outer") ||
+    (game.phase === "ZOOM_OUT_DELAY" && game.nextAction === "jpc_outer") ||
+    (game.phase === "LAUNCH_PAUSE" && game.nextAction === "jpc_outer") ||
+    (game.phase === "COLLECTING" && game.outerMode === "jpc" && ball.mode === "outer")
+  ) return "jpc_outer";
+
+  if (
+    game.phase === "ROLLING_REVIVAL_INNER" ||
+    (game.phase === "INNER_DELAY" && game.nextAction === "revival_inner") ||
+    (game.phase === "COLLECTING" && (game.innerMode === "revival_continue" || game.innerMode === "revival_return") && ball.mode === "inner")
+  ) return "revival_inner";
+
+  if (
+    game.phase === "ROLLING_REVIVAL_OUTER" ||
+    (game.phase === "OUTER_DELAY" && game.nextAction === "revival_outer") ||
+    (game.phase === "COLLECTING" && game.outerMode === "revival" && ball.mode === "outer")
+  ) return "revival_outer";
+
+  if (
+    game.phase === "ROLLING_SPECIAL" ||
+    (game.phase === "INNER_DELAY" && game.nextAction === "special") ||
+    (game.phase === "COLLECTING" && ball.mode === "inner" && game.innerMode === "special")
+  ) return "special";
+
+  if (game.ballCount >= 41) return "ball_5";
+  if (game.ballCount >= 31) return "ball_4";
+  if (game.ballCount >= 21) return "ball_3";
+  if (game.ballCount >= 11) return "ball_2";
+  return "ball_1";
+}
+
+function updateBaccaratWinner() {
+  const p = game.baccarat.playerHand.rank, b = game.baccarat.bankerHand.rank;
+  game.baccarat.winner = p > b ? "player" : b > p ? "banker" : "draw";
+}
+
+function getOrCreateBingoCard(pid, preferredType = null) {
+  const pl = players.get(pid);
+  const targetType = preferredType || (pl && pl.bingoType) || "A";
+  const existing = game.bingoCards.get(pid);
+  if (!existing || (preferredType && existing.type !== targetType && game.phase === "BETTING")) {
+    const card = createBingoCard(targetType);
+    if (game.bingoCalled.length > 0) {
+      const set = new Set(game.bingoCalled);
+      for (const c of card.cells) if (c.num > 0 && set.has(c.num)) c.opened = true;
+      card.winningLines = getWinningBingoLines(card.cells);
+      card.lines = card.winningLines.length;
+    }
+    game.bingoCards.set(pid, card);
+  }
+  return game.bingoCards.get(pid);
+}
+
+function calcPlayerBetsSummary(pid) {
+  const rec = game.bets.get(pid);
+  const pl = players.get(pid);
+  const track = getOrCreateStepTrack(pid);
+  const mb = game.jpc.miniBets.get(pid) || null;
+  let myMiniResult = null;
+  if (mb && game.jpc.winnerStation !== null) {
+    const won = Number(mb.station) === Number(game.jpc.winnerStation);
+    myMiniResult = { won, station: mb.station, bet: mb.bet, win: won ? mb.bet * 10 : 0 };
+  }
+
+  const card = game.bingoCards.get(pid);
+  const openedCount = card ? card.cells.filter((c) => c.opened).length : 0;
+  const starOpenedCount = card ? card.cells.filter((c) => c.star && c.opened).length : 0;
+  const towerCh = rec && rec.tower ? rec.tower.choice : null;
+  const towerIsPair = towerCh ? PAIR_IDS.includes(towerCh) : false;
+  const towerPairSum = towerIsPair && PAIR_BY_ID[towerCh]
+    ? (game.suitHits[PAIR_BY_ID[towerCh].suits[0]] || 0) + (game.suitHits[PAIR_BY_ID[towerCh].suits[1]] || 0)
+    : 0;
+  const bacCh = rec && rec.baccarat ? rec.baccarat.choice : null;
+
+  const stepProgress = {
+    balloon: {
+      stockDone: track.balloon.stock,
+      luckDone: track.balloon.luck,
+      stockCur: game.balloon.stage,
+      stockTarget: STEP_TARGETS.balloonStockStage,
+    },
+    bingo: {
+      stockDone: track.bingo.stock,
+      luckDone: track.bingo.luck,
+      stockCur: openedCount,
+      stockTarget: card && card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA,
+      luckStars: starOpenedCount,
+      luckLineTarget: card && card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA,
+    },
+    tower: {
+      stockDone: track.tower.stock,
+      luckDone: track.tower.luck,
+      stockCur: towerCh ? (towerIsPair ? towerPairSum : (game.suitHits[towerCh] || 0)) : 0,
+      stockTarget: towerIsPair ? STEP_TARGETS.towerPairStockSum : STEP_TARGETS.towerSingleStock,
+      luckCur: towerCh ? (towerIsPair ? (game.pairHits[towerCh] || 0) : (game.suitCombos[towerCh] || 0)) : 0,
+      luckTarget: towerIsPair ? 1 : STEP_TARGETS.towerSingleLuckCombo,
+    },
+    baccarat: {
+      stockDone: track.baccarat.stock,
+      luckDone: track.baccarat.luck,
+      stockCur: bacCh === "player" ? game.baccarat.playerUpdates : bacCh === "banker" ? game.baccarat.bankerUpdates : bacCh === "draw" ? game.ballCount : 0,
+      stockTarget: bacCh === "draw" ? STEP_TARGETS.baccaratDrawStockBall : STEP_TARGETS.baccaratStockUpdates,
+    },
+  };
+
+  const res = {
+    totalBet: 0, totalPayout: 0, returnBonus: 0,
+    jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0,
+    hasLastBets: Boolean(pl && pl.lastRoundBets),
+    balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 },
+    bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 },
+    tower: { bet: 0, choice: null, steps: 0, payout: 0 },
+    baccarat: { bet: 0, choice: null, payout: 0, won: false },
+    myMiniBet: mb,
+    myMiniResult,
+    stepProgress,
+  };
+  if (card) { res.bingo.lines = card.lines; res.bingo.type = card.type; }
+  for (const l of game.roundJpcLogs) {
+    if (l.winnerId === pid) res.jpcPayout += l.jpPrize;
+    if (l.miniWins && l.miniWins[pid]) res.miniJpPayout += l.miniWins[pid];
+  }
+  if (!rec) return res;
+  if (rec.balloon) {
+    const bType = rec.balloon.type || "A";
+    const totalRate = bType === "B" ? game.balloon.totalRateB : game.balloon.totalRateA;
+    const pay = Math.floor(rec.balloon.bet * totalRate * game.bonusMult);
+    res.balloon = { bet: rec.balloon.bet, type: bType, payout: pay };
+    res.totalBet += rec.balloon.bet; res.totalPayout += pay;
+  }
+  if (rec.bingo) {
+    const gType = rec.bingo.type || (card ? card.type : "A");
+    const lines = card ? card.lines : 0;
+    const pay = Math.floor(rec.bingo.bet * calcBingoLineRate(lines, gType) * game.bonusMult);
+    res.bingo = { bet: rec.bingo.bet, type: gType, payout: pay, lines };
+    res.totalBet += rec.bingo.bet; res.totalPayout += pay;
+  }
+  if (rec.tower) {
+    const ch = rec.tower.choice, isPair = PAIR_IDS.includes(ch);
+    const steps = isPair ? (game.pairHits[ch] || 0) : (game.suitHits[ch] || 0);
+    const rate = isPair ? calcTowerPairRate(steps) : calcTowerSingleRate(steps);
+    const pay = Math.floor(rec.tower.bet * rate * game.bonusMult);
+    res.tower = { bet: rec.tower.bet, choice: ch, steps, payout: pay };
+    res.totalBet += rec.tower.bet; res.totalPayout += pay;
+  }
+  if (rec.baccarat) {
+    const ch = rec.baccarat.choice, won = game.baccarat.winner === ch;
+    const rate = won ? (ch === "player" ? game.baccarat.playerMult : ch === "banker" ? game.baccarat.bankerMult : game.baccarat.drawMult) : 0;
+    const pay = Math.floor(rec.baccarat.bet * rate * game.bonusMult);
+    res.baccarat = { bet: rec.baccarat.bet, choice: ch, payout: pay, won };
+    res.totalBet += rec.baccarat.bet; res.totalPayout += pay;
+  }
+  if (game.lastReturnMult > 0 && res.totalBet > 0) {
+    res.returnBonus = Math.floor(res.totalBet * game.lastReturnMult * game.bonusMult);
+  }
+  return res;
+}
+
+function broadcast(obj) {
+  const s = JSON.stringify(obj);
+  for (const c of wss.clients) if (c.readyState === 1) c.send(s);
+}
+const sendSfx = (name) => broadcast({ type: "sfx", name });
+const sendBanner = (text, sub = "", theme = "gold", durationMs = 2800) => broadcast({ type: "banner", text, sub, theme, durationMs });
+
+function sendPlayerUpdate(ws, p) {
+  if (ws.readyState === 1) {
+    ws.send(JSON.stringify({
+      type: "me",
+      player: {
+        id: p.id, name: p.name, medals: p.medals,
+        isDiscord: p.isDiscord,
+        jpSteps: p.jpSteps || 0,
+        jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0,
+        stationNo: p.stationNo || 1,
+        bingoType: p.bingoType || "A",
+        balloonType: p.balloonType || "A",
+        hasLastBets: Boolean(p.lastRoundBets),
+      },
+    }));
+  }
+}
+function sendMyRoundState(ws) {
+  if (ws.readyState !== 1 || !ws.playerId) return;
+  ws.send(JSON.stringify({ type: "myRound", bingoCard: getOrCreateBingoCard(ws.playerId), summary: calcPlayerBetsSummary(ws.playerId) }));
+}
+function syncAllPlayers() {
+  for (const c of wss.clients) if (c.playerId && players.has(c.playerId)) { sendPlayerUpdate(c, players.get(c.playerId)); sendMyRoundState(c); }
+}
+
+function getActiveParticipantsCount() {
+  let count = 0;
+  for (const rec of game.bets.values()) {
+    if (calcPlayerBetsSummary(rec.id).totalBet > 0) count++;
+  }
+  return count;
+}
+
+function buildSnapshot() {
+  const betsList = [];
+  for (const rec of game.bets.values()) {
+    const sum = calcPlayerBetsSummary(rec.id);
+    if (sum.totalBet <= 0) continue;
+    const g = (rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🃏" : "");
+    betsList.push({ id: rec.id, name: rec.name, gamesText: g, totalBet: sum.totalBet, payout: sum.totalPayout });
+  }
+  const hitFlashing = Boolean(game.phase === "COLLECTING" && ball.lockedIndex !== null && ball.lockAge < HIT_FLASH_SEC);
+
+  const miniByStation = {};
+  for (const mb of game.jpc.miniBets.values()) {
+    miniByStation[mb.station] = (miniByStation[mb.station] || 0) + mb.bet;
+  }
+
+  return {
+    type: "state",
+    onlineCount: wss.clients.size,
+    phase: game.phase,
+    bgmScene: getBgmScene(),
+    ballCount: game.ballCount,
+    outActive: game.ballCount >= 4,
+    outerMode: game.outerMode,
+    outerPockets: getCurrentOuterPockets(),
+    innerMode: game.innerMode,
+    innerPockets: getCurrentInnerPockets().map((p) => ({ emoji: p.emoji, color: p.color, suits: p.suits || null })),
+    spTeasing: game.spTeasing,
+    spRevealed: game.spRevealed,
+    jpStepConditions: JP_STEP_CONDITIONS,
+    jpStepDetail: JP_STEP_DETAIL,
+    stepTargets: STEP_TARGETS,
+    suitHits: game.suitHits,
+    suitCombos: game.suitCombos,
+    pairHits: game.pairHits,
+    balloon: {
+      stage: game.balloon.stage,
+      levelUpSeq: game.balloon.levelUpSeq,
+      totalRateA: game.balloon.totalRateA,
+      totalRateB: game.balloon.totalRateB,
+      poppedCount: game.balloon.poppedCount,
+      current: game.balloon.current,
+      next: game.balloon.next,
+    },
+    bingoNextNums: game.bingoNextNums,
+    baccarat: game.baccarat,
+    jpc: {
+      active: game.jpc.active,
+      stations: game.jpc.stations.map((s) => ({
+        num: s.num,
+        ownerId: s.ownerId,
+        ownerName: s.ownerName,
+        count: s.count,
+        miniBetTotal: miniByStation[s.num] || 0,
+      })),
+      challengerNum: game.jpc.challengerNum,
+      miniWinners: game.jpc.miniWinners,
+      winnerStation: game.jpc.winnerStation,
+      winnerName: game.jpc.winnerName,
+      winnerJpMult: game.jpc.winnerJpMult,
+    },
+    bonusMult: game.bonusMult,
+    history: game.history,
+    statusMessage: game.statusMessage,
+    bets: betsList,
+    roundJpcLogs: game.roundJpcLogs.map((l) => ({
+      ballCount: l.ballCount,
+      winnerStation: l.winnerStation,
+      winnerName: l.winnerName,
+      jpMult: l.jpMult,
+      miniWinnerCount: Object.keys(l.miniWins || {}).length,
+    })),
+    lastResults: game.lastResults,
+    outerAngle, innerAngle,
+    collectFlash: Number(collectFlash.toFixed(2)),
+    rimFlashes: rimFlashes.map((f) => ({ x: Number(f.x.toFixed(1)), y: Number(f.y.toFixed(1)), alpha: Number(f.alpha.toFixed(2)) })),
+    hitFlash: hitFlashing ? { mode: ball.mode, index: ball.lockedIndex } : null,
+    ball: { active: ball.active, mode: ball.mode, x: Number(ball.x.toFixed(2)), y: Number(ball.y.toFixed(2)), locked: ball.lockedIndex !== null },
+  };
+}
+
+function resetForNextRound() {
+  game.phase = "BETTING";
+  game.countdown = BETTING_SEC;
+  game.ballCount = 0;
+  game.firstThreeOuts = 0;
+  game.patternIndex = pickRandomPattern(-1);
+  game.outerMode = "normal";
+  game.innerMode = "special";
+  game.spVariant = "hidden";
+  game.spRevealed = false;
+  game.spTeasing = false;
+  game.revivalUsed = false;
+  game.betsLocked = false;
+  game.bonusMult = 1.0;
+  game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  game.pairHits = {};
+  for (const pid of PAIR_IDS) game.pairHits[pid] = 0;
+
+  game.balloon = {
+    stage: 1,
+    levelUpSeq: 0,
+    totalRateA: 0,
+    totalRateB: 0,
+    poppedCount: 0,
+    current: createBalloonLayer(1),
+    next: createBalloonLayer(2),
+  };
+
+  game.bingoCalled = [];
+  initBingoNextNums();
+  game.bingoCards.clear();
+  for (const c of wss.clients) if (c.playerId) getOrCreateBingoCard(c.playerId);
+
+  const pC = generatePokerHand(), bC = generatePokerHand();
+  game.baccarat = {
+    playerCards: pC, bankerCards: bC,
+    playerHand: evaluatePokerHand(pC), bankerHand: evaluatePokerHand(bC),
+    playerMult: 0.4, bankerMult: 0.4, drawMult: 0.3,
+    playerUpdates: 0, bankerUpdates: 0,
+    winner: "draw",
+  };
+  updateBaccaratWinner();
+
+  game.jpc = { active: false, stations: [], challengerNum: null, miniBets: new Map(), miniWinners: [], winnerStation: null, winnerName: "", winnerJpMult: 1 };
+  game.history = [];
+  game.bets.clear();
+  game.roundStepTrack.clear();
+  game.roundMiniTotalBets.clear();
+  game.roundJpcLogs = [];
+  game.lastReturnMult = 0;
+  game.lastResults = [];
+  game.nextAction = null;
+  ball.active = false;
+  ball.lockedIndex = null;
+  game.statusMessage = "ベット受付中（10 / 100 / 1000 加算式・最大1,000枚）";
+  syncAllPlayers();
+}
+
+function lockBetsForRoundStart() {
+  if (game.betsLocked) return;
+  game.betsLocked = true;
+  let totalIn = 0;
+  for (const rec of game.bets.values()) {
+    const sum = calcPlayerBetsSummary(rec.id);
+    if (sum.totalBet > 0) {
+      totalIn += sum.totalBet;
+      const pl = players.get(rec.id);
+      if (pl) {
+        pl.lastRoundBets = {
+          balloon: rec.balloon ? { ...rec.balloon } : null,
+          bingo: rec.bingo ? { ...rec.bingo } : null,
+          tower: rec.tower ? { ...rec.tower } : null,
+          baccarat: rec.baccarat ? { ...rec.baccarat } : null,
+        };
+      }
+    }
+  }
+  if (totalIn > 0) {
+    recordPoStat(totalIn, 0);
+    scheduleSaveAll();
+  }
+}
+
+function enterCollecting(nextAction, message) {
+  game.phase = "COLLECTING";
+  game.nextAction = nextAction;
+  ball.lockAge = 0;
+  if (message) game.statusMessage = message;
+}
+
+function onBallCollected() {
+  ball.active = false;
+  ball.lockedIndex = null;
+  collectFlash = 1.0;
+  sendSfx("collect");
+
+  const act = game.nextAction;
+  if (act === "finish_round") {
+    finishRound(game.pendingEndText, game.pendingReturnMult);
+    return;
+  }
+  if (act === "perfect_hold") {
+    game.phase = "PERFECT_HOLD";
+    game.countdown = PERFECT_HOLD_SEC;
+    game.statusMessage = "🎉 50球完全制覇！PERFECT GAME 達成！！";
+    sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200);
+    sendSfx("special");
+    return;
+  }
+  if (act === "jpc_prep") {
+    startJpcPrep();
+    return;
+  }
+  if (act === "jpc_win_hold") {
+    game.phase = "JPC_RESULT";
+    game.countdown = JPC_RESULT_SEC;
+    return;
+  }
+  if (act === "revival_silence") {
+    game.phase = "REVIVAL_SILENCE";
+    game.countdown = REVIVAL_SILENCE_SEC;
+    game.statusMessage = "……";
+    return;
+  }
+  if (act === "special" || act === "revival_inner" || act === "jpc_inner") {
+    game.phase = "INNER_DELAY";
+    game.countdown = INNER_DELAY_SEC;
+    if (act === "special") {
+      game.spRevealed = false;
+      game.spTeasing = false;
+      game.statusMessage = "🌈 スペシャルタイム！まもなくSP枠の中身が公開されます…";
+    } else if (act === "revival_inner") {
+      const label = game.innerMode === "revival_continue" ? "配当倍率抽選" : "リターン倍率抽選";
+      game.statusMessage = `🔥 内周 ${label} 準備中…`;
+    } else if (act === "jpc_inner") {
+      const stObj = game.jpc.stations.find((s) => s.num === game.jpc.challengerNum);
+      game.statusMessage = `👑 ST.${game.jpc.challengerNum}（${stObj ? stObj.ownerName : ""}）内周JACKPOT抽選 準備中…`;
+    }
+    return;
+  }
+  if (act === "outer_after_inner") {
+    game.outerMode = "normal";
+    game.innerMode = "special";
+    game.spVariant = "hidden";
+    game.spRevealed = false;
+    game.spTeasing = false;
+    game.nextAction = "outer";
+    game.phase = "ZOOM_OUT_DELAY";
+    game.countdown = ZOOM_OUT_SEC;
+    game.statusMessage = "外周フィールドへ戻ります…";
+    return;
+  }
+  if (act === "jpc_outer_after_inner") {
+    game.outerMode = "jpc";
+    game.nextAction = "jpc_outer";
+    game.phase = "ZOOM_OUT_DELAY";
+    game.countdown = ZOOM_OUT_SEC;
+    game.statusMessage = "JPC外周抽選へ戻ります…";
+    return;
+  }
+
+  game.phase = "LAUNCH_PAUSE";
+  game.countdown = LAUNCH_PAUSE_SEC;
+}
+
+function launchOuterBall(mode = "normal") {
+  if (mode === "normal") {
+    if (!game.betsLocked) lockBetsForRoundStart();
+    if (game.ballCount > 0 && game.ballCount % 10 === 0 && game.ballCount < MAX_BALLS) {
+      sendBanner(`${game.ballCount}ラウンド突破！`, "STAGE UP", "milestone", 3000);
+    }
+    game.ballCount += 1;
+    serverStats.ballsSinceLastJpc += 1;
+    game.outerMode = "normal";
+    game.innerMode = "special";
+    game.spVariant = "hidden";
+    game.spRevealed = false;
+    game.spTeasing = false;
+    if (game.ballCount === 4) game.patternIndex = pickRandomPattern(game.patternIndex);
+
+    // バカラDRAW積立部門：第31球到達で+1（1ラウンド1回上限）
+    if (game.ballCount === STEP_TARGETS.baccaratDrawStockBall) {
+      for (const rec of game.bets.values()) {
+        if (rec.baccarat && rec.baccarat.choice === "draw") {
+          grantGameJpStep(rec.id, "baccarat", "stock", rec.baccarat.bet, 1.0, "🃏DRAW 31球到達");
+        }
+      }
+      syncAllPlayers();
+      scheduleSaveAll();
+    }
+
+    game.phase = "ROLLING_OUTER";
+    game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;
+  } else if (mode === "revival") {
+    game.outerMode = "revival";
+    game.phase = "ROLLING_REVIVAL_OUTER";
+    game.statusMessage = "🔥 リバイバル外周抽選！成功で配当倍率、失敗でリターン倍率へ！";
+  } else if (mode === "jpc") {
+    game.outerMode = "jpc";
+    game.phase = "ROLLING_JPC_OUTER";
+    game.statusMessage = "🌟 JPC外周抽選！3回入賞した枠が内周JACKPOT抽選へ進出！";
+  }
+
+  ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null;
+  ball.stickDuration = pickBallStickDuration();
+  const a0 = Math.random() * Math.PI * 2;
+  const dir = Math.random() < 0.7 ? -1 : 1;
+  const speed = 11.4 + Math.random() * 2.6;
+  ball.x = CX + Math.cos(a0) * 211; ball.y = CY + Math.sin(a0) * 211;
+  ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.15 + Math.random() * 0.25);
+  ball.vy =  Math.cos(a0) * speed * dir - Math.sin(a0) * (0.15 + Math.random() * 0.25);
+  sendSfx("launch");
+}
+
+function launchInnerBall(kind) {
+  ball.active = true; ball.mode = "inner"; ball.age = 0; ball.lockedIndex = null;
+  ball.stickDuration = pickBallStickDuration();
+  const a0 = Math.random() * Math.PI * 2;
+  const dir = Math.random() < 0.7 ? 1 : -1;
+  const speed = 8.0 + Math.random() * 2.0;
+  ball.x = CX + Math.cos(a0) * 91; ball.y = CY + Math.sin(a0) * 91;
+  ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.12 + Math.random() * 0.2);
+  ball.vy =  Math.cos(a0) * speed * dir - Math.sin(a0) * (0.12 + Math.random() * 0.2);
+
+  if (kind === "special") {
+    game.spRevealed = true;
+    game.spTeasing = false;
+    game.phase = "ROLLING_SPECIAL";
+    game.statusMessage = `🌈 スペシャルタイム（SP枠：${SP_VARIANTS[game.spVariant].emoji}）内周抽選中…`;
+  } else if (kind === "revival") {
+    game.phase = "ROLLING_REVIVAL_INNER";
+    const tLabel = game.innerMode === "revival_continue" ? "【配当倍率抽選】" : "【リターン倍率抽選】";
+    game.statusMessage = `🔥 リバイバル内周 ${tLabel} 抽選中…！`;
+  } else if (kind === "jpc") {
+    game.innerMode = "jpc";
+    game.phase = "ROLLING_JPC_INNER";
+    const stObj = game.jpc.stations.find((s) => s.num === game.jpc.challengerNum);
+    game.statusMessage = `👑 ST.${game.jpc.challengerNum}（${stObj ? stObj.ownerName : ""}）内周JACKPOT抽選中！！`;
+  }
+  sendSfx("launch");
+}
+
+function startJpcPrep() {
+  game.jpc.active = true;
+  game.jpc.challengerNum = null;
+  game.jpc.winnerStation = null;
+  game.jpc.winnerName = "";
+  game.jpc.winnerJpMult = 1;
+  game.jpc.miniBets.clear();
+  game.jpc.miniWinners = [];
+
+  const stationOwners = new Map();
+  for (const c of wss.clients) {
+    if (c.readyState !== 1 || !c.playerId) continue;
+    const p = players.get(c.playerId);
+    if (p && p.jpSteps >= JPC_ENTRY_STEPS && p.stationNo && !stationOwners.has(p.stationNo)) {
+      stationOwners.set(p.stationNo, p);
+      p.jpcEnteredThisRound = true;
+    }
+  }
+  const stations = [];
+  for (let i = 1; i <= 10; i++) {
+    const p = stationOwners.get(i) || null;
+    stations.push({ num: i, ownerId: p ? p.id : null, ownerName: p ? p.name : `GARDEN-${i}`, count: 0 });
+  }
+  game.jpc.stations = stations;
+  game.outerMode = "jpc";
+  game.innerMode = "jpc";
+  game.phase = "JPC_PREP";
+  game.countdown = JPC_PREP_SEC;
+  game.statusMessage = "🌟 JACKPOT CHANCE 開幕！（ミニJP予想受付中）";
+  syncAllPlayers();
+}
+
+function resumeMainRoundAfterJpc() {
+  game.jpc.active = false;
+  game.outerMode = "normal";
+  game.innerMode = "special";
+  game.spVariant = "hidden";
+  game.spRevealed = false;
+  game.spTeasing = false;
+  if (game.ballCount >= MAX_BALLS) {
+    game.phase = "PERFECT_HOLD";
+    game.countdown = PERFECT_HOLD_SEC;
+    sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200);
+    sendSfx("special");
+  } else {
+    game.nextAction = "outer";
+    game.phase = "ZOOM_OUT_DELAY";
+    game.countdown = ZOOM_OUT_SEC;
+    game.statusMessage = "通常ゲームへ復帰します（JPステップ＆JP枚数はOUTまで保持！）";
+  }
+  syncAllPlayers();
+}
+
+// --- 4ミニゲームへのスート入賞反映（各ゲーム：積立1＋運ゲー1＝計2個上限/R） ---
+function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
+  const logs = [];
+
+  // 1. タワー：段数更新 ＆ 外周単色コンボ更新
+  for (const s of suits) game.suitHits[s] += 1;
+  if (outerSingleSuit) {
+    for (const s of SUITS) {
+      game.suitCombos[s] = (s === outerSingleSuit) ? (game.suitCombos[s] || 0) + 1 : 0;
+    }
+  } else {
+    // スペシャル入賞時は単色コンボをリセット
+    game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  }
+  if (pairId) game.pairHits[pairId] = (game.pairHits[pairId] || 0) + 1;
+
+  for (const rec of game.bets.values()) {
+    if (!rec.tower) continue;
+    const ch = rec.tower.choice;
+    const isPair = PAIR_IDS.includes(ch);
+    if (!isPair) {
+      // 1色タワー：積立＝8段到達 / 運ゲー＝外周単色3連続HIT
+      if ((game.suitHits[ch] || 0) >= STEP_TARGETS.towerSingleStock) {
+        grantGameJpStep(rec.id, "tower", "stock", rec.tower.bet, 1.0, "🗼8段到達");
+      }
+      if (outerSingleSuit === ch && (game.suitCombos[ch] || 0) >= STEP_TARGETS.towerSingleLuckCombo) {
+        grantGameJpStep(rec.id, "tower", "luck", rec.tower.bet, 1.0, "🗼3連続HIT");
+      }
+    } else if (PAIR_BY_ID[ch]) {
+      // 2色ペアタワー：積立＝構成2色の合計13段到達 / 運ゲー＝ペア直撃1段
+      const pSuits = PAIR_BY_ID[ch].suits;
+      const sumSteps = (game.suitHits[pSuits[0]] || 0) + (game.suitHits[pSuits[1]] || 0);
+      if (sumSteps >= STEP_TARGETS.towerPairStockSum) {
+        grantGameJpStep(rec.id, "tower", "stock", rec.tower.bet, 1.0, "🗼合算13段");
+      }
+      if (pairId === ch) {
+        grantGameJpStep(rec.id, "tower", "luck", rec.tower.bet, 1.0, "🗼2色直撃");
+      }
+    }
+  }
+
+  // 2. 新グロウバルーン：積立＝St.7到達 / 運ゲー＝JPバルーン破壊
+  if (pairId && game.balloon.current) {
+    for (const sl of game.balloon.current.slots) {
+      if (sl.role === "pair" && !sl.popped && sl.pairId === pairId) {
+        sl.hp -= 1;
+        if (sl.hp <= 0) {
+          sl.popped = true;
+          game.balloon.totalRateA = round2(game.balloon.totalRateA + sl.rateA);
+          game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB);
+          game.balloon.poppedCount += 1;
+          logs.push(`🎈2色バルーン大爆発(${PAIR_BY_ID[pairId].emoji})`);
+        }
+      }
+    }
+  }
+
+  for (const s of suits) {
+    const cur = game.balloon.current;
+    if (!cur) continue;
+    const matching = cur.slots.filter((sl) => !sl.popped && sl.hp > 0 && sl.suit === s);
+    if (matching.length === 0) {
+      upgradeBalloonNextLayer(game.balloon.next);
+      game.balloon.levelUpSeq += 1;
+      logs.push(`🎈待機層LvUP(残${game.balloon.next.prizeColorCount}色)`);
+      continue;
+    }
+
+    let nextPopped = false;
+    for (const sl of matching) {
+      sl.hp -= 1;
+      if (sl.hp <= 0) {
+        sl.popped = true;
+        game.balloon.poppedCount += 1;
+        if (sl.role === "next") {
+          nextPopped = true;
+        } else if (sl.role === "prize") {
+          game.balloon.totalRateA = round2(game.balloon.totalRateA + sl.rateA);
+          game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB);
+          logs.push(`🎈${SUIT_INFO[s].emoji}割れ`);
+        } else if (sl.role === "jp") {
+          // 運ゲー部門：JPバルーン破壊で+1（1R最大1回）
+          for (const rec of game.bets.values()) {
+            if (rec.balloon) grantGameJpStep(rec.id, "balloon", "luck", rec.balloon.bet, sl.jpMult, "🎈JPバルーン");
+          }
+          logs.push(`🎈⭐JPバルーン獲得！`);
+        }
+      }
+    }
+
+    if (nextPopped) {
+      game.balloon.current = game.balloon.next;
+      game.balloon.stage = game.balloon.current.stage;
+      game.balloon.next = createBalloonLayer(game.balloon.stage + 1);
+      logs.push(`🎈NEXT→St.${game.balloon.stage}`);
+      // 積立部門：ステージ7到達で+1（1R最大1回）
+      if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) {
+        for (const rec of game.bets.values()) {
+          if (rec.balloon) grantGameJpStep(rec.id, "balloon", "stock", rec.balloon.bet, 1.0, "🎈St.7到達");
+        }
+      }
+    }
+  }
+
+  // 3. ビンゴ55：積立＝17(A)/18(B)マス開放 / 運ゲー＝⭐2個両方開放＆1(A)/2(B)LINE以上
+  const drawnNums = [];
+  let isDouble = false;
+  for (const s of suits) {
+    const n = consumeBingoNumberForSuit(s);
+    if (n !== null) drawnNums.push(n);
+  }
+  if (!pairId && suits.length === 1 && Math.random() < BINGO_DOUBLE_OPEN_RATE) {
+    const n2 = consumeBingoNumberForSuit(suits[0]);
+    if (n2 !== null) { drawnNums.push(n2); isDouble = true; }
+  }
+  if (drawnNums.length > 0) {
+    logs.push(`🔢${drawnNums.join(",")}${isDouble ? "(W!)" : ""}`);
+    for (const [pid, card] of game.bingoCards.entries()) {
+      const rec = game.bets.get(pid);
+      const bingoBet = rec && rec.bingo ? rec.bingo.bet : 0;
+      for (const cell of card.cells) {
+        if (cell.num > 0 && drawnNums.includes(cell.num)) cell.opened = true;
+      }
+      const prevLines = card.lines;
+      const winLines = getWinningBingoLines(card.cells);
+      const nl = winLines.length;
+      card.lines = nl;
+      card.winningLines = winLines;
+
+      if (bingoBet > 0) {
+        const openedCount = card.cells.filter((c) => c.opened).length;
+        const stockTarget = card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA;
+        if (openedCount >= stockTarget) {
+          grantGameJpStep(pid, "bingo", "stock", bingoBet, 1.0, `🔢${openedCount}マス開放`);
+        }
+        const starCells = card.cells.filter((c) => c.star);
+        const luckLineTarget = card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA;
+        if (starCells.length > 0 && starCells.every((c) => c.opened) && nl >= luckLineTarget) {
+          grantGameJpStep(pid, "bingo", "luck", bingoBet, 1.0, `🔢⭐達成＆${nl}LINE`);
+        }
+      }
+
+      if (nl > prevLines) {
+        for (const c of wss.clients) {
+          if (c.readyState === 1 && c.playerId === pid) {
+            c.send(JSON.stringify({ type: "bingoEvent", lines: nl, winningLines: winLines }));
+          }
+        }
+      }
+    }
+  }
+
+  // 4. バカラ：積立＝P/B 13回更新(Dは31球到達) / 運ゲー＝抽選中ファイブ成立（終了時はフォー以上勝利／両フル以上DRAW）
+  game.baccarat.drawMult = Math.min(9.9, round1(game.baccarat.drawMult + 0.2));
+  if (suits.includes("sun") || suits.includes("drop")) {
+    const c = generatePokerHand(), h = evaluatePokerHand(c);
+    game.baccarat.playerCards = c;
+    game.baccarat.playerHand = h;
+    game.baccarat.playerMult = Math.min(9.9, round1(game.baccarat.playerMult + h.add));
+    game.baccarat.playerUpdates += 1;
+
+    if (game.baccarat.playerUpdates >= STEP_TARGETS.baccaratStockUpdates) {
+      for (const rec of game.bets.values()) {
+        if (rec.baccarat && rec.baccarat.choice === "player") {
+          grantGameJpStep(rec.id, "baccarat", "stock", rec.baccarat.bet, 1.0, "🃏13回更新");
+        }
+      }
+    }
+    if (h.rank === 6) {
+      for (const rec of game.bets.values()) {
+        if (rec.baccarat && (rec.baccarat.choice === "player" || rec.baccarat.choice === "draw")) {
+          grantGameJpStep(rec.id, "baccarat", "luck", rec.baccarat.bet, 1.0, "🃏ファイブカード");
+        }
+      }
+    }
+  }
+  if (suits.includes("leaf") || suits.includes("flower")) {
+    const c = generatePokerHand(), h = evaluatePokerHand(c);
+    game.baccarat.bankerCards = c;
+    game.baccarat.bankerHand = h;
+    game.baccarat.bankerMult = Math.min(9.9, round1(game.baccarat.bankerMult + h.add));
+    game.baccarat.bankerUpdates += 1;
+
+    if (game.baccarat.bankerUpdates >= STEP_TARGETS.baccaratStockUpdates) {
+      for (const rec of game.bets.values()) {
+        if (rec.baccarat && rec.baccarat.choice === "banker") {
+          grantGameJpStep(rec.id, "baccarat", "stock", rec.baccarat.bet, 1.0, "🃏13回更新");
+        }
+      }
+    }
+    if (h.rank === 6) {
+      for (const rec of game.bets.values()) {
+        if (rec.baccarat && (rec.baccarat.choice === "banker" || rec.baccarat.choice === "draw")) {
+          grantGameJpStep(rec.id, "baccarat", "luck", rec.baccarat.bet, 1.0, "🃏ファイブカード");
+        }
+      }
+    }
+  }
+  updateBaccaratWinner();
+  syncAllPlayers();
+  scheduleSaveAll();
+  return logs.join(" / ");
+}
+
+function onOuterResult(idx) {
+  const key = getCurrentOuterPockets()[idx];
+
+  if (game.outerMode === "revival") {
+    if (key === "rev_ok") {
+      game.innerMode = "revival_continue";
+      game.revivalContPatternIdx = Math.floor(Math.random() * REVIVAL_CONTINUE_PATTERNS.length);
+      sendSfx("special");
+      enterCollecting("revival_inner", "🔥 リバイバル成功！！内周の配当倍率抽選へ進みます！");
+    } else {
+      game.innerMode = "revival_return";
+      game.revivalRetPatternIdx = Math.floor(Math.random() * REVIVAL_RETURN_PATTERNS.length);
+      sendSfx("out");
+      enterCollecting("revival_inner", "🍂 リバイバル失敗…内周のリターン倍率抽選へ進みます！");
+    }
+    return;
+  }
+
+  if (game.outerMode === "jpc") {
+    const stNum = parseInt(key.replace("st_", ""), 10);
+    const stObj = game.jpc.stations.find((s) => s.num === stNum);
+    if (stObj) {
+      stObj.count += 1;
+      sendSfx("hit");
+      if (stObj.count >= 3) {
+        game.jpc.challengerNum = stNum;
+        enterCollecting("jpc_inner", `👑 ST.${stNum}（${stObj.ownerName}）3回達成！内周JACKPOT抽選へ！！`);
+      } else {
+        enterCollecting("jpc_outer", `🌟 ST.${stNum}（${stObj.ownerName}）${stObj.count}/3！`);
+      }
+    }
+    return;
+  }
+
+  const info = SUIT_INFO[key];
+  if (key === "out") {
+    // OUTは単色コンボをリセット
+    game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+
+    if (game.ballCount <= 3) {
+      game.firstThreeOuts += 1;
+      game.history.push("🌱");
+      if (game.firstThreeOuts === 3) {
+        serverStats.ballsSinceLastJpc = 0;
+        sendSfx("special");
+        sendBanner("JACKPOT CHANCE", "3球連続OUT達成！強制突入！！", "jpc", 3500);
+        scheduleSaveAll();
+        enterCollecting("jpc_prep", "🌟 最初の3球すべてOUT！強制 JACKPOT CHANCE 突入！！");
+      } else {
+        sendSfx("guard");
+        enterCollecting("outer", `第 ${game.ballCount} 球：🍂OUT無効（${game.firstThreeOuts}/3 強制JPCリーチ中）`);
+      }
+      return;
+    }
+
+    if (game.ballCount <= 10 && !game.revivalUsed) {
+      game.history.push("🍂");
+      game.pendingEndText = `第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`;
+      game.pendingReturnMult = 0;
+      sendSfx("out");
+      enterCollecting("revival_silence", `第 ${game.ballCount} 球：🍂枯れ葉OUT…`);
+      return;
+    }
+
+    game.history.push("🍂");
+    game.pendingEndText = `第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`;
+    game.pendingReturnMult = 0;
+    sendSfx("out");
+    enterCollecting("finish_round", `第 ${game.ballCount} 球：🍂枯れ葉OUT…`);
+    return;
+  }
+
+  if (key === "special") {
+    // SP入賞も単色直撃コンボをリセット
+    game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+    game.history.push("🌈");
+    game.innerMode = "special";
+    game.spVariant = rollDynamicSpVariant();
+    game.spRevealed = false;
+    game.spTeasing = false;
+    sendSfx("special");
+    enterCollecting("special", `第 ${game.ballCount} 球：🌈スペシャルタイム突入！`);
+    return;
+  }
+
+  game.history.push(info.emoji);
+  sendSfx("hit");
+  const detail = applySuitHits([key], null, key);
+  const msg = `第 ${game.ballCount} 球：${info.emoji}${info.name} HIT！${detail ? " [" + detail + "]" : ""}`;
+  if (game.ballCount >= MAX_BALLS) {
+    game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+    game.pendingReturnMult = 0;
+    enterCollecting("perfect_hold", msg);
+  } else {
+    enterCollecting("outer", msg);
+  }
+}
+
+function onInnerResult(idx) {
+  const res = getCurrentInnerPockets()[idx];
+
+  if (game.innerMode === "jpc") {
+    const winStation = Number(game.jpc.challengerNum);
+    const stObj = game.jpc.stations.find((s) => s.num === winStation);
+    if (res.isJp) {
+      const jpMult = res.jpMult || 1;
+      const ownerPlayer = stObj && stObj.ownerId ? players.get(stObj.ownerId) : null;
+      const baseJp = ownerPlayer ? Math.max(0, Math.floor(ownerPlayer.jpValue || 0)) : 0;
+      const prize = baseJp * jpMult;
+      const miniWins = {};
+      const miniWinners = [];
+
+      if (ownerPlayer) {
+        ownerPlayer.medals += prize;
+        for (const c of wss.clients) {
+          if (c.readyState === 1 && c.playerId === ownerPlayer.id) {
+            c.send(JSON.stringify({ type: "myJpWin", station: winStation, prize, jpMult }));
+          }
+        }
+      }
+
+      for (const [pid, mb] of game.jpc.miniBets.entries()) {
+        const pl = players.get(pid);
+        if (!pl) continue;
+        const won = Number(mb.station) === winStation;
+        const win = won ? mb.bet * 10 : 0;
+        if (won) {
+          pl.medals += win;
+          recordPoStat(0, win);
+          miniWins[pid] = win;
+          miniWinners.push({ id: pid, name: pl.name, station: mb.station, bet: mb.bet, win });
+        }
+        for (const c of wss.clients) {
+          if (c.readyState === 1 && c.playerId === pid) {
+            c.send(JSON.stringify({ type: "miniJpResult", won, station: mb.station, winStation, bet: mb.bet, win }));
+          }
+        }
+      }
+
+      game.jpc.winnerStation = winStation;
+      game.jpc.winnerName = stObj ? stObj.ownerName : `ST.${winStation}`;
+      game.jpc.winnerJpMult = jpMult;
+      game.jpc.miniWinners = miniWinners;
+      game.roundJpcLogs.push({
+        ballCount: game.ballCount, jpMult,
+        winnerStation: winStation, winnerName: game.jpc.winnerName,
+        winnerId: stObj ? stObj.ownerId : null, jpPrize: prize, miniWins,
+      });
+
+      sendSfx("special");
+      const miniNote = miniWinners.length > 0 ? ` / ミニJP的中 ${miniWinners.length}名！` : "";
+      sendBanner(jpMult === 2 ? "SUPER JACKPOT ×2!!" : "JACKPOT!!", `ST.${winStation} ${game.jpc.winnerName} 当選！${miniNote}`, "jpc", 4500);
+      syncAllPlayers();
+      scheduleSaveAll();
+      enterCollecting("jpc_win_hold", `👑 ${jpMult === 2 ? "JP 2倍" : "JACKPOT"} 当選！ST.${winStation}（${game.jpc.winnerName}）${miniNote}`);
+    } else {
+      if (stObj) stObj.count = 2;
+      game.jpc.challengerNum = null;
+      sendSfx("out");
+      enterCollecting("jpc_outer_after_inner", `💨 MISS！ST.${stObj ? stObj.num : ""}はリーチ(2/3)へ戻り外周抽選を再開！`);
+    }
+    return;
+  }
+
+  if (game.innerMode === "special") {
+    sendSfx("special");
+    if (res.suits) {
+      const detail = applySuitHits(res.suits, res.id, null);
+      game.history.push(res.emoji);
+      const msg = `🌈 スペシャル結果：${res.label}${detail ? " [" + detail + "]" : ""}`;
+      if (game.ballCount >= MAX_BALLS) {
+        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.pendingReturnMult = 0;
+        enterCollecting("perfect_hold", msg);
+      } else enterCollecting("outer_after_inner", msg);
+    } else if (res.multAdd) {
+      game.bonusMult = round2(game.bonusMult + res.multAdd);
+      game.history.push(`✨${res.emoji}`);
+      syncAllPlayers();
+      const msg = `🌈 SP枠ヒット：${res.label}`;
+      if (game.ballCount >= MAX_BALLS) {
+        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.pendingReturnMult = 0;
+        enterCollecting("perfect_hold", msg);
+      } else enterCollecting("outer_after_inner", msg);
+    } else if (res.isJpc) {
+      serverStats.ballsSinceLastJpc = 0;
+      game.history.push("🌟JPC");
+      sendBanner("JACKPOT CHANCE", "即割り込みJPC開催！！", "jpc", 3500);
+      scheduleSaveAll();
+      enterCollecting("jpc_prep", "🌟 JACKPOT CHANCE 獲得！！");
+    }
+    return;
+  }
+
+  if (game.innerMode === "revival_continue") {
+    sendSfx("special");
+    if (res.multAdd > 0) game.bonusMult = round2(game.bonusMult + res.multAdd);
+    game.patternIndex = pickRandomPattern(game.patternIndex);
+    syncAllPlayers();
+    enterCollecting("outer_after_inner", `🔥 復活完了！${res.label}（続行！）`);
+    return;
+  }
+
+  if (game.innerMode === "revival_return") {
+    sendSfx(res.retMult > 0 ? "special" : "out");
+    game.pendingReturnMult = res.retMult || 0;
+    game.pendingEndText = `🔥 リターン抽選結果：${res.label}`;
+    enterCollecting("finish_round", game.pendingEndText);
+  }
+}
+
+function finishRound(reasonText, returnMult = 0) {
+  game.lastReturnMult = returnMult;
+  game.outerMode = "normal";
+  game.innerMode = "special";
+  game.spVariant = "hidden";
+  game.spRevealed = false;
+  game.spTeasing = false;
+
+  for (const p of players.values()) {
+    if (p.jpcEnteredThisRound) {
+      p.jpSteps = 0;
+      p.jpValue = 0;
+      p.jpcEnteredThisRound = false;
+    }
+  }
+
+  const participantIds = new Set([...game.bets.keys(), ...game.roundMiniTotalBets.keys()]);
+  for (const l of game.roundJpcLogs) {
+    if (l.winnerId) participantIds.add(l.winnerId);
+    if (l.miniWins) for (const pid of Object.keys(l.miniWins)) participantIds.add(pid);
+  }
+
+  const results = [];
+  let roundOut = 0;
+
+  for (const pid of participantIds) {
+    const rec = game.bets.get(pid);
+    const sum = calcPlayerBetsSummary(pid);
+    const grandBet = sum.totalBet + sum.miniJpTotalBet;
+    const jpcAndMiniWin = sum.jpcPayout + sum.miniJpPayout;
+    if (grandBet <= 0 && jpcAndMiniWin <= 0) continue;
+
+    const pl = players.get(pid);
+    // バカラ終了時 運ゲー部門：P/Bはフォーカード以上で勝利、DRAWは両者フルハウス以上で引き分け
+    if (rec && rec.baccarat && game.baccarat.winner === rec.baccarat.choice) {
+      const ch = rec.baccarat.choice;
+      const pRank = game.baccarat.playerHand.rank;
+      const bRank = game.baccarat.bankerHand.rank;
+      if (ch === "player" && pRank >= 5) {
+        grantGameJpStep(pid, "baccarat", "luck", rec.baccarat.bet, 1.0, "🃏高役勝利");
+      } else if (ch === "banker" && bRank >= 5) {
+        grantGameJpStep(pid, "baccarat", "luck", rec.baccarat.bet, 1.0, "🃏高役勝利");
+      } else if (ch === "draw" && pRank >= 4 && bRank >= 4) {
+        grantGameJpStep(pid, "baccarat", "luck", rec.baccarat.bet, 1.0, "🃏高役DRAW");
+      }
+    }
+
+    const pay = sum.totalPayout + sum.returnBonus;
+    if (pl && pay > 0) pl.medals += pay;
+    roundOut += pay;
+    results.push({
+      id: pid,
+      name: (pl && pl.name) || (rec && rec.name) || "プレイヤー",
+      totalBet: grandBet,
+      payout: pay + jpcAndMiniWin,
+      returnBonus: sum.returnBonus,
+      jpcPayout: jpcAndMiniWin,
+    });
+  }
+
+  recordPoStat(0, roundOut);
+  results.sort((a, b) => b.payout - a.payout);
+  game.lastResults = results;
+  game.phase = "RESULT";
+  game.countdown = RESULT_SEC;
+  game.statusMessage = reasonText;
+  sendSfx("finish");
+  syncAllPlayers();
+  scheduleSaveAll();
+}
+
+// --- 物理＆5秒高速点滅＋回収ゲート処理 ---
+function stepPhysics(dt) {
+  outerAngle += OUTER_OMEGA * (dt * 60);
+  innerAngle += INNER_OMEGA * (dt * 60);
+  if (collectFlash > 0) collectFlash = Math.max(0, collectFlash - dt * 2.5);
+  for (let i = rimFlashes.length - 1; i >= 0; i--) {
+    rimFlashes[i].alpha -= dt * 3.5;
+    if (rimFlashes[i].alpha <= 0) rimFlashes.splice(i, 1);
+  }
+
+  if (!ball.active) return;
+
+  if (ball.lockedIndex !== null) {
+    const pos = ball.mode === "outer" ? getOuterPocketPos(ball.lockedIndex) : getInnerPocketPos(ball.lockedIndex);
+    ball.x = pos.x;
+    ball.y = pos.y;
+    ball.lockAge += dt;
+    if (game.phase === "COLLECTING" && ball.lockAge >= HIT_FLASH_SEC) {
+      if (normalizeAngleDiff(pos.angle, COLLECTION_ANGLE) < 0.085 || ball.lockAge > HIT_FLASH_SEC + 9.5) {
+        onBallCollected();
+      }
+    }
+    return;
+  }
+
+  ball.age += dt;
+  const isOuter = ball.mode === "outer";
+  const substeps = 3, sdt = dt / substeps, stepScale = sdt * 60;
+  const rMax = (isOuter ? R_OUTER_WALL : R_INNER_WALL) - BALL_R;
+  const rMin = (isOuter ? R_MID_WALL : R_HUB) + BALL_R;
+  const rRing = isOuter ? R_OUTER_POCKET_RING : R_INNER_POCKET_RING;
+  const pocketR = isOuter ? OUTER_POCKET_R : INNER_POCKET_R;
+  const pocketCount = isOuter ? 20 : getCurrentInnerPockets().length;
+  const omega = isOuter ? OUTER_OMEGA : INNER_OMEGA;
+  const inwardPull = isOuter ? 0.30 : 0.36;
+
+  const settleStart = Math.max(2.6, ball.stickDuration - 1.8);
+  const inStickPhase = ball.age < settleStart;
+  const cruiseCutoff = Math.min(4.8, settleStart * 0.45);
+
+  for (let s = 0; s < substeps; s++) {
+    const dx = ball.x - CX, dy = ball.y - CY;
+    const dist = Math.hypot(dx, dy) || 0.001;
+    const nx = dx / dist, ny = dy / dist;
+
+    if (dist > rRing) { ball.vx -= nx * inwardPull * stepScale; ball.vy -= ny * inwardPull * stepScale; }
+    else { const push = (rRing - dist) * 0.011 * stepScale; ball.vx += nx * push; ball.vy += ny * push; }
+
+    const drag = inStickPhase ? (ball.age < cruiseCutoff ? 0.9988 : 0.9984) : (ball.age < ball.stickDuration + 1.5 ? 0.9910 : 0.9840);
+    const dragStep = Math.pow(drag, stepScale);
+    ball.vx *= dragStep; ball.vy *= dragStep;
+
+    if (inStickPhase && ball.age > cruiseCutoff) {
+      const spd = Math.hypot(ball.vx, ball.vy);
+      const minSpd = isOuter ? 4.3 : 3.2;
+      if (spd < minSpd && spd > 0.01) {
+        const boost = 1 + (minSpd - spd) * 0.04 * stepScale;
+        ball.vx *= boost; ball.vy *= boost;
+      }
+    }
+
+    let nearestIdx = 0, nearestDist = Infinity, nearestPos = null;
+    for (let i = 0; i < pocketCount; i++) {
+      const p = isOuter ? getOuterPocketPos(i) : getInnerPocketPos(i);
+      const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+      if (d < nearestDist) { nearestDist = d; nearestIdx = i; nearestPos = p; }
+    }
+
+    const pvx = -omega * (nearestPos.y - CY), pvy = omega * (nearestPos.x - CX);
+    const rvx = ball.vx - pvx, rvy = ball.vy - pvy;
+    const relSpeed = Math.hypot(rvx, rvy);
+
+    if (nearestDist < pocketR * 1.25) {
+      const canDrop = !inStickPhase && (relSpeed < 2.8 || (ball.age > ball.stickDuration + 0.8 && relSpeed < 4.0));
+      if (!canDrop && nearestDist > pocketR * 0.35) {
+        const lx = (ball.x - nearestPos.x) / (nearestDist || 0.001);
+        const ly = (ball.y - nearestPos.y) / (nearestDist || 0.001);
+        const kick = (0.34 + Math.random() * 0.18) * stepScale;
+        ball.vx += lx * kick - ly * 0.10 * stepScale + (Math.random() - 0.5) * 0.10;
+        ball.vy += ly * kick + lx * 0.10 * stepScale + (Math.random() - 0.5) * 0.10;
+        ball.vx *= Math.pow(0.985, stepScale); ball.vy *= Math.pow(0.985, stepScale);
+        const now = Date.now();
+        if (now - ball.lastRimSound > 130) {
+          sendSfx("rim");
+          rimFlashes.push({ x: nearestPos.x, y: nearestPos.y, alpha: 0.9 });
+          if (rimFlashes.length > 6) rimFlashes.shift();
+          ball.lastRimSound = now;
+        }
+      } else if (canDrop) {
+        ball.vx += (nearestPos.x - ball.x) * 0.10 * stepScale - rvx * 0.09 * stepScale;
+        ball.vy += (nearestPos.y - ball.y) * 0.10 * stepScale - rvy * 0.09 * stepScale;
+      }
+    } else if (!inStickPhase) {
+      ball.vx += (nearestPos.x - ball.x) * 0.022 * stepScale;
+      ball.vy += (nearestPos.y - ball.y) * 0.022 * stepScale;
+    }
+
+    ball.x += ball.vx * stepScale; ball.y += ball.vy * stepScale;
+
+    const d2 = Math.hypot(ball.x - CX, ball.y - CY) || 0.001;
+    const rx = (ball.x - CX) / d2, ry = (ball.y - CY) / d2;
+    if (d2 > rMax) {
+      ball.x = CX + rx * rMax; ball.y = CY + ry * rMax;
+      const vn = ball.vx * rx + ball.vy * ry;
+      if (vn > 0) { ball.vx -= 1.55 * vn * rx; ball.vy -= 1.55 * vn * ry; }
+    } else if (d2 < rMin) {
+      ball.x = CX + rx * rMin; ball.y = CY + ry * rMin;
+      const vn = ball.vx * rx + ball.vy * ry;
+      if (vn < 0) { ball.vx -= 1.65 * vn * rx + (Math.random() - 0.5) * 0.15; ball.vy -= 1.65 * vn * ry + (Math.random() - 0.5) * 0.15; }
+    }
+
+    const finalRel = Math.hypot(ball.vx - pvx, ball.vy - pvy);
+    if ((!inStickPhase && nearestDist < pocketR * 0.62 && finalRel < 2.6) || (ball.age > ball.stickDuration + 1.2 && nearestDist < pocketR * 0.90 && finalRel < 3.8) || ball.age > ball.stickDuration + 3.0) {
+      ball.lockedIndex = nearestIdx;
+      ball.x = nearestPos.x; ball.y = nearestPos.y;
+      if (isOuter) onOuterResult(nearestIdx);
+      else onInnerResult(nearestIdx);
+      return;
+    }
+  }
+}
+
+function ensureBetRecord(player) {
+  if (!game.bets.has(player.id)) {
+    game.bets.set(player.id, { id: player.id, name: player.name, balloon: null, bingo: null, tower: null, baccarat: null });
+  }
+  return game.bets.get(player.id);
+}
+
+function refundAllCurrentBets(player) {
+  const rec = game.bets.get(player.id);
+  if (!rec) return 0;
+  let refunded = 0;
+  for (const gKey of ["balloon", "bingo", "tower", "baccarat"]) {
+    if (rec[gKey]) {
+      refunded += rec[gKey].bet;
+      player.medals += rec[gKey].bet;
+      rec[gKey] = null;
+    }
+  }
+  return refunded;
+}
+
+// --- WebSocket ---
+wss.on("connection", (ws) => {
+  ws.on("close", () => {
+    if (ws.playerId) releaseStationIfDisconnected(ws.playerId);
+  });
+
+  ws.on("message", (raw) => {
+    let msg; try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+    if (msg.type === "join") {
+      if (msg.authToken && pendingAuth.has(msg.authToken)) {
+        const auth = pendingAuth.get(msg.authToken); pendingAuth.delete(msg.authToken);
+        if (auth.expiresAt > Date.now()) {
+          ws.playerId = auth.id;
+          const stNo = assignStationToPlayer(auth.id);
+          if (players.has(auth.id)) {
+            const p = players.get(auth.id);
+            p.name = auth.name; p.isDiscord = true; p.stationNo = stNo;
+          } else {
+            players.set(auth.id, {
+              id: auth.id, name: auth.name, medals: INITIAL_MEDALS, isDiscord: true,
+              jpSteps: 0, jpValue: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false,
+            });
+          }
+          scheduleSaveAll(); sendPlayerUpdate(ws, players.get(auth.id)); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws);
+          return;
+        }
+      }
+      const pid = String(msg.playerId || "").slice(0, 40) || `p_${Date.now()}_${Math.random()}`;
+      ws.playerId = pid;
+      const stNo = assignStationToPlayer(pid);
+      if (!players.has(pid)) {
+        const cleanName = String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`;
+        players.set(pid, {
+          id: pid, name: cleanName, medals: INITIAL_MEDALS, isDiscord: false,
+          jpSteps: 0, jpValue: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false,
+        });
+        scheduleSaveAll();
+      } else {
+        players.get(pid).stationNo = stNo;
+      }
+      sendPlayerUpdate(ws, players.get(pid)); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws);
+      return;
+    }
+
+    const player = ws.playerId ? players.get(ws.playerId) : null;
+    if (!player) return;
+
+    if (msg.type === "setName" && !player.isDiscord) {
+      const cleanName = String(msg.name || "").trim().slice(0, 12);
+      if (cleanName) {
+        player.name = cleanName;
+        if (game.bets.has(player.id)) game.bets.get(player.id).name = cleanName;
+        scheduleSaveAll(); sendPlayerUpdate(ws, player);
+      }
+      return;
+    }
+
+    if (msg.type === "setGameType") {
+      if (game.phase !== "BETTING") return;
+      const t = msg.variant === "B" ? "B" : "A";
+      if (msg.game === "bingo") {
+        player.bingoType = t;
+        getOrCreateBingoCard(player.id, t);
+        const rec = game.bets.get(player.id);
+        if (rec && rec.bingo) rec.bingo.type = t;
+        sendPlayerUpdate(ws, player); sendMyRoundState(ws);
+      } else if (msg.game === "balloon") {
+        player.balloonType = t;
+        const rec = game.bets.get(player.id);
+        if (rec && rec.balloon) rec.balloon.type = t;
+        sendPlayerUpdate(ws, player); sendMyRoundState(ws);
+      }
+      return;
+    }
+
+    if (msg.type === "changeChoice") {
+      if (game.phase !== "BETTING") return;
+      const rec = game.bets.get(player.id);
+      if (!rec) return;
+      if (msg.game === "tower" && rec.tower && [...SUITS, ...PAIR_IDS].includes(msg.choice)) {
+        rec.tower.choice = msg.choice;
+        sendMyRoundState(ws); broadcast(buildSnapshot());
+      } else if (msg.game === "baccarat" && rec.baccarat && ["player", "banker", "draw"].includes(msg.choice)) {
+        rec.baccarat.choice = msg.choice;
+        sendMyRoundState(ws); broadcast(buildSnapshot());
+      }
+      return;
+    }
+
+    if (msg.type === "addBet") {
+      if (game.phase !== "BETTING") return;
+      const gKey = msg.game;
+      if (!["balloon", "bingo", "tower", "baccarat"].includes(gKey)) return;
+      const addAmt = Math.floor(Number(msg.addAmount) || 0);
+      if (!ALLOWED_ADD_BETS.includes(addAmt)) return;
+
+      const rec = ensureBetRecord(player);
+      const curBet = rec[gKey] ? rec[gKey].bet : 0;
+      if (curBet >= MAX_BET) {
+        ws.send(JSON.stringify({ type: "notice", text: "このゲームの最大ベット（1,000枚）に達しています。" }));
+        return;
+      }
+
+      const wantAdd = Math.min(addAmt, MAX_BET - curBet);
+      const actualAdd = Math.min(wantAdd, Math.floor(player.medals / 10) * 10);
+      if (actualAdd < MIN_BET) {
+        ws.send(JSON.stringify({ type: "notice", text: "所持メダルが足りません。" }));
+        return;
+      }
+
+      player.medals -= actualAdd;
+      const newBet = curBet + actualAdd;
+
+      if (gKey === "tower") {
+        const ch = [...SUITS, ...PAIR_IDS].includes(msg.choice) ? msg.choice : ((rec.tower && rec.tower.choice) || "sun");
+        rec.tower = { bet: newBet, choice: ch };
+      } else if (gKey === "baccarat") {
+        const ch = ["player", "banker", "draw"].includes(msg.choice) ? msg.choice : ((rec.baccarat && rec.baccarat.choice) || "player");
+        rec.baccarat = { bet: newBet, choice: ch };
+      } else if (gKey === "bingo") {
+        const v = msg.variant === "B" ? "B" : (msg.variant === "A" ? "A" : (player.bingoType || "A"));
+        player.bingoType = v;
+        rec.bingo = { bet: newBet, type: v };
+        getOrCreateBingoCard(player.id, v);
+      } else if (gKey === "balloon") {
+        const v = msg.variant === "B" ? "B" : (msg.variant === "A" ? "A" : (player.balloonType || "A"));
+        player.balloonType = v;
+        rec.balloon = { bet: newBet, type: v };
+      }
+
+      scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      return;
+    }
+
+    if (msg.type === "cancelAllBets") {
+      if (game.phase !== "BETTING") return;
+      if (refundAllCurrentBets(player) > 0) {
+        scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      }
+      return;
+    }
+
+    if (msg.type === "allBet50") {
+      if (game.phase !== "BETTING") return;
+      const rec = ensureBetRecord(player);
+      const games = ["balloon", "bingo", "tower", "baccarat"];
+      const addPlan = {};
+      let totalNeeded = 0;
+
+      for (const g of games) {
+        const cur = rec[g] ? rec[g].bet : 0;
+        const add = Math.min(50, MAX_BET - cur);
+        addPlan[g] = add;
+        totalNeeded += add;
+      }
+      if (totalNeeded <= 0) {
+        ws.send(JSON.stringify({ type: "notice", text: "全ゲーム最大ベット（1,000枚）に達しています。" }));
+        return;
+      }
+      if (player.medals < totalNeeded) {
+        ws.send(JSON.stringify({ type: "notice", text: `メダルが足りません（All +50には計${totalNeeded}枚必要です）。` }));
+        return;
+      }
+
+      const towerCh = [...SUITS, ...PAIR_IDS].includes(msg.towerChoice) ? msg.towerChoice : "sun";
+      const bacCh = ["player", "banker", "draw"].includes(msg.baccaratChoice) ? msg.baccaratChoice : "player";
+      const bType = player.balloonType || "A";
+      const gType = player.bingoType || "A";
+
+      player.medals -= totalNeeded;
+      if (addPlan.balloon > 0) rec.balloon = { bet: (rec.balloon ? rec.balloon.bet : 0) + addPlan.balloon, type: (rec.balloon && rec.balloon.type) || bType };
+      if (addPlan.bingo > 0) {
+        const vt = (rec.bingo && rec.bingo.type) || gType;
+        rec.bingo = { bet: (rec.bingo ? rec.bingo.bet : 0) + addPlan.bingo, type: vt };
+        getOrCreateBingoCard(player.id, vt);
+      }
+      if (addPlan.tower > 0) rec.tower = { bet: (rec.tower ? rec.tower.bet : 0) + addPlan.tower, choice: (rec.tower && rec.tower.choice) || towerCh };
+      if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, choice: (rec.baccarat && rec.baccarat.choice) || bacCh };
+
+      scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      return;
+    }
+
+    if (msg.type === "rebet") {
+      if (game.phase !== "BETTING") return;
+      const last = player.lastRoundBets;
+      if (!last) {
+        ws.send(JSON.stringify({ type: "notice", text: "前回のベット履歴がありません。" }));
+        return;
+      }
+      const prevRec = game.bets.get(player.id);
+      const backup = prevRec ? {
+        balloon: prevRec.balloon ? { ...prevRec.balloon } : null,
+        bingo: prevRec.bingo ? { ...prevRec.bingo } : null,
+        tower: prevRec.tower ? { ...prevRec.tower } : null,
+        baccarat: prevRec.baccarat ? { ...prevRec.baccarat } : null,
+      } : null;
+
+      const needed =
+        (last.balloon ? last.balloon.bet : 0) +
+        (last.bingo ? last.bingo.bet : 0) +
+        (last.tower ? last.tower.bet : 0) +
+        (last.baccarat ? last.baccarat.bet : 0);
+      if (needed <= 0) return;
+
+      const refunded = refundAllCurrentBets(player);
+      if (player.medals < needed) {
+        if (backup && prevRec) {
+          player.medals -= refunded;
+          Object.assign(prevRec, backup);
+        }
+        ws.send(JSON.stringify({ type: "notice", text: `メダルが足りません（リベットには計${needed.toLocaleString()}枚必要です）。` }));
+        return;
+      }
+
+      player.medals -= needed;
+      if (last.balloon) player.balloonType = last.balloon.type || "A";
+      if (last.bingo) player.bingoType = last.bingo.type || "A";
+      game.bets.set(player.id, {
+        id: player.id,
+        name: player.name,
+        balloon: last.balloon ? { ...last.balloon } : null,
+        bingo: last.bingo ? { ...last.bingo } : null,
+        tower: last.tower ? { ...last.tower } : null,
+        baccarat: last.baccarat ? { ...last.baccarat } : null,
+      });
+      if (last.bingo) getOrCreateBingoCard(player.id, player.bingoType);
+      scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      return;
+    }
+
+    if (msg.type === "cancelMiniJpBet") {
+      if (game.phase !== "JPC_PREP") return;
+      const prev = game.jpc.miniBets.get(player.id);
+      if (prev) {
+        player.medals += prev.bet;
+        serverStats.recentIn = Math.max(0, serverStats.recentIn - prev.bet);
+        game.roundMiniTotalBets.set(player.id, Math.max(0, (game.roundMiniTotalBets.get(player.id) || 0) - prev.bet));
+        game.jpc.miniBets.delete(player.id);
+        scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      }
+      return;
+    }
+
+    if (msg.type === "changeMiniJpStation") {
+      if (game.phase !== "JPC_PREP") return;
+      const st = Math.floor(Number(msg.station) || 0);
+      const prev = game.jpc.miniBets.get(player.id);
+      if (prev && st >= 1 && st <= 10) {
+        prev.station = st;
+        sendMyRoundState(ws); broadcast(buildSnapshot());
+      }
+      return;
+    }
+
+    if (msg.type === "addMiniJpBet") {
+      if (game.phase !== "JPC_PREP") {
+        ws.send(JSON.stringify({ type: "notice", text: "ミニJP予想の受付は終了しました。" }));
+        return;
+      }
+      const station = Math.floor(Number(msg.station) || 0);
+      const addAmt = Math.floor(Number(msg.addAmount) || 0);
+      if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) return;
+
+      const prev = game.jpc.miniBets.get(player.id);
+      const curBet = prev ? prev.bet : 0;
+      if (curBet >= MAX_BET) {
+        ws.send(JSON.stringify({ type: "notice", text: "ミニJPの最大ベット（1,000枚）に達しています。" }));
+        return;
+      }
+      const wantAdd = Math.min(addAmt, MAX_BET - curBet);
+      const actualAdd = Math.min(wantAdd, Math.floor(player.medals / 10) * 10);
+      if (actualAdd < MIN_BET) {
+        ws.send(JSON.stringify({ type: "notice", text: "所持メダルが足りません。" }));
+        return;
+      }
+
+      player.medals -= actualAdd;
+      recordPoStat(actualAdd, 0);
+      game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd);
+      game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd });
+      scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      return;
+    }
+
+    if (msg.type === "cancelBet") {
+      if (game.phase !== "BETTING") return;
+      const gKey = msg.game;
+      if (!["balloon", "bingo", "tower", "baccarat"].includes(gKey)) return;
+      const rec = game.bets.get(player.id);
+      if (rec && rec[gKey]) {
+        player.medals += rec[gKey].bet; rec[gKey] = null;
+        scheduleSaveAll(); sendPlayerUpdate(ws, player); sendMyRoundState(ws); broadcast(buildSnapshot());
+      }
+      return;
+    }
+  });
+});
+
+// --- メイン常時稼働ループ ---
+const TICK_DT = 1 / 60;
+let tickCount = 0;
+
+setInterval(() => {
+  if (["BETTING", "OUTER_DELAY", "INNER_DELAY", "ZOOM_OUT_DELAY", "LAUNCH_PAUSE", "REVIVAL_SILENCE", "JPC_PREP", "JPC_RESULT", "PERFECT_HOLD", "RESULT"].includes(game.phase)) {
+    game.countdown -= TICK_DT;
+
+    if (game.phase === "INNER_DELAY" && game.nextAction === "special") {
+      if (!game.spTeasing && !game.spRevealed && game.countdown <= 3.0 && game.countdown > 2.0) {
+        game.spTeasing = true;
+        sendSfx("sp_tease");
+        game.statusMessage = "🌈 SP枠の抽選中……！！";
+      }
+      if (!game.spRevealed && game.countdown <= 2.0) {
+        game.spTeasing = false;
+        game.spRevealed = true;
+        sendSfx("sp_reveal");
+        game.statusMessage = `🌈 SP枠オープン：【 ${SP_VARIANTS[game.spVariant].emoji} 】出現！！`;
+      }
+    }
+
+    if (game.countdown <= 0) {
+      if (game.phase === "BETTING") {
+        lockBetsForRoundStart();
+        const pCount = getActiveParticipantsCount();
+        sendBanner("START", `今回の参加人数：${pCount}人`, "gold", 3000);
+        game.nextAction = "outer";
+        game.phase = "OUTER_DELAY";
+        game.countdown = OUTER_DELAY_SEC;
+        game.statusMessage = "まもなく第1球を発射します…";
+      } else if (game.phase === "ZOOM_OUT_DELAY") {
+        game.phase = "OUTER_DELAY";
+        game.countdown = OUTER_DELAY_SEC;
+        game.statusMessage = game.nextAction === "jpc_outer" ? "まもなくJPC外周ボールを発射します…" : "まもなく次のボールを発射します…";
+      } else if (game.phase === "OUTER_DELAY") {
+        const act = game.nextAction;
+        game.nextAction = null;
+        if (act === "outer") launchOuterBall("normal");
+        else if (act === "revival_outer") launchOuterBall("revival");
+        else if (act === "jpc_outer") launchOuterBall("jpc");
+      } else if (game.phase === "INNER_DELAY") {
+        const act = game.nextAction;
+        game.nextAction = null;
+        if (act === "special") launchInnerBall("special");
+        else if (act === "revival_inner") launchInnerBall("revival");
+        else if (act === "jpc_inner") launchInnerBall("jpc");
+      } else if (game.phase === "LAUNCH_PAUSE") {
+        const act = game.nextAction;
+        game.nextAction = null;
+        if (act === "outer") launchOuterBall("normal");
+        else if (act === "jpc_outer") launchOuterBall("jpc");
+      } else if (game.phase === "REVIVAL_SILENCE") {
+        const actualPo = getServerActualPo();
+        const triggerRate = getDynamicRevivalTriggerRate();
+        const roll = Math.random();
+        const triggered = roll < triggerRate;
+        console.log(`[REVIVAL判定] 直近IN=${serverStats.recentIn} / OUT=${serverStats.recentOut} / 実績P/O=${(actualPo * 100).toFixed(2)}% / 発動率=${(triggerRate * 100).toFixed(1)}% / 乱数=${roll.toFixed(3)} → ${triggered ? "発動" : "終了"}`);
+        if (triggered) {
+          game.revivalUsed = true;
+          game.outerMode = "revival";
+          sendSfx("revival_trigger");
+          sendBanner("REVIVAL CHANCE", "復活ポケットを狙え！", "revival", 3200);
+          game.nextAction = "revival_outer";
+          game.phase = "OUTER_DELAY";
+          game.countdown = OUTER_DELAY_SEC;
+          game.statusMessage = "🔥 REVIVAL CHANCE 発動！外周抽選へ！";
+        } else {
+          finishRound(game.pendingEndText, game.pendingReturnMult);
+        }
+      } else if (game.phase === "JPC_PREP") {
+        const jpcIds = new Set();
+        for (const st of game.jpc.stations) if (st.ownerId) jpcIds.add(st.ownerId);
+        for (const pid of game.jpc.miniBets.keys()) jpcIds.add(pid);
+        sendBanner("START", `今回の参加人数：${jpcIds.size}人`, "jpc", 3000);
+        game.nextAction = "jpc_outer";
+        game.phase = "OUTER_DELAY";
+        game.countdown = OUTER_DELAY_SEC;
+        game.statusMessage = "🌟 JPC外周抽選 まもなく発射…";
+      } else if (game.phase === "JPC_RESULT") {
+        resumeMainRoundAfterJpc();
+      } else if (game.phase === "PERFECT_HOLD") {
+        finishRound(game.pendingEndText, game.pendingReturnMult);
+      } else if (game.phase === "RESULT") {
+        resetForNextRound();
+      }
+    }
+  }
+
+  stepPhysics(TICK_DT);
+  tickCount += 1;
+  if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot());
+}, 1000 / 60);
+
+async function shutdown() { await saveAllDataNow(); process.exit(0); }
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+async function startServer() {
+  await loadAllData();
+  resetForNextRound();
+  server.listen(PORT, () => {
+    console.log(`🌻 さんさんガーデン 親機サーバー起動完了！（全4ゲーム積立＆運ゲー2経路・100球4個ペース / 保存先: ${useUpstash ? "Upstash Redis" : "ローカル"}）`);
+  });
+}
+startServer();
