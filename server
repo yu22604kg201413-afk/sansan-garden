@@ -1,0 +1,1644 @@
+const express = require("express");
+const http = require("http");
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
+const { WebSocketServer } = require("ws");
+const esbuild = require("esbuild");
+
+const PORT = process.env.PORT || 3000;
+const CONFIG_PATH = path.join(__dirname, "config.json");
+const DATA_PATH = path.join(__dirname, "players_data.json");
+
+// --- 設定（環境変数 または config.json）の読み込み ---
+let discordConfig = {
+  DISCORD_CLIENT_ID: process.env.DISCORD_CLIENT_ID || "",
+  DISCORD_CLIENT_SECRET: process.env.DISCORD_CLIENT_SECRET || "",
+};
+if (!discordConfig.DISCORD_CLIENT_ID && fs.existsSync(CONFIG_PATH)) {
+  try {
+    discordConfig = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
+  } catch (err) {
+    console.warn("⚠️ config.json の読み込みに失敗しました:", err.message);
+  }
+}
+if (!discordConfig.DISCORD_CLIENT_ID || !discordConfig.DISCORD_CLIENT_SECRET) {
+  console.warn("⚠️ DISCORD_CLIENT_ID / SECRET が未設定です（環境変数または config.json を確認してください）。");
+}
+
+const app = express();
+app.use(express.json());
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server });
+
+// Discord公式SDKをブラウザ用に自動バンドルして自前配信
+let discordSdkBundle = "";
+try {
+  const built = esbuild.buildSync({
+    stdin: {
+      contents: 'export { DiscordSDK } from "@discord/embedded-app-sdk";',
+      resolveDir: __dirname,
+      loader: "js",
+    },
+    bundle: true,
+    format: "iife",
+    globalName: "DiscordAppSdk",
+    write: false,
+  });
+  discordSdkBundle = built.outputFiles[0].text;
+} catch (err) {
+  console.warn("Discord SDKの準備に失敗しました:", err.message);
+}
+
+app.get(["/", "/.proxy", "/.proxy/"], (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
+app.get(["/discord-sdk.js", "/.proxy/discord-sdk.js"], (req, res) => {
+  res.type("application/javascript").send(discordSdkBundle);
+});
+
+// --- Discord OAuth2 トークン交換＆本人確認 ---
+const pendingAuth = new Map(); // authToken -> { id, name, expiresAt }
+
+app.post(["/api/token", "/.proxy/api/token"], async (req, res) => {
+  const code = req.body && req.body.code;
+  if (!code) {
+    return res.status(400).json({ error: "認証コードがありません" });
+  }
+  const clientId = String(discordConfig.DISCORD_CLIENT_ID || "").trim();
+  const clientSecret = String(discordConfig.DISCORD_CLIENT_SECRET || "").trim();
+  if (!clientId || !clientSecret || clientSecret.includes("ここに")) {
+    return res.status(500).json({ error: "config.json に CLIENT ID / SECRET が設定されていません" });
+  }
+
+  try {
+    const tokenResp = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "authorization_code",
+        code: String(code),
+      }),
+    });
+
+    const tokenData = await tokenResp.json();
+    if (!tokenResp.ok || !tokenData.access_token) {
+      console.error("Discordトークン交換エラー:", tokenData);
+      return res.status(400).json({ error: tokenData.error_description || "トークン交換に失敗しました" });
+    }
+
+    const userResp = await fetch("https://discord.com/api/users/@me", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+    const userData = await userResp.json();
+    if (!userResp.ok || !userData.id) {
+      console.error("Discordユーザー取得エラー:", userData);
+      return res.status(400).json({ error: "Discordユーザー情報の取得に失敗しました" });
+    }
+
+    const discordId = `dc_${userData.id}`;
+    const displayName = String(userData.global_name || userData.username || "Discordユーザー").trim().slice(0, 12);
+    const authToken = crypto.randomBytes(24).toString("hex");
+    pendingAuth.set(authToken, {
+      id: discordId,
+      name: displayName,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+
+    res.json({
+      access_token: tokenData.access_token,
+      authToken,
+      user: { id: discordId, name: displayName },
+    });
+  } catch (err) {
+    console.error("Discord認証通信エラー:", err);
+    res.status(500).json({ error: "Discordサーバーとの通信に失敗しました" });
+  }
+});
+
+// --- ゲーム定数 ---
+const BETTING_SEC = 15.0;
+const INTERVAL_SEC = 10.0;
+const RESULT_SEC = 8.0;
+const MAX_BALLS = 50;
+const INITIAL_MEDALS = 1000;
+
+const SUIT_INFO = {
+  sun:     { name: "太陽",             emoji: "☀️" },
+  drop:    { name: "しずく",           emoji: "💧" },
+  leaf:    { name: "わかば",           emoji: "🌿" },
+  flower:  { name: "はなびら",         emoji: "🌸" },
+  rainbow: { name: "レインボーゲート", emoji: "🌈" },
+  out:     { name: "枯れ葉OUT",        emoji: "🍂" },
+};
+
+const OUTER_POCKETS = [
+  "sun", "drop", "leaf", "flower", "rainbow",
+  "sun", "drop", "leaf", "flower", "out",
+  "sun", "drop", "leaf", "flower", "rainbow",
+  "sun", "drop", "leaf", "flower", "out",
+];
+
+const INNER_POCKETS = [
+  { id: "sunny",   emoji: "☀️", label: "快晴（全員の配当倍率 +50%）" },
+  { id: "rain",    emoji: "☔", label: "恵みの雨（次のOUT無効）" },
+  { id: "rainbow", emoji: "🌈", label: "虹の祝福（次2球 全属性HIT）" },
+  { id: "heal",    emoji: "🚿", label: "じょうろ回復（ライフ+1）" },
+  { id: "grow",    emoji: "🌟", label: "大成長（全属性タワー +2段）" },
+  { id: "bonus",   emoji: "🎁", label: "ボーナス（全員にBET×2枚）" },
+];
+
+function calcTowerRate(steps) {
+  const table = [0.0, 0.5, 1.0, 2.0, 4.0, 8.0];
+  if (steps < table.length) return table[steps];
+  return 8.0 + (steps - 5) * 4.0;
+}
+
+const CX = 240, CY = 240;
+const R_OUTER_WALL = 224;
+const R_OUTER_POCKET_RING = 152;
+const OUTER_POCKET_R = 17;
+const R_MID_WALL = 114;
+
+const R_INNER_WALL = 102;
+const R_INNER_POCKET_RING = 56;
+const INNER_POCKET_R = 16;
+const R_HUB = 24;
+const BALL_R = 9;
+
+const OUTER_OMEGA = 0.011;
+const INNER_OMEGA = -0.017;
+
+const outerPins = [];
+for (let i = 0; i < 12; i++) {
+  const a = (i / 12) * Math.PI * 2;
+  outerPins.push({ x: CX + Math.cos(a) * 194, y: CY + Math.sin(a) * 194, r: 5.5, flash: 0 });
+}
+for (let i = 0; i < 8; i++) {
+  const a = ((i + 0.5) / 8) * Math.PI * 2;
+  outerPins.push({ x: CX + Math.cos(a) * 124, y: CY + Math.sin(a) * 124, r: 4.5, flash: 0 });
+}
+const innerPins = [];
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2;
+  innerPins.push({ x: CX + Math.cos(a) * 84, y: CY + Math.sin(a) * 84, r: 4.5, flash: 0 });
+}
+
+// --- プレイヤーデータ保存＆読み込み（players_data.json） ---
+const players = new Map();
+let guestCounter = 1;
+let saveTimer = null;
+
+function loadPlayers() {
+  if (!fs.existsSync(DATA_PATH)) return;
+  try {
+    const raw = JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
+    let count = 0;
+    for (const [id, data] of Object.entries(raw)) {
+      if (data && typeof data.medals === "number") {
+        players.set(id, {
+          id,
+          name: String(data.name || "プレイヤー").slice(0, 12),
+          medals: Math.max(0, Math.floor(data.medals)),
+          isDiscord: Boolean(data.isDiscord),
+        });
+        count += 1;
+      }
+    }
+    guestCounter = count + 1;
+    console.log(`💾 保存済みプレイヤーデータを読み込みました（${count}人分）`);
+  } catch (err) {
+    console.warn("⚠️ players_data.json の読み込みに失敗しました:", err.message);
+  }
+}
+
+function savePlayersNow() {
+  try {
+    const obj = {};
+    for (const [id, p] of players.entries()) {
+      obj[id] = {
+        name: p.name,
+        medals: p.medals,
+        isDiscord: Boolean(p.isDiscord),
+      };
+    }
+    fs.writeFileSync(DATA_PATH, JSON.stringify(obj, null, 2), "utf8");
+  } catch (err) {
+    console.warn("⚠️ players_data.json の保存に失敗しました:", err.message);
+  }
+}
+
+function scheduleSavePlayers() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(savePlayersNow, 250);
+}
+
+loadPlayers();
+
+const game = {
+  roundId: 1,
+  phase: "WAITING_BET",
+  countdown: 0,
+  ballCount: 0,
+  life: 2,
+  suitHits: { sun: 0, drop: 0, leaf: 0, flower: 0 },
+  bonusSteps: 0,
+  bonusMult: 1.0,
+  flatBonusMult: 0,
+  rainGuard: false,
+  rainbowTurns: 0,
+  weatherLabel: "🌤️ くもり",
+  history: [],
+  bets: new Map(),
+  lastResults: [],
+  statusMessage: "誰かがベットすると15秒カウントダウンが始まります！",
+};
+
+let outerAngle = 0;
+let innerAngle = 0;
+
+const ball = {
+  active: false,
+  mode: "outer",
+  x: CX, y: CY, vx: 0, vy: 0,
+  age: 0,
+  lockedIndex: null,
+  lastPinSound: 0,
+};
+
+function getOuterPocketPos(idx) {
+  const a = outerAngle + (idx / OUTER_POCKETS.length) * Math.PI * 2;
+  return { x: CX + Math.cos(a) * R_OUTER_POCKET_RING, y: CY + Math.sin(a) * R_OUTER_POCKET_RING };
+}
+
+function getInnerPocketPos(idx) {
+  const a = innerAngle + (idx / INNER_POCKETS.length) * Math.PI * 2;
+  return { x: CX + Math.cos(a) * R_INNER_POCKET_RING, y: CY + Math.sin(a) * R_INNER_POCKET_RING };
+}
+
+function broadcast(obj) {
+  const data = JSON.stringify(obj);
+  for (const client of wss.clients) {
+    if (client.readyState === 1) client.send(data);
+  }
+}
+
+function sendSfx(name) {
+  broadcast({ type: "sfx", name });
+}
+
+function sendPlayerUpdate(ws, player) {
+  if (ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "me", player }));
+  }
+}
+
+function syncAllPlayers() {
+  for (const client of wss.clients) {
+    if (client.playerId && players.has(client.playerId)) {
+      sendPlayerUpdate(client, players.get(client.playerId));
+    }
+  }
+}
+
+function calcPayoutForBet(betObj) {
+  const steps = game.suitHits[betObj.suit] + game.bonusSteps;
+  const rate = calcTowerRate(steps);
+  return Math.floor(betObj.bet * rate * game.bonusMult) + betObj.bet * game.flatBonusMult;
+}
+
+function buildSnapshot() {
+  const betsList = Array.from(game.bets.values()).map((b) => ({
+    id: b.id,
+    name: b.name,
+    bet: b.bet,
+    suit: b.suit,
+    steps: game.suitHits[b.suit] + game.bonusSteps,
+    payout: calcPayoutForBet(b),
+  }));
+
+  return {
+    type: "state",
+    onlineCount: wss.clients.size,
+    roundId: game.roundId,
+    phase: game.phase,
+    countdown: Math.max(0, Number(game.countdown.toFixed(1))),
+    maxCountdown:
+      game.phase === "BETTING" ? BETTING_SEC :
+      game.phase === "RESULT" ? RESULT_SEC : INTERVAL_SEC,
+    ballCount: game.ballCount,
+    life: game.life,
+    suitHits: game.suitHits,
+    bonusSteps: game.bonusSteps,
+    bonusMult: game.bonusMult,
+    flatBonusMult: game.flatBonusMult,
+    rainbowTurns: game.rainbowTurns,
+    weatherLabel: game.weatherLabel,
+    history: game.history,
+    statusMessage: game.statusMessage,
+    bets: betsList,
+    lastResults: game.lastResults,
+    outerAngle,
+    innerAngle,
+    outerPinFlash: outerPins.map((p) => Number(p.flash.toFixed(2))),
+    innerPinFlash: innerPins.map((p) => Number(p.flash.toFixed(2))),
+    ball: {
+      active: ball.active,
+      mode: ball.mode,
+      x: Number(ball.x.toFixed(2)),
+      y: Number(ball.y.toFixed(2)),
+      locked: ball.lockedIndex !== null,
+    },
+  };
+}
+
+function resetForNextRound() {
+  game.roundId += 1;
+  game.phase = "WAITING_BET";
+  game.countdown = 0;
+  game.ballCount = 0;
+  game.life = 2;
+  game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  game.bonusSteps = 0;
+  game.bonusMult = 1.0;
+  game.flatBonusMult = 0;
+  game.rainGuard = false;
+  game.rainbowTurns = 0;
+  game.weatherLabel = "🌤️ くもり";
+  game.history = [];
+  game.bets.clear();
+  game.lastResults = [];
+  ball.active = false;
+  ball.lockedIndex = null;
+  game.statusMessage = "新ラウンド受付中！誰かがベットすると15秒カウントダウンが始まります";
+}
+
+function launchBall(mode) {
+  ball.active = true;
+  ball.mode = mode;
+  ball.age = 0;
+  ball.lockedIndex = null;
+
+  const a0 = Math.random() * Math.PI * 2;
+  const dir = Math.random() < 0.5 ? 1 : -1;
+
+  if (mode === "outer") {
+    const r0 = 210;
+    ball.x = CX + Math.cos(a0) * r0;
+    ball.y = CY + Math.sin(a0) * r0;
+    const speed = 9.5 + Math.random() * 3.5;
+    ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.6 + Math.random() * 0.8);
+    ball.vy =  Math.cos(a0) * speed * dir - Math.sin(a0) * (0.6 + Math.random() * 0.8);
+    game.phase = "ROLLING_OUTER";
+    game.statusMessage = `第 ${game.ballCount} 球：外周フィールドへボール発射！`;
+  } else {
+    const r0 = 90;
+    ball.x = CX + Math.cos(a0) * r0;
+    ball.y = CY + Math.sin(a0) * r0;
+    const speed = 6.5 + Math.random() * 2.5;
+    ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * 0.5;
+    ball.vy =  Math.cos(a0) * speed * dir - Math.sin(a0) * 0.5;
+    game.phase = "ROLLING_INNER";
+    game.statusMessage = `🌈 内周「お天気ルーレット」抽選中…！`;
+  }
+  sendSfx("launch");
+}
+
+function onOuterResult(idx) {
+  const key = OUTER_POCKETS[idx];
+  const info = SUIT_INFO[key];
+
+  if (key === "out") {
+    if (game.ballCount <= 3) {
+      game.history.push("🌱");
+      sendSfx("guard");
+      game.statusMessage = `第 ${game.ballCount} 球：🍂枯れ葉OUT → 🌱3球目まで芽吹きガード！`;
+      game.phase = "WAIT_OUTER";
+      game.countdown = INTERVAL_SEC;
+      return;
+    }
+    if (game.rainGuard) {
+      game.rainGuard = false;
+      game.weatherLabel = game.rainbowTurns > 0 ? "🌈 虹の祝福" : "🌤️ くもり";
+      game.history.push("☔");
+      sendSfx("guard");
+      game.statusMessage = `第 ${game.ballCount} 球：🍂枯れ葉OUT → ☔恵みの雨でガード成功！`;
+      game.phase = "WAIT_OUTER";
+      game.countdown = INTERVAL_SEC;
+      return;
+    }
+    game.life -= 1;
+    game.history.push("🍂");
+    sendSfx("out");
+    if (game.life <= 0) {
+      finishRound("🍂 枯れ葉OUTでライフが0になり終了！");
+    } else {
+      game.statusMessage = `第 ${game.ballCount} 球：🍂枯れ葉OUT（残りライフ ${game.life}）`;
+      game.phase = "WAIT_OUTER";
+      game.countdown = INTERVAL_SEC;
+    }
+    return;
+  }
+
+  if (key === "rainbow") {
+    game.history.push("🌈");
+    sendSfx("special");
+    game.statusMessage = `第 ${game.ballCount} 球：🌈レインボーゲート突入！10秒後に内周抽選へ進みます`;
+    game.phase = "WAIT_INNER";
+    game.countdown = INTERVAL_SEC;
+    return;
+  }
+
+  game.history.push(info.emoji);
+  const isRainbowHit = game.rainbowTurns > 0;
+  if (isRainbowHit) {
+    game.rainbowTurns -= 1;
+    if (game.rainbowTurns === 0) {
+      game.weatherLabel = game.rainGuard ? "☔ 恵みの雨" : "🌤️ くもり";
+    }
+    game.suitHits.sun += 1;
+    game.suitHits.drop += 1;
+    game.suitHits.leaf += 1;
+    game.suitHits.flower += 1;
+    sendSfx("hit");
+    game.statusMessage = `第 ${game.ballCount} 球：${info.emoji}${info.name}（🌈虹の祝福で全属性 +1段！）`;
+  } else {
+    game.suitHits[key] += 1;
+    sendSfx("hit");
+    game.statusMessage = `第 ${game.ballCount} 球：${info.emoji}${info.name} にヒット！（${info.emoji} +1段）`;
+  }
+
+  if (game.ballCount >= MAX_BALLS) {
+    finishRound("🎉 最大50球完走！！");
+  } else {
+    game.phase = "WAIT_OUTER";
+    game.countdown = INTERVAL_SEC;
+  }
+}
+
+function onInnerResult(idx) {
+  const res = INNER_POCKETS[idx];
+  sendSfx("special");
+
+  if (res.id === "sunny") {
+    game.bonusMult = Math.round((game.bonusMult + 0.5) * 10) / 10;
+    game.weatherLabel = "☀️ 快晴";
+  } else if (res.id === "rain") {
+    game.rainGuard = true;
+    game.weatherLabel = "☔ 恵みの雨";
+  } else if (res.id === "rainbow") {
+    game.rainbowTurns += 2;
+    game.weatherLabel = "🌈 虹の祝福";
+  } else if (res.id === "heal") {
+    game.life = Math.min(3, game.life + 1);
+  } else if (res.id === "grow") {
+    game.bonusSteps += 2;
+  } else if (res.id === "bonus") {
+    game.flatBonusMult += 2;
+  }
+
+  game.statusMessage = `✨ 内周結果：${res.emoji} ${res.label}！`;
+
+  if (game.ballCount >= MAX_BALLS) {
+    finishRound("🎉 最大50球完走！！");
+  } else {
+    game.phase = "WAIT_OUTER";
+    game.countdown = INTERVAL_SEC;
+  }
+}
+
+function finishRound(reasonText) {
+  const results = [];
+  for (const betObj of game.bets.values()) {
+    const payout = calcPayoutForBet(betObj);
+    const player = players.get(betObj.id);
+    if (player) {
+      player.medals += payout;
+    }
+    results.push({
+      id: betObj.id,
+      name: betObj.name,
+      suit: betObj.suit,
+      bet: betObj.bet,
+      payout,
+    });
+  }
+  results.sort((a, b) => b.payout - a.payout);
+  game.lastResults = results;
+  game.phase = "RESULT";
+  game.countdown = RESULT_SEC;
+  game.statusMessage = `${reasonText} 結果発表中…`;
+  sendSfx("finish");
+  syncAllPlayers();
+  scheduleSavePlayers();
+}
+
+function stepPhysics(dt) {
+  outerAngle += OUTER_OMEGA * (dt * 60);
+  innerAngle += INNER_OMEGA * (dt * 60);
+
+  for (const p of outerPins) if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 5);
+  for (const p of innerPins) if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 5);
+
+  if (!ball.active) return;
+
+  if (ball.lockedIndex !== null) {
+    const pos = ball.mode === "outer"
+      ? getOuterPocketPos(ball.lockedIndex)
+      : getInnerPocketPos(ball.lockedIndex);
+    ball.x = pos.x;
+    ball.y = pos.y;
+    return;
+  }
+
+  ball.age += dt;
+  const isOuter = ball.mode === "outer";
+  const substeps = 2;
+  const sdt = dt / substeps;
+  const rMax = (isOuter ? R_OUTER_WALL : R_INNER_WALL) - BALL_R;
+  const rMin = (isOuter ? R_MID_WALL : R_HUB) + BALL_R;
+  const rRing = isOuter ? R_OUTER_POCKET_RING : R_INNER_POCKET_RING;
+  const pocketR = isOuter ? OUTER_POCKET_R : INNER_POCKET_R;
+  const pins = isOuter ? outerPins : innerPins;
+  const pocketCount = isOuter ? OUTER_POCKETS.length : INNER_POCKETS.length;
+  const omega = isOuter ? OUTER_OMEGA : INNER_OMEGA;
+
+  for (let s = 0; s < substeps; s++) {
+    const dx = ball.x - CX;
+    const dy = ball.y - CY;
+    const dist = Math.hypot(dx, dy) || 0.001;
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    const slope = (rRing - dist) * 0.0026;
+    ball.vx += nx * slope;
+    ball.vy += ny * slope;
+
+    ball.vx *= 0.9965;
+    ball.vy *= 0.9965;
+
+    let nearestIdx = 0;
+    let nearestDist = Infinity;
+    let nearestPos = null;
+    for (let i = 0; i < pocketCount; i++) {
+      const p = isOuter ? getOuterPocketPos(i) : getInnerPocketPos(i);
+      const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestIdx = i;
+        nearestPos = p;
+      }
+    }
+
+    if (ball.age > 1.3 && nearestDist < pocketR * 1.3) {
+      ball.vx += (nearestPos.x - ball.x) * 0.032;
+      ball.vy += (nearestPos.y - ball.y) * 0.032;
+    }
+    if (ball.age > 3.6) {
+      ball.vx += (nearestPos.x - ball.x) * 0.025;
+      ball.vy += (nearestPos.y - ball.y) * 0.025;
+    }
+
+    ball.x += ball.vx * (sdt * 60);
+    ball.y += ball.vy * (sdt * 60);
+
+    const d2 = Math.hypot(ball.x - CX, ball.y - CY) || 0.001;
+    const rx = (ball.x - CX) / d2;
+    const ry = (ball.y - CY) / d2;
+    if (d2 > rMax) {
+      ball.x = CX + rx * rMax;
+      ball.y = CY + ry * rMax;
+      const vn = ball.vx * rx + ball.vy * ry;
+      if (vn > 0) {
+        ball.vx -= 1.75 * vn * rx;
+        ball.vy -= 1.75 * vn * ry;
+      }
+    } else if (d2 < rMin) {
+      ball.x = CX + rx * rMin;
+      ball.y = CY + ry * rMin;
+      const vn = ball.vx * rx + ball.vy * ry;
+      if (vn < 0) {
+        ball.vx -= 1.75 * vn * rx;
+        ball.vy -= 1.75 * vn * ry;
+      }
+    }
+
+    for (const pin of pins) {
+      const px = ball.x - pin.x;
+      const py = ball.y - pin.y;
+      const pd = Math.hypot(px, py) || 0.001;
+      const minD = BALL_R + pin.r;
+      if (pd < minD) {
+        const pnx = px / pd;
+        const pny = py / pd;
+        ball.x = pin.x + pnx * minD;
+        ball.y = pin.y + pny * minD;
+        const vn = ball.vx * pnx + ball.vy * pny;
+        if (vn < 0) {
+          ball.vx -= 1.85 * vn * pnx + (Math.random() - 0.5) * 0.25;
+          ball.vy -= 1.85 * vn * pny + (Math.random() - 0.5) * 0.25;
+          pin.flash = 1.0;
+          const now = Date.now();
+          if (now - ball.lastPinSound > 80) {
+            sendSfx("pin");
+            ball.lastPinSound = now;
+          }
+        }
+      }
+    }
+
+    const pvx = -omega * (nearestPos.y - CY);
+    const pvy =  omega * (nearestPos.x - CX);
+    const relSpeed = Math.hypot(ball.vx - pvx, ball.vy - pvy);
+    if (
+      (ball.age > 1.3 && nearestDist < pocketR * 0.72 && relSpeed < 3.4) ||
+      (ball.age > 4.6 && nearestDist < pocketR * 0.95) ||
+      ball.age > 6.0
+    ) {
+      ball.lockedIndex = nearestIdx;
+      ball.x = nearestPos.x;
+      ball.y = nearestPos.y;
+      if (isOuter) onOuterResult(nearestIdx);
+      else onInnerResult(nearestIdx);
+      return;
+    }
+  }
+}
+
+wss.on("connection", (ws) => {
+  ws.on("message", (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+    if (msg.type === "join") {
+      // Discord OAuth2 認証済みトークンの検証
+      if (msg.authToken && pendingAuth.has(msg.authToken)) {
+        const auth = pendingAuth.get(msg.authToken);
+        pendingAuth.delete(msg.authToken);
+        if (auth.expiresAt > Date.now()) {
+          ws.playerId = auth.id;
+          if (players.has(auth.id)) {
+            const p = players.get(auth.id);
+            p.name = auth.name;
+            p.isDiscord = true;
+          } else {
+            players.set(auth.id, {
+              id: auth.id,
+              name: auth.name,
+              medals: INITIAL_MEDALS,
+              isDiscord: true,
+            });
+          }
+          scheduleSavePlayers();
+          sendPlayerUpdate(ws, players.get(auth.id));
+          ws.send(JSON.stringify(buildSnapshot()));
+          return;
+        }
+      }
+
+      // ブラウザ版やゲスト接続
+      const pid = String(msg.playerId || "").slice(0, 40) || `p_${Date.now()}_${Math.random()}`;
+      ws.playerId = pid;
+      if (!players.has(pid)) {
+        const defaultName = `プレイヤー${guestCounter++}`;
+        const cleanName = String(msg.name || "").trim().slice(0, 12) || defaultName;
+        players.set(pid, { id: pid, name: cleanName, medals: INITIAL_MEDALS, isDiscord: false });
+        scheduleSavePlayers();
+      }
+      sendPlayerUpdate(ws, players.get(pid));
+      ws.send(JSON.stringify(buildSnapshot()));
+      return;
+    }
+
+    const player = ws.playerId ? players.get(ws.playerId) : null;
+    if (!player) return;
+
+    if (msg.type === "setName") {
+      if (player.isDiscord) return; // Discord認証済みユーザーは公式表示名を維持
+      const cleanName = String(msg.name || "").trim().slice(0, 12);
+      if (cleanName) {
+        player.name = cleanName;
+        if (game.bets.has(player.id)) {
+          game.bets.get(player.id).name = cleanName;
+        }
+        scheduleSavePlayers();
+        sendPlayerUpdate(ws, player);
+      }
+      return;
+    }
+
+    if (msg.type === "refill") {
+      player.medals += 1000;
+      scheduleSavePlayers();
+      sendPlayerUpdate(ws, player);
+      return;
+    }
+
+    if (msg.type === "bet") {
+      if (game.phase !== "WAITING_BET" && game.phase !== "BETTING") {
+        ws.send(JSON.stringify({ type: "notice", text: "抽選中はベットできません。次の受付をお待ちください。" }));
+        return;
+      }
+      const allowedSuits = ["sun", "drop", "leaf", "flower"];
+      const suit = allowedSuits.includes(msg.suit) ? msg.suit : "sun";
+      const amount = Math.floor(Number(msg.bet) || 0);
+      if (amount < 10 || amount > 100000) return;
+
+      const prev = game.bets.get(player.id);
+      if (prev) player.medals += prev.bet;
+
+      if (player.medals < amount) {
+        if (prev) player.medals -= prev.bet;
+        ws.send(JSON.stringify({ type: "notice", text: "メダルが足りません！「＋テスト補充」を押してください。" }));
+        return;
+      }
+
+      player.medals -= amount;
+      game.bets.set(player.id, { id: player.id, name: player.name, bet: amount, suit });
+
+      if (game.phase === "WAITING_BET") {
+        game.phase = "BETTING";
+        game.countdown = BETTING_SEC;
+        game.statusMessage = `ベット受付中！他の方も今のうちに参加できます`;
+      }
+      scheduleSavePlayers();
+      sendPlayerUpdate(ws, player);
+      broadcast(buildSnapshot());
+    }
+  });
+});
+
+const TICK_DT = 1 / 60;
+let tickCount = 0;
+
+setInterval(() => {
+  if (
+    game.phase === "BETTING" ||
+    game.phase === "WAIT_OUTER" ||
+    game.phase === "WAIT_INNER" ||
+    game.phase === "RESULT"
+  ) {
+    game.countdown -= TICK_DT;
+    if (game.countdown <= 0) {
+      if (game.phase === "BETTING") {
+        game.ballCount = 1;
+        launchBall("outer");
+      } else if (game.phase === "WAIT_OUTER") {
+        game.ballCount += 1;
+        launchBall("outer");
+      } else if (game.phase === "WAIT_INNER") {
+        launchBall("inner");
+      } else if (game.phase === "RESULT") {
+        resetForNextRound();
+      }
+    }
+  }
+
+  stepPhysics(TICK_DT);
+  tickCount += 1;
+  if (tickCount % 2 === 0 && wss.clients.size > 0) {
+    broadcast(buildSnapshot());
+  }
+}, 1000 / 60);
+
+process.on("SIGINT", () => {
+  savePlayersNow();
+  process.exit(0);
+});
+
+server.listen(PORT, () => {
+  console.log("========================================");
+  console.log("🌻 さんさんガーデン 親機サーバー起動完了！（認証＆保存対応版）");
+  console.log(`ローカル確認URL: http://localhost:${PORT}`);
+  console.log("止めるときは Ctrl + C を押してください。");
+  console.log("========================================");
+
+  
+});<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>さんさんガーデン（Discord認証＆保存対応版）</title>
+  <script src="/.proxy/discord-sdk.js"></script>
+  <style>
+    :root {
+      --bg: #0f1b17;
+      --panel: #172822;
+      --border: #2c473d;
+      --text: #eef7f2;
+      --muted: #9eb8ad;
+      --accent: #f6c453;
+      --accent-dark: #c99220;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: radial-gradient(circle at top, #1b3329 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+    }
+    header {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .brand span {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+    .name-input {
+      background: #101f1a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 11px;
+      width: 130px;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    .name-input[readonly] {
+      border-color: #7b61ff;
+      background: #1c1933;
+      color: #e6e0ff;
+    }
+    .btn-small {
+      background: #233c33;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    .btn-small:hover { background: #2d4d42; }
+
+    .notice-bar {
+      width: 100%;
+      max-width: 980px;
+      margin-bottom: 10px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: #4a2a19;
+      border: 1px solid #d97742;
+      font-size: 0.88rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    .layout {
+      width: 100%;
+      max-width: 980px;
+      display: grid;
+      grid-template-columns: minmax(280px, 470px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .wheel-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 440px;
+      height: auto;
+      display: block;
+      border-radius: 50%;
+    }
+    .status-banner {
+      width: 100%;
+      background: #101f1a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      text-align: center;
+      min-height: 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .status-text {
+      font-size: 0.94rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .timer-track {
+      width: 100%;
+      height: 8px;
+      background: #20362e;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f6c453, #5ce1a2);
+      transition: width 0.08s linear;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: #101f1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .stat-label {
+      font-size: 0.73rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 1.04rem;
+      font-weight: 800;
+    }
+
+    .suit-board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .suit-card {
+      background: #101f1a;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .suit-card.mine {
+      border-color: var(--accent);
+      background: #273c2f;
+    }
+    .suit-card .emoji { font-size: 1.15rem; }
+    .suit-card .steps { font-size: 0.88rem; font-weight: 800; margin-top: 2px; }
+    .suit-card .rate { font-size: 0.72rem; color: var(--muted); }
+
+    .section-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 10px 0 6px;
+    }
+    .choice-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .choice-btn {
+      background: #101f1a;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 5px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .choice-btn.active {
+      border-color: var(--accent);
+      background: #273c2f;
+    }
+    .choice-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .bet-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ffd46b, var(--accent-dark));
+      color: #1b1404;
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .bet-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .box {
+      margin-top: 12px;
+      background: #101f1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .player-row:last-child { border-bottom: none; }
+    .history-list {
+      min-height: 26px;
+      font-size: 1.08rem;
+      letter-spacing: 2px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🌻 さんさんガーデン <span id="modeBadge">接続準備中…</span></div>
+    <div class="top-bar">
+      <div class="badge">👥 接続中: <span id="onlineText">0</span>人</div>
+      <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="名前を入力" />
+      <div class="badge">🪙 <span id="medalText">1,000</span> 枚</div>
+      <button class="btn-small" id="refillBtn">＋テスト補充</button>
+      <button class="btn-small" id="soundBtn">🔊 音: ON</button>
+    </div>
+  </header>
+
+  <div class="notice-bar" id="noticeBar"></div>
+
+  <main class="layout">
+    <section class="card wheel-wrap">
+      <canvas id="wheelCanvas" width="480" height="480"></canvas>
+      <div class="status-banner">
+        <div class="status-text" id="statusText">サーバーに接続中…</div>
+        <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">球数 / ライフ（全員共通）</div>
+          <div class="stat-val"><span id="ballText">0 / 50</span> <span id="lifeText">🚿🚿</span></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">現在の天候 / 倍率</div>
+          <div class="stat-val" id="weatherText">🌤️ くもり (×1.0)</div>
+        </div>
+      </div>
+
+      <div class="section-title">各属性の成長タワー（全員共通の抽選結果）</div>
+      <div class="suit-board" id="suitBoard"></div>
+
+      <div class="section-title">1. ベット枚数</div>
+      <div class="choice-row" id="betRow">
+        <button class="choice-btn" data-bet="10">10枚</button>
+        <button class="choice-btn active" data-bet="50">50枚</button>
+        <button class="choice-btn" data-bet="100">100枚</button>
+        <button class="choice-btn" data-bet="500">500枚</button>
+      </div>
+
+      <div class="section-title">2. 狙う属性</div>
+      <div class="choice-row" id="suitRow">
+        <button class="choice-btn active" data-suit="sun">☀️ 太陽</button>
+        <button class="choice-btn" data-suit="drop">💧 しずく</button>
+        <button class="choice-btn" data-suit="leaf">🌿 わかば</button>
+        <button class="choice-btn" data-suit="flower">🌸 はなびら</button>
+      </div>
+
+      <button class="bet-btn" id="betBtn">🪙 この内容でベットして参加</button>
+
+      <div class="box">
+        <div class="stat-label" id="playersTitle">このラウンドの参加プレイヤー</div>
+        <div id="playersList">まだ参加者がいません</div>
+      </div>
+
+      <div class="box">
+        <div class="stat-label">抽選履歴</div>
+        <div class="history-list" id="historyList">まだ抽選されていません</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const isDiscordActivity =
+      urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
+
+    let myId = null;
+    try {
+      myId = sessionStorage.getItem("sansan_pid");
+      if (!myId) {
+        myId = "p_" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem("sansan_pid", myId);
+      }
+    } catch (e) {
+      myId = "p_" + Math.random().toString(36).slice(2, 10);
+    }
+
+    let discordAuthToken = null;
+    let authDone = !isDiscordActivity;
+    let wsOpened = false;
+    let hasJoined = false;
+
+    let me = { id: myId, name: "", medals: 1000, isDiscord: false };
+    let selectedBet = 50;
+    let selectedSuit = "sun";
+    let serverState = null;
+    const ballTrail = [];
+
+    let noticeTimer = null;
+    function showNotice(text) {
+      const bar = document.getElementById("noticeBar");
+      bar.textContent = text;
+      bar.style.display = "block";
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { bar.style.display = "none"; }, 4500);
+    }
+
+    const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+    const wsPath = isDiscordActivity ? "/.proxy/ws" : "/ws";
+    const ws = new WebSocket(`${wsProto}//${location.host}${wsPath}`);
+
+    function tryJoin() {
+      if (hasJoined || !wsOpened || !authDone) return;
+      hasJoined = true;
+      if (discordAuthToken) {
+        ws.send(JSON.stringify({ type: "join", authToken: discordAuthToken }));
+      } else {
+        ws.send(JSON.stringify({ type: "join", playerId: myId }));
+      }
+    }
+
+    async function initDiscordAuth() {
+      const badge = document.getElementById("modeBadge");
+      if (!isDiscordActivity) {
+        badge.textContent = "🌐 ブラウザ版";
+        return;
+      }
+      badge.textContent = "🟣 Discord認証中…";
+      try {
+        const clientId = location.hostname.split(".")[0];
+        const { DiscordSDK } = window.DiscordAppSdk || {};
+        if (!DiscordSDK) throw new Error("SDK未読込");
+        const discordSdk = new DiscordSDK(clientId);
+        await discordSdk.ready();
+
+        const { code } = await discordSdk.commands.authorize({
+          client_id: clientId,
+          response_type: "code",
+          state: "",
+          prompt: "none",
+          scope: ["identify"],
+        });
+
+        const resp = await fetch("/.proxy/api/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) {
+          throw new Error(data.error || "認証トークン取得失敗");
+        }
+
+        await discordSdk.commands.authenticate({ access_token: data.access_token });
+
+        myId = data.user.id;
+        discordAuthToken = data.authToken;
+        badge.textContent = "🟣 Discord認証済";
+      } catch (err) {
+        console.error("Discord認証エラー:", err);
+        badge.textContent = "⚠️ ゲスト接続";
+        showNotice("Discord認証をスキップしました（" + err.message + "）");
+      } finally {
+        authDone = true;
+        tryJoin();
+      }
+    }
+    initDiscordAuth();
+
+    const SUIT_INFO = {
+      sun:     { name: "太陽",     emoji: "☀️", color: "#f39c12" },
+      drop:    { name: "しずく",   emoji: "💧", color: "#3498db" },
+      leaf:    { name: "わかば",   emoji: "🌿", color: "#2ecc71" },
+      flower:  { name: "はなびら", emoji: "🌸", color: "#e84393" },
+      rainbow: { name: "レインボー", emoji: "🌈", color: "#9b59b6" },
+      out:     { name: "枯れ葉",   emoji: "🍂", color: "#574b44" },
+    };
+
+    const OUTER_POCKETS = [
+      "sun", "drop", "leaf", "flower", "rainbow",
+      "sun", "drop", "leaf", "flower", "out",
+      "sun", "drop", "leaf", "flower", "rainbow",
+      "sun", "drop", "leaf", "flower", "out",
+    ];
+
+    const INNER_POCKETS = [
+      { emoji: "☀️", color: "#f1c40f" },
+      { emoji: "☔", color: "#2980b9" },
+      { emoji: "🌈", color: "#8e44ad" },
+      { emoji: "🚿", color: "#16a085" },
+      { emoji: "🌟", color: "#e67e22" },
+      { emoji: "🎁", color: "#e84393" },
+    ];
+
+    function calcTowerRate(steps) {
+      const table = [0.0, 0.5, 1.0, 2.0, 4.0, 8.0];
+      if (steps < table.length) return table[steps];
+      return 8.0 + (steps - 5) * 4.0;
+    }
+
+    let audioCtx = null;
+    let soundOn = true;
+
+    function ensureAudio() {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+
+    function playTone(freq, duration = 0.08, type = "sine", vol = 0.11) {
+      if (!soundOn || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playSfx(name) {
+      if (name === "pin") playTone(640 + Math.random() * 220, 0.05, "sine", 0.06);
+      else if (name === "launch") playTone(440, 0.1, "triangle", 0.12);
+      else if (name === "hit") [523, 659, 784].forEach((n, i) => setTimeout(() => playTone(n, 0.15, "triangle", 0.13), i * 80));
+      else if (name === "guard") [392, 523].forEach((n, i) => setTimeout(() => playTone(n, 0.15, "triangle", 0.13), i * 80));
+      else if (name === "special") [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => playTone(n, 0.18, "triangle", 0.14), i * 80));
+      else if (name === "out") [300, 210].forEach((n, i) => setTimeout(() => playTone(n, 0.18, "sawtooth", 0.1), i * 100));
+      else if (name === "finish") [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => playTone(n, 0.2, "triangle", 0.14), i * 90));
+    }
+
+    ws.addEventListener("open", () => {
+      wsOpened = true;
+      tryJoin();
+    });
+
+    ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "me") {
+        me = msg.player;
+        myId = me.id;
+        document.getElementById("medalText").textContent = me.medals.toLocaleString();
+        const nameEl = document.getElementById("nameInput");
+        nameEl.readOnly = Boolean(me.isDiscord);
+        if (document.activeElement !== nameEl) nameEl.value = me.name;
+      } else if (msg.type === "sfx") {
+        playSfx(msg.name);
+      } else if (msg.type === "notice") {
+        showNotice(msg.text);
+      } else if (msg.type === "state") {
+        serverState = msg;
+        if (msg.ball.active && !msg.ball.locked) {
+          ballTrail.push({ x: msg.ball.x, y: msg.ball.y });
+          if (ballTrail.length > 10) ballTrail.shift();
+        } else {
+          ballTrail.length = 0;
+        }
+        updateUI();
+      }
+    });
+
+    ws.addEventListener("close", () => {
+      document.getElementById("statusText").textContent = "親機サーバーとの接続が切れました";
+    });
+
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const CX = 240, CY = 240;
+    const outerPins = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      outerPins.push({ x: CX + Math.cos(a) * 194, y: CY + Math.sin(a) * 194, r: 5.5 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 0.5) / 8) * Math.PI * 2;
+      outerPins.push({ x: CX + Math.cos(a) * 124, y: CY + Math.sin(a) * 124, r: 4.5 });
+    }
+    const innerPins = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      innerPins.push({ x: CX + Math.cos(a) * 84, y: CY + Math.sin(a) * 84, r: 4.5 });
+    }
+
+    function drawWheel() {
+      ctx.clearRect(0, 0, 480, 480);
+      const st = serverState;
+      const outerAngle = st ? st.outerAngle : 0;
+      const innerAngle = st ? st.innerAngle : 0;
+      const myBet = st ? st.bets.find((b) => b.id === myId) : null;
+      const highlightSuit = myBet ? myBet.suit : selectedSuit;
+
+      ctx.beginPath();
+      ctx.arc(CX, CY, 236, 0, Math.PI * 2);
+      ctx.fillStyle = "#3a2a1d";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#d4a64a";
+      ctx.stroke();
+
+      const grad = ctx.createRadialGradient(CX, CY, 110, CX, CY, 224);
+      grad.addColorStop(0, "#1d3b2e");
+      grad.addColorStop(1, "#12261e");
+      ctx.beginPath();
+      ctx.arc(CX, CY, 224, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      for (let i = 0; i < OUTER_POCKETS.length; i++) {
+        const key = OUTER_POCKETS[i];
+        const info = SUIT_INFO[key];
+        const a = outerAngle + (i / OUTER_POCKETS.length) * Math.PI * 2;
+        const px = CX + Math.cos(a) * 152;
+        const py = CY + Math.sin(a) * 152;
+
+        ctx.beginPath();
+        ctx.arc(px, py, 17, 0, Math.PI * 2);
+        ctx.fillStyle = info.color;
+        ctx.fill();
+        ctx.lineWidth = key === highlightSuit ? 3.5 : 1.8;
+        ctx.strokeStyle = key === highlightSuit ? "#fff3b0" : "rgba(255,255,255,0.45)";
+        ctx.stroke();
+
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(info.emoji, px, py + 1);
+      }
+
+      outerPins.forEach((pin, idx) => {
+        const fl = st ? (st.outerPinFlash[idx] || 0) : 0;
+        ctx.beginPath();
+        ctx.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
+        ctx.fillStyle = fl > 0.1 ? "#ffffff" : "#f6c453";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#8a6214";
+        ctx.stroke();
+      });
+
+      const innerHot = st && (st.phase === "WAIT_INNER" || st.phase === "ROLLING_INNER");
+      ctx.beginPath();
+      ctx.arc(CX, CY, 114, 0, Math.PI * 2);
+      ctx.fillStyle = innerHot ? "#3b235a" : "#223830";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = innerHot ? "#e0aaff" : "#b58d3d";
+      ctx.stroke();
+
+      for (let i = 0; i < INNER_POCKETS.length; i++) {
+        const item = INNER_POCKETS[i];
+        const a = innerAngle + (i / INNER_POCKETS.length) * Math.PI * 2;
+        const px = CX + Math.cos(a) * 56;
+        const py = CY + Math.sin(a) * 56;
+
+        ctx.beginPath();
+        ctx.arc(px, py, 16, 0, Math.PI * 2);
+        ctx.fillStyle = item.color;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "rgba(255,255,255,0.6)";
+        ctx.stroke();
+
+        ctx.font = "15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.emoji, px, py + 1);
+      }
+
+      innerPins.forEach((pin, idx) => {
+        const fl = st ? (st.innerPinFlash[idx] || 0) : 0;
+        ctx.beginPath();
+        ctx.arc(pin.x, pin.y, pin.r, 0, Math.PI * 2);
+        ctx.fillStyle = fl > 0.1 ? "#ffffff" : "#ffd6a5";
+        ctx.fill();
+      });
+
+      ctx.beginPath();
+      ctx.arc(CX, CY, 24, 0, Math.PI * 2);
+      ctx.fillStyle = "#f6c453";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff3b0";
+      ctx.stroke();
+      ctx.font = "18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🌻", CX, CY + 1);
+
+      if (st && st.ball.active) {
+        if (!st.ball.locked && ballTrail.length > 1) {
+          for (let i = 0; i < ballTrail.length; i++) {
+            const t = ballTrail[i];
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${(i / ballTrail.length) * 0.35})`;
+            ctx.fill();
+          }
+        }
+        ctx.beginPath();
+        ctx.arc(st.ball.x + 2, st.ball.y + 3, 9, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,0,0,0.4)";
+        ctx.fill();
+
+        const bg = ctx.createRadialGradient(st.ball.x - 3, st.ball.y - 3, 1, st.ball.x, st.ball.y, 9);
+        bg.addColorStop(0, "#ffffff");
+        bg.addColorStop(0.5, "#e0e7ff");
+        bg.addColorStop(1, "#7a869a");
+        ctx.beginPath();
+        ctx.arc(st.ball.x, st.ball.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = bg;
+        ctx.fill();
+      }
+      requestAnimationFrame(drawWheel);
+    }
+
+    function updateUI() {
+      const st = serverState;
+      if (!st) return;
+
+      document.getElementById("onlineText").textContent = st.onlineCount;
+      document.getElementById("ballText").textContent = `${st.ballCount} / 50`;
+      document.getElementById("lifeText").textContent = st.life > 0 ? "🚿".repeat(st.life) : "💔";
+      const rb = st.rainbowTurns > 0 ? ` 残${st.rainbowTurns}` : "";
+      document.getElementById("weatherText").textContent = `${st.weatherLabel}${rb} (×${st.bonusMult.toFixed(1)})`;
+      document.getElementById("historyList").textContent = st.history.length ? st.history.join(" ") : "まだ抽選されていません";
+
+      const timerFill = document.getElementById("timerFill");
+      if (["BETTING", "WAIT_OUTER", "WAIT_INNER", "RESULT"].includes(st.phase)) {
+        const label =
+          st.phase === "BETTING" ? "抽選スタート" :
+          st.phase === "WAIT_INNER" ? "内周抽選" :
+          st.phase === "RESULT" ? "次のラウンド" : `第 ${st.ballCount + 1} 球`;
+        document.getElementById("statusText").textContent = `${st.statusMessage}（あと ${st.countdown.toFixed(1)}秒 で ${label}）`;
+        timerFill.style.width = `${(st.countdown / st.maxCountdown) * 100}%`;
+      } else {
+        document.getElementById("statusText").textContent = st.statusMessage;
+        timerFill.style.width = st.phase.startsWith("ROLLING") ? "100%" : "0%";
+      }
+
+      const myBet = st.bets.find((b) => b.id === myId);
+      const board = document.getElementById("suitBoard");
+      board.innerHTML = ["sun", "drop", "leaf", "flower"].map((key) => {
+        const info = SUIT_INFO[key];
+        const steps = st.suitHits[key] + st.bonusSteps;
+        const rate = calcTowerRate(steps);
+        const isMine = myBet && myBet.suit === key;
+        return `
+          <div class="suit-card ${isMine ? "mine" : ""}">
+            <div class="emoji">${info.emoji}</div>
+            <div class="steps">${steps} 段</div>
+            <div class="rate">×${rate.toFixed(1)}</div>
+          </div>
+        `;
+      }).join("");
+
+      const canBet = st.phase === "WAITING_BET" || st.phase === "BETTING";
+      const betBtn = document.getElementById("betBtn");
+      betBtn.disabled = !canBet;
+      document.querySelectorAll("#betRow button, #suitRow button").forEach((b) => (b.disabled = !canBet));
+      if (!canBet) {
+        betBtn.textContent = myBet ? `参加中（${SUIT_INFO[myBet.suit].emoji} ${myBet.bet}枚 BET）` : "👀 抽選を観戦中（次の受付から参加可能）";
+      } else {
+        betBtn.textContent = myBet ? "🔄 ベット内容を変更する" : "🪙 この内容でベットして参加";
+      }
+
+      const listEl = document.getElementById("playersList");
+      const titleEl = document.getElementById("playersTitle");
+      if (st.phase === "RESULT") {
+        titleEl.textContent = "🏆 このラウンドの獲得結果";
+        listEl.innerHTML = st.lastResults.length
+          ? st.lastResults.map((r) => `
+              <div class="player-row">
+                <span>${r.id === myId ? "👉 " : ""}${escapeHtml(r.name)} (${SUIT_INFO[r.suit].emoji} ${r.bet}枚)</span>
+                <strong style="color: var(--accent);">+${r.payout.toLocaleString()} 枚</strong>
+              </div>`).join("")
+          : "参加者がいませんでした";
+      } else {
+        titleEl.textContent = `このラウンドの参加プレイヤー（${st.bets.length}人）`;
+        listEl.innerHTML = st.bets.length
+          ? st.bets.map((b) => `
+              <div class="player-row">
+                <span>${b.id === myId ? "👉 " : ""}${escapeHtml(b.name)}：${SUIT_INFO[b.suit].emoji} ${b.bet}枚</span>
+                <span>現在予定 <strong>${b.payout.toLocaleString()} 枚</strong></span>
+              </div>`).join("")
+          : "まだ参加者がいません";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    document.getElementById("betRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.disabled) return;
+      selectedBet = parseInt(btn.dataset.bet, 10);
+      document.querySelectorAll("#betRow button").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+
+    document.getElementById("suitRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.disabled) return;
+      selectedSuit = btn.dataset.suit;
+      document.querySelectorAll("#suitRow button").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+
+    document.getElementById("betBtn").addEventListener("click", () => {
+      ensureAudio();
+      ws.send(JSON.stringify({ type: "bet", bet: selectedBet, suit: selectedSuit }));
+    });
+
+    document.getElementById("refillBtn").addEventListener("click", () => {
+      ensureAudio();
+      ws.send(JSON.stringify({ type: "refill" }));
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", (e) => {
+      soundOn = !soundOn;
+      if (soundOn) ensureAudio();
+      e.target.textContent = soundOn ? "🔊 音: ON" : "🔇 音: OFF";
+    });
+
+    document.getElementById("nameInput").addEventListener("change", (e) => {
+      if (me.isDiscord) return;
+      ws.send(JSON.stringify({ type: "setName", name: e.target.value }));
+    });
+
+    requestAnimationFrame(drawWheel);
+  </script>
+</body>
+</html>
+
+{
+  "name": "sansan-garden",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "^1.9.0",
+    "esbuild": "^0.24.0",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
