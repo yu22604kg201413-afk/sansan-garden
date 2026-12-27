@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>さんさんガーデン（4ゲーム同時BET版）</title>
+  <script src="/.proxy/discord-sdk.js"></script>
+  <style>
+    :root {
+      --bg: #0f1b17;
+      --panel: #172822;
+      --sub: #101f1a;
+      --border: #2c473d;
+      --text: #eef7f2;
+      --muted: #9eb8ad;
+      --accent: #f6c453;
+      --accent-dark: #c99220;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: radial-gradient(circle at top, #1b3329 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+    header {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .brand { font-size: 1.12rem; font-weight: 800; color: var(--accent); }
+    .brand span { font-size: 0.76rem; color: var(--muted); font-weight: 600; margin-left: 6px; }
+    .top-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .badge.jp-ready { border-color: #ff9f43; color: #ffd46b; background: #382515; }
+    .name-input {
+      background: var(--sub);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      width: 118px;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .name-input[readonly] { border-color: #7b61ff; background: #1c1933; color: #e6e0ff; }
+    .btn-small {
+      background: #233c33;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.76rem;
+    }
+    .btn-small:hover { background: #2d4d42; }
+
+    .notice-bar {
+      width: 100%;
+      max-width: 1080px;
+      margin-bottom: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: #4a2a19;
+      border: 1px solid #d97742;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: none;
+    }
+
+    .layout {
+      width: 100%;
+      max-width: 1080px;
+      display: grid;
+      grid-template-columns: minmax(280px, 450px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .wheel-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--sub);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .pill.safe { border-color: #2ecc71; color: #7bed9f; }
+    .pill.danger { border-color: #e74c3c; color: #ff7979; }
+    .pill.special { border-color: #c56cf0; color: #e0aaff; }
+    .pill.revival { border-color: #f39c12; color: #ffd46b; }
+
+    canvas { width: 100%; max-width: 420px; height: auto; display: block; border-radius: 50%; }
+    .status-banner {
+      width: 100%;
+      background: var(--sub);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+      min-height: 62px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+    }
+    .status-text { font-size: 0.88rem; font-weight: 700; line-height: 1.38; }
+    .timer-track { width: 100%; height: 8px; background: #20362e; border-radius: 999px; overflow: hidden; }
+    .timer-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f6c453, #5ce1a2); transition: width 0.08s linear; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .stat-box { background: var(--sub); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 2px; }
+    .stat-val { font-size: 0.96rem; font-weight: 800; }
+
+    .summary-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #132922;
+      border: 1px solid #355d4f;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .tab-btn {
+      background: var(--sub);
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.78rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .tab-btn.active { border-color: var(--accent); background: #263d30; }
+    .tab-bet-tag { font-size: 0.68rem; color: #7bed9f; min-height: 14px; }
+
+    .game-pane {
+      background: var(--sub);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    /* バルーン */
+    .balloon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .balloon-card {
+      background: #172b23;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 4px;
+      text-align: center;
+      position: relative;
+    }
+    .balloon-card.next { border-color: #ffd46b; box-shadow: 0 0 10px rgba(246,196,83,0.28); }
+    .balloon-card.popped { opacity: 0.55; border-style: dashed; }
+    .next-tag {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #f6c453;
+      color: #1b1404;
+      font-size: 0.62rem;
+      font-weight: 900;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* ビンゴ55 */
+    .bingo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 320px; margin: 0 auto; }
+    .bingo-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #152620;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.84rem;
+      position: relative;
+    }
+    .bingo-cell.sun { border-color: rgba(243,156,18,0.55); }
+    .bingo-cell.drop { border-color: rgba(52,152,219,0.55); }
+    .bingo-cell.leaf { border-color: rgba(46,204,113,0.55); }
+    .bingo-cell.flower { border-color: rgba(232,67,147,0.55); }
+    .bingo-cell.opened { background: #f6c453; color: #1b1404; border-color: #fff3b0; }
+    .bingo-cell.free { background: #2c6e49; color: #fff; border-color: #7bed9f; font-size: 0.7rem; }
+    .bingo-star { position: absolute; top: 1px; right: 2px; font-size: 0.58rem; }
+    .bingo-sub { font-size: 0.58rem; opacity: 0.8; }
+
+    /* タワー */
+    .tower-sub { font-size: 0.72rem; color: var(--muted); margin: 6px 0 4px; font-weight: 700; }
+    .suit-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .pair-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tower-item {
+      background: #152620;
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 4px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .tower-item.selected { border-color: var(--accent); background: #273c2f; }
+    .tower-item.betted { box-shadow: inset 0 0 0 1px #7bed9f; }
+
+    /* バカラ */
+    .baccarat-arena { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .bac-side {
+      background: #152620;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .bac-side.selected { border-color: var(--accent); background: #273c2f; }
+    .bac-side.winning { box-shadow: 0 0 12px rgba(123,237,159,0.35); border-color: #7bed9f; }
+    .bac-cards { font-size: 1.05rem; letter-spacing: 2px; margin: 4px 0; }
+    .bac-hand { font-size: 0.74rem; color: var(--muted); font-weight: 700; }
+    .bac-mult { font-size: 1.05rem; font-weight: 900; color: var(--accent); margin-top: 2px; }
+    .bac-draw {
+      background: #152620;
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .bac-draw.selected { border-color: var(--accent); background: #273c2f; }
+    .bac-draw.winning { border-color: #7bed9f; }
+
+    /* ベット操作 */
+    .bet-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .choice-btn {
+      background: #152620;
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 4px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+    .choice-btn.active { border-color: var(--accent); background: #273c2f; }
+    .choice-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .action-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+    .bet-btn {
+      padding: 11px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffd46b, var(--accent-dark));
+      color: #1b1404;
+      font-size: 0.92rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .bet-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cancel-btn {
+      padding: 11px 14px;
+      border: 1px solid #8a4437;
+      border-radius: 10px;
+      background: #3a1f1b;
+      color: #ffb8a8;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .cancel-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .box {
+      margin-top: 10px;
+      background: var(--sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .player-row:last-child { border-bottom: none; }
+    .history-list { min-height: 24px; font-size: 1rem; letter-spacing: 2px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🌻 さんさんガーデン <span id="modeBadge">接続準備中…</span></div>
+    <div class="top-bar">
+      <div class="badge">👥 <span id="onlineText">0</span>人</div>
+      <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="名前を入力" />
+      <div class="badge">🪙 <span id="medalText">1,000</span> 枚</div>
+      <div class="badge" id="stepBadge">⭐ JPステップ: <span id="stepText">0</span> / 10</div>
+      <button class="btn-small" id="bgmBtn">🎵 BGM: ON</button>
+      <button class="btn-small" id="soundBtn">🔊 効果音: ON</button>
+    </div>
+  </header>
+
+  <div class="notice-bar" id="noticeBar"></div>
+
+  <main class="layout">
+    <section class="card wheel-wrap">
+      <div class="wheel-meta">
+        <span class="pill" id="patternPill">配列A</span>
+        <span class="pill safe" id="guardPill">🌱 3球目までOUT無効</span>
+        <span class="pill" id="bgmPill">🎵 ベットタイム</span>
+      </div>
+      <canvas id="wheelCanvas" width="480" height="480"></canvas>
+      <div class="status-banner">
+        <div class="status-text" id="statusText">サーバーに接続中…</div>
+        <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">球数（最大50球）</div>
+          <div class="stat-val" id="ballText">0 / 50</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">配当倍率</div>
+          <div class="stat-val" id="multText">×1.0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">現在のJPプール</div>
+          <div class="stat-val" style="color: var(--accent);" id="jpPoolText">2,000 枚</div>
+        </div>
+      </div>
+
+      <div class="summary-bar">
+        <span>今ラウンド合計BET：<strong id="totalBetText">0</strong> 枚</span>
+        <span>現在予定配当：<strong style="color: var(--accent);" id="totalPayoutText">0</strong> 枚</span>
+      </div>
+
+      <div class="tabs" id="gameTabs">
+        <button class="tab-btn active" data-tab="balloon">🎈 バルーン<span class="tab-bet-tag" id="tag-balloon"></span></button>
+        <button class="tab-btn" data-tab="bingo">🔢 ビンゴ55<span class="tab-bet-tag" id="tag-bingo"></span></button>
+        <button class="tab-btn" data-tab="tower">🗼 タワー<span class="tab-bet-tag" id="tag-tower"></span></button>
+        <button class="tab-btn" data-tab="baccarat">🃏 バカラ<span class="tab-bet-tag" id="tag-baccarat"></span></button>
+      </div>
+
+      <div class="game-pane" id="gamePane"></div>
+
+      <div class="box">
+        <div class="stat-label" id="playersTitle">このラウンドの参加プレイヤー</div>
+        <div id="playersList">まだ参加者がいません</div>
+      </div>
+
+      <div class="box">
+        <div class="stat-label">抽選履歴</div>
+        <div class="history-list" id="historyList">まだ抽選されていません</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const isDiscordActivity =
+      urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
+
+    let myId = null;
+    try {
+      myId = sessionStorage.getItem("sansan_pid");
+      if (!myId) {
+        myId = "p_" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem("sansan_pid", myId);
+      }
+    } catch (e) {
+      myId = "p_" + Math.random().toString(36).slice(2, 10);
+    }
+
+    let discordAuthToken = null;
+    let authDone = !isDiscordActivity;
+    let wsOpened = false;
+    let hasJoined = false;
+
+    let me = { id: myId, name: "", medals: 1000, isDiscord: false, jpSteps: 0 };
+    let activeTab = "balloon";
+    const selectedBet = { balloon: 50, bingo: 50, tower: 50, baccarat: 50 };
+    let selectedTowerChoice = "sun";
+    let selectedBaccaratChoice = "player";
+
+    let serverState = null;
+    let myBingoCard = null;
+    let mySummary = {
+      totalBet: 0, totalPayout: 0,
+      balloon: { bet: 0, payout: 0 },
+      bingo: { bet: 0, payout: 0, lines: 0 },
+      tower: { bet: 0, choice: null, steps: 0, payout: 0 },
+      baccarat: { bet: 0, choice: null, payout: 0 },
+    };
+    const ballTrail = [];
+
+    let noticeTimer = null;
+    function showNotice(text) {
+      const bar = document.getElementById("noticeBar");
+      bar.textContent = text;
+      bar.style.display = "block";
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { bar.style.display = "none"; }, 4500);
+    }
+
+    const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+    const wsPath = isDiscordActivity ? "/.proxy/ws" : "/ws";
+    const ws = new WebSocket(`${wsProto}//${location.host}${wsPath}`);
+
+    function tryJoin() {
+      if (hasJoined || !wsOpened || !authDone) return;
+      hasJoined = true;
+      if (discordAuthToken) {
+        ws.send(JSON.stringify({ type: "join", authToken: discordAuthToken }));
+      } else {
+        ws.send(JSON.stringify({ type: "join", playerId: myId }));
+      }
+    }
+
+    async function initDiscordAuth() {
+      const badge = document.getElementById("modeBadge");
+      if (!isDiscordActivity) {
+        badge.textContent = "🌐 ブラウザ版";
+        return;
+      }
+      badge.textContent = "🟣 Discord認証中…";
+      try {
+        const clientId = location.hostname.split(".")[0];
+        const { DiscordSDK } = window.DiscordAppSdk || {};
+        if (!DiscordSDK) throw new Error("SDK未読込");
+        const discordSdk = new DiscordSDK(clientId);
+        await discordSdk.ready();
+
+        const { code } = await discordSdk.commands.authorize({
+          client_id: clientId,
+          response_type: "code",
+          state: "",
+          prompt: "none",
+          scope: ["identify"],
+        });
+
+        const resp = await fetch("/.proxy/api/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) throw new Error(data.error || "認証失敗");
+
+        await discordSdk.commands.authenticate({ access_token: data.access_token });
+        myId = data.user.id;
+        discordAuthToken = data.authToken;
+        badge.textContent = "🟣 Discord認証済";
+      } catch (err) {
+        badge.textContent = "⚠️ ゲスト接続";
+        showNotice("Discord認証をスキップしました（" + err.message + "）");
+      } finally {
+        authDone = true;
+        tryJoin();
+      }
+    }
+    initDiscordAuth();
+
+    const SUITS = ["sun", "drop", "leaf", "flower"];
+    const SUIT_INFO = {
+      sun:     { name: "太陽",             emoji: "☀️", color: "#f39c12" },
+      drop:    { name: "しずく",           emoji: "💧", color: "#3498db" },
+      leaf:    { name: "わかば",           emoji: "🌿", color: "#2ecc71" },
+      flower:  { name: "はなびら",         emoji: "🌸", color: "#e84393" },
+      special: { name: "スペシャルタイム", emoji: "🌈", color: "#9b59b6" },
+      out:     { name: "枯れ葉OUT",        emoji: "🍂", color: "#4b403a" },
+    };
+    const TWO_SUIT_PAIRS = [
+      { id: "sun_drop",    emoji: "☀️💧" },
+      { id: "sun_leaf",    emoji: "☀️🌿" },
+      { id: "sun_flower",  emoji: "☀️🌸" },
+      { id: "drop_leaf",   emoji: "💧🌿" },
+      { id: "drop_flower", emoji: "💧🌸" },
+      { id: "leaf_flower", emoji: "🌿🌸" },
+    ];
+    const BGM_LABELS = {
+      betting: "🎵 ベットタイム",
+      ball_1:  "🎵 ステージ1 (1〜10球)",
+      ball_2:  "🎵 ステージ2 (11〜20球)",
+      ball_3:  "🔥 ステージ3 (21〜30球)",
+      ball_4:  "🔥 ステージ4 (31〜40球)",
+      ball_5:  "⚡ ファイナル (41〜50球)",
+      special: "🌈 スペシャルタイム",
+      revival: "🔥 リバイバルチャンス",
+      result:  "🏆 結果発表",
+    };
+
+    function calcTowerSingleRate(steps) {
+      const t = [0, 0.05, 0.15, 0.35, 0.60, 0.95, 1.35, 1.85, 2.50, 3.30, 4.30];
+      return steps < t.length ? t[steps] : Math.round((4.30 + (steps - 10) * 1.1) * 100) / 100;
+    }
+    function calcTowerPairRate(steps) {
+      const t = [0, 2.5, 10.0, 30.0, 75.0];
+      return steps < t.length ? t[steps] : Math.round((75.0 + (steps - 4) * 50.0) * 100) / 100;
+    }
+    function calcBingoLineRate(lines) {
+      const t = [0, 2.5, 6.5, 16.0, 36.0, 80.0, 175.0, 350.0, 600.0];
+      return lines < t.length ? t[lines] : 600.0 + (lines - 8) * 200.0;
+    }
+
+    // --- 音声＆10球ごとチェンジ対応BGMエンジン ---
+    let audioCtx = null;
+    let soundOn = true;
+    let bgmOn = true;
+
+    function ensureAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+
+    window.addEventListener("pointerdown", () => {
+      ensureAudio();
+      if (bgmOn && serverState) bgmPlayer.setScene(serverState.bgmScene);
+    }, { passive: true });
+
+    function playTone(freq, duration = 0.08, type = "sine", vol = 0.10, delay = 0) {
+      if (!audioCtx || audioCtx.state !== "running") return;
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {}
+    }
+
+    function playSfx(name) {
+      if (!soundOn) return;
+      if (name === "rim") {
+        playTone(760 + Math.random() * 180, 0.045, "triangle", 0.06);
+      } else if (name === "launch") {
+        playTone(392, 0.09, "triangle", 0.11, 0);
+        playTone(523, 0.12, "triangle", 0.11, 0.06);
+      } else if (name === "hit") {
+        [523.25, 659.25, 783.99].forEach((n, i) => playTone(n, 0.16, "triangle", 0.12, i * 0.07));
+      } else if (name === "guard") {
+        [392, 523.25, 659.25].forEach((n, i) => playTone(n, 0.14, "sine", 0.11, i * 0.07));
+      } else if (name === "special") {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, 0.18, "triangle", 0.13, i * 0.075));
+      } else if (name === "revival_trigger") {
+        [293.66, 369.99, 440, 587.33, 880].forEach((n, i) => playTone(n, 0.22, "sawtooth", 0.09, i * 0.08));
+      } else if (name === "out") {
+        [311.13, 233.08, 174.61].forEach((n, i) => playTone(n, 0.22, "sawtooth", 0.09, i * 0.11));
+      } else if (name === "finish") {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, 0.24, "triangle", 0.13, i * 0.09));
+      }
+    }
+
+    const BGM_TRACKS = {
+      betting: {
+        stepMs: 280, leadType: "sine", bassType: "triangle",
+        lead: [523.25, 0, 659.25, 587.33, 523.25, 0, 440.00, 0, 392.00, 0, 440.00, 523.25, 587.33, 0, 493.88, 0],
+        bass: [130.81, 0, 196.00, 0, 110.00, 0, 164.81, 0, 146.83, 0, 220.00, 0, 196.00, 0, 146.83, 0],
+      },
+      // 1〜10球：爽やかなメインテーマ（Cメジャー）
+      ball_1: {
+        stepMs: 235, leadType: "triangle", bassType: "sine",
+        lead: [523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 659.25, 0, 587.33, 0],
+        bass: [130.81, 130.81, 196.00, 196.00, 174.61, 174.61, 196.00, 196.00, 110.00, 110.00, 164.81, 164.81, 146.83, 146.83, 196.00, 196.00],
+      },
+      // 11〜20球：軽快なアップテンポ（Dメジャー）
+      ball_2: {
+        stepMs: 210, leadType: "triangle", bassType: "triangle",
+        lead: [587.33, 0, 739.99, 880.00, 987.77, 880.00, 739.99, 659.25, 587.33, 739.99, 880.00, 1174.66, 987.77, 880.00, 739.99, 0],
+        bass: [146.83, 220.00, 146.83, 220.00, 196.00, 293.66, 196.00, 293.66, 164.81, 246.94, 164.81, 246.94, 220.00, 329.63, 220.00, 164.81],
+      },
+      // 21〜30球：ハイテンション（Eメジャー）
+      ball_3: {
+        stepMs: 185, leadType: "triangle", bassType: "sawtooth",
+        lead: [659.25, 830.61, 987.77, 1318.51, 1108.73, 987.77, 830.61, 987.77, 739.99, 987.77, 1108.73, 1479.98, 1318.51, 1108.73, 987.77, 830.61],
+        bass: [164.81, 329.63, 164.81, 329.63, 220.00, 440.00, 220.00, 440.00, 185.00, 369.99, 185.00, 369.99, 246.94, 493.88, 246.94, 493.88],
+      },
+      // 31〜40球：スーパーヒート（F#マイナー系・疾走感）
+      ball_4: {
+        stepMs: 165, leadType: "sawtooth", bassType: "sawtooth",
+        lead: [739.99, 880.00, 1108.73, 1479.98, 1318.51, 1108.73, 1174.66, 1318.51, 987.77, 1174.66, 1318.51, 1661.22, 1479.98, 1318.51, 1108.73, 987.77],
+        bass: [185.00, 185.00, 369.99, 185.00, 146.83, 146.83, 293.66, 146.83, 164.81, 164.81, 329.63, 164.81, 207.65, 207.65, 277.18, 207.65],
+      },
+      // 41〜50球：ファイナルクライマックス（Gメジャー／Eマイナー・最高速）
+      ball_5: {
+        stepMs: 145, leadType: "sawtooth", bassType: "sawtooth",
+        lead: [783.99, 987.77, 1174.66, 1567.98, 1479.98, 1318.51, 1567.98, 1760.00, 1318.51, 1567.98, 1760.00, 1975.53, 1760.00, 1567.98, 1479.98, 1174.66],
+        bass: [196.00, 392.00, 196.00, 392.00, 164.81, 329.63, 164.81, 329.63, 130.81, 261.63, 146.83, 293.66, 196.00, 392.00, 246.94, 493.88],
+      },
+      special: {
+        stepMs: 175, leadType: "sine", bassType: "triangle",
+        lead: [783.99, 1046.50, 1174.66, 1567.98, 1318.51, 1046.50, 1174.66, 1567.98, 880.00, 1174.66, 1318.51, 1760.00, 1567.98, 1318.51, 1174.66, 1046.50],
+        bass: [196.00, 0, 261.63, 0, 220.00, 0, 293.66, 0, 174.61, 0, 261.63, 0, 196.00, 0, 293.66, 0],
+      },
+      revival: {
+        stepMs: 165, leadType: "sawtooth", bassType: "sawtooth",
+        lead: [440.00, 0, 440.00, 466.16, 523.25, 0, 523.25, 587.33, 659.25, 587.33, 523.25, 466.16, 440.00, 523.25, 659.25, 880.00],
+        bass: [110.00, 110.00, 110.00, 110.00, 116.54, 116.54, 116.54, 116.54, 130.81, 130.81, 130.81, 130.81, 146.83, 146.83, 164.81, 164.81],
+      },
+      result: {
+        stepMs: 260, leadType: "triangle", bassType: "sine",
+        lead: [523.25, 659.25, 783.99, 0, 659.25, 783.99, 1046.50, 0],
+        bass: [130.81, 0, 196.00, 0, 174.61, 0, 130.81, 0],
+      },
+    };
+
+    const bgmPlayer = {
+      currentScene: null, timer: null, step: 0,
+      setScene(scene) {
+        if (!bgmOn) { this.stop(); return; }
+        if (this.currentScene === scene && this.timer) return;
+        this.stop();
+        const track = BGM_TRACKS[scene] || BGM_TRACKS.betting;
+        this.currentScene = scene;
+        this.step = 0;
+        const tick = () => {
+          if (!bgmOn) { this.stop(); return; }
+          if (audioCtx && audioCtx.state === "running") {
+            const i = this.step % track.lead.length;
+            const dur = (track.stepMs / 1000) * 0.85;
+            if (track.lead[i] > 0) playTone(track.lead[i], dur, track.leadType, 0.030);
+            if (track.bass[i % track.bass.length] > 0) playTone(track.bass[i % track.bass.length], dur * 1.1, track.bassType, 0.025);
+            this.step += 1;
+          }
+        };
+        tick();
+        this.timer = setInterval(tick, track.stepMs);
+      },
+      stop() {
+        if (this.timer) { clearInterval(this.timer); this.timer = null; }
+        this.currentScene = null;
+      },
+    };
+
+    ws.addEventListener("open", () => { wsOpened = true; tryJoin(); });
+
+    ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "me") {
+        me = msg.player;
+        myId = me.id;
+        document.getElementById("medalText").textContent = me.medals.toLocaleString();
+        document.getElementById("stepText").textContent = me.jpSteps || 0;
+        document.getElementById("stepBadge").classList.toggle("jp-ready", (me.jpSteps || 0) >= 5);
+        const nameEl = document.getElementById("nameInput");
+        nameEl.readOnly = Boolean(me.isDiscord);
+        if (document.activeElement !== nameEl) nameEl.value = me.name;
+      } else if (msg.type === "myRound") {
+        myBingoCard = msg.bingoCard;
+        mySummary = msg.summary;
+        updateGamePane();
+      } else if (msg.type === "sfx") {
+        playSfx(msg.name);
+      } else if (msg.type === "notice") {
+        showNotice(msg.text);
+      } else if (msg.type === "state") {
+        serverState = msg;
+        if (bgmOn) bgmPlayer.setScene(msg.bgmScene);
+        if (msg.ball.active && !msg.ball.locked) {
+          ballTrail.push({ x: msg.ball.x, y: msg.ball.y });
+          if (ballTrail.length > 14) ballTrail.shift();
+        } else {
+          ballTrail.length = 0;
+        }
+        updateUI();
+      }
+    });
+
+    ws.addEventListener("close", () => {
+      bgmPlayer.stop();
+      document.getElementById("statusText").textContent = "親機サーバーとの接続が切れました（再読み込みしてください）";
+    });
+
+    // --- 物理ルーレット描画 ---
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const CX = 240, CY = 240;
+
+    function drawWheel() {
+      ctx.clearRect(0, 0, 480, 480);
+      const st = serverState;
+      const outerAngle = st ? st.outerAngle : 0;
+      const innerAngle = st ? st.innerAngle : 0;
+      const outerPockets = st && st.outerPockets ? st.outerPockets : [];
+      const innerPockets = st && st.innerPockets ? st.innerPockets : [];
+      const towerChoice = mySummary.tower.choice || selectedTowerChoice;
+
+      ctx.beginPath();
+      ctx.arc(CX, CY, 236, 0, Math.PI * 2);
+      ctx.fillStyle = "#3a2a1d";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#d4a64a";
+      ctx.stroke();
+
+      const grad = ctx.createRadialGradient(CX, CY, 114, CX, CY, 224);
+      grad.addColorStop(0, "#153227");
+      grad.addColorStop(0.45, "#1d4334");
+      grad.addColorStop(0.85, "#153025");
+      grad.addColorStop(1, "#0e2019");
+      ctx.beginPath();
+      ctx.arc(CX, CY, 224, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      [202, 178, 152, 128].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255,255,255,0.06)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      });
+
+      for (let i = 0; i < outerPockets.length; i++) {
+        const key = outerPockets[i];
+        const info = SUIT_INFO[key] || SUIT_INFO.sun;
+        const a = outerAngle + (i / outerPockets.length) * Math.PI * 2;
+        const px = CX + Math.cos(a) * 152;
+        const py = CY + Math.sin(a) * 152;
+
+        ctx.beginPath();
+        ctx.arc(px, py, 18, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(px, py, 16, 0, Math.PI * 2);
+        ctx.fillStyle = (key === "out" && st && !st.outActive) ? "#2d4c3b" : info.color;
+        ctx.fill();
+        ctx.lineWidth = key === towerChoice ? 3.2 : 1.8;
+        ctx.strokeStyle = key === towerChoice ? "#fff3b0" : "rgba(255,255,255,0.5)";
+        ctx.stroke();
+
+        ctx.font = "15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText((key === "out" && st && !st.outActive) ? "🌱" : info.emoji, px, py + 1);
+      }
+
+      const isSpecialHot = st && (st.phase === "WAIT_SPECIAL" || st.phase === "ROLLING_SPECIAL");
+      const isRevivalHot = st && (st.phase === "WAIT_REVIVAL" || st.phase === "ROLLING_REVIVAL");
+      ctx.beginPath();
+      ctx.arc(CX, CY, 114, 0, Math.PI * 2);
+      ctx.fillStyle = isRevivalHot ? "#4d2318" : isSpecialHot ? "#3b235a" : "#223830";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isRevivalHot ? "#ffd46b" : isSpecialHot ? "#e0aaff" : "#b58d3d";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(CX, CY, 104, 0, Math.PI * 2);
+      ctx.fillStyle = isRevivalHot ? "#3a1911" : isSpecialHot ? "#2c1a45" : "#182b24";
+      ctx.fill();
+
+      for (let i = 0; i < innerPockets.length; i++) {
+        const item = innerPockets[i];
+        const a = innerAngle + (i / innerPockets.length) * Math.PI * 2;
+        const px = CX + Math.cos(a) * 58;
+        const py = CY + Math.sin(a) * 58;
+
+        ctx.beginPath();
+        ctx.arc(px, py, 15.5, 0, Math.PI * 2);
+        ctx.fillStyle = item.color;
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "rgba(255,255,255,0.7)";
+        ctx.stroke();
+
+        const isLabel = item.emoji.length > 2;
+        ctx.font = isLabel ? "bold 9.5px sans-serif" : "12px sans-serif";
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.emoji, px, py + 0.5);
+      }
+
+      ctx.beginPath();
+      ctx.arc(CX, CY, 22, 0, Math.PI * 2);
+      ctx.fillStyle = isRevivalHot ? "#ff793f" : "#f6c453";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff3b0";
+      ctx.stroke();
+      ctx.font = "16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isRevivalHot ? "🔥" : isSpecialHot ? "🌈" : "🌻", CX, CY + 1);
+
+      if (st && st.rimFlashes) {
+        for (const f of st.rimFlashes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 20 + (1 - f.alpha) * 10, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 243, 176, ${f.alpha})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      }
+
+      if (st && st.ball.active) {
+        if (!st.ball.locked && ballTrail.length > 1) {
+          for (let i = 0; i < ballTrail.length; i++) {
+            const t = ballTrail[i];
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 4 + (i / ballTrail.length) * 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${(i / ballTrail.length) * 0.32})`;
+            ctx.fill();
+          }
+        }
+        ctx.beginPath();
+        ctx.arc(st.ball.x + 2, st.ball.y + 3, 9, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,0,0,0.42)";
+        ctx.fill();
+
+        const bg = ctx.createRadialGradient(st.ball.x - 3, st.ball.y - 3, 1, st.ball.x, st.ball.y, 9);
+        bg.addColorStop(0, "#ffffff");
+        bg.addColorStop(0.5, "#e0e7ff");
+        bg.addColorStop(1, "#7a869a");
+        ctx.beginPath();
+        ctx.arc(st.ball.x, st.ball.y, 9, 0, Math.PI * 2);
+        ctx.fillStyle = bg;
+        ctx.fill();
+      }
+      requestAnimationFrame(drawWheel);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function renderBetControlsHtml(gameKey, canBet, currentBet) {
+      const amt = selectedBet[gameKey];
+      return `
+        <div class="bet-controls">
+          ${[10, 50, 100, 500].map((v) => `
+            <button class="choice-btn ${amt === v ? "active" : ""}" data-action="setBet" data-game="${gameKey}" data-val="${v}" ${canBet ? "" : "disabled"}>${v}枚</button>
+          `).join("")}
+        </div>
+        <div class="action-row">
+          <button class="bet-btn" data-action="placeBet" data-game="${gameKey}" ${canBet ? "" : "disabled"}>
+            ${!canBet
+              ? (currentBet > 0 ? `参加中（${currentBet}枚 BET）` : "👀 観戦中（次の30秒ベットから参加）")
+              : (currentBet > 0 ? `🔄 ${amt}枚 に変更` : `🪙 ${amt}枚 でBETする`)}
+          </button>
+          <button class="cancel-btn" data-action="cancelBet" data-game="${gameKey}" ${(canBet && currentBet > 0) ? "" : "disabled"}>取消</button>
+        </div>
+      `;
+    }
+
+    let lastPaneHtml = "";
+    function updateGamePane() {
+      const st = serverState;
+      if (!st) return;
+
+      document.getElementById("totalBetText").textContent = mySummary.totalBet.toLocaleString();
+      document.getElementById("totalPayoutText").textContent = mySummary.totalPayout.toLocaleString();
+      document.getElementById("tag-balloon").textContent = mySummary.balloon.bet ? `${mySummary.balloon.bet}枚` : "";
+      document.getElementById("tag-bingo").textContent = mySummary.bingo.bet ? `${mySummary.bingo.bet}枚` : "";
+      document.getElementById("tag-tower").textContent = mySummary.tower.bet ? `${mySummary.tower.bet}枚` : "";
+      document.getElementById("tag-baccarat").textContent = mySummary.baccarat.bet ? `${mySummary.baccarat.bet}枚` : "";
+
+      const canBet = st.phase === "BETTING";
+      let html = "";
+
+      if (activeTab === "balloon") {
+        const b = st.balloon;
+        html = `
+          <div class="pane-head">
+            <span>🎈 ステージ ${b.stage}（次ステージLvUP: +${b.levelUps}）</span>
+            <span>累計 ×${(b.totalRate * st.bonusMult).toFixed(2)}</span>
+          </div>
+          <div class="balloon-grid">
+            ${SUITS.map((s) => {
+              const it = b.items[s] || { hp: 1, rate: 0.1, isNext: false, popped: false };
+              return `
+                <div class="balloon-card ${it.isNext ? "next" : ""} ${it.popped ? "popped" : ""}">
+                  ${it.isNext ? '<div class="next-tag">NEXT</div>' : ""}
+                  <div style="font-size:1.2rem;">${SUIT_INFO[s].emoji}</div>
+                  <div style="font-size:0.86rem;font-weight:900;margin:2px 0;">${it.popped ? "割れ済" : `あと ${it.hp}`}</div>
+                  <div style="font-size:0.72rem;color:var(--accent);">×${it.rate.toFixed(2)}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${renderBetControlsHtml("balloon", canBet, mySummary.balloon.bet)}
+        `;
+      } else if (activeTab === "bingo") {
+        const card = myBingoCard;
+        const lines = card ? card.lines : 0;
+        const rate = calcBingoLineRate(lines) * st.bonusMult;
+        html = `
+          <div class="pane-head">
+            <span>🔢 ビンゴ55（${lines}ライン成立 / ⭐でJPステップ）</span>
+            <span>現在 ×${rate.toFixed(1)}</span>
+          </div>
+          <div class="bingo-grid">
+            ${card ? card.cells.map((c) => `
+              <div class="bingo-cell ${c.suit} ${c.opened ? "opened" : ""}">
+                ${c.star ? '<span class="bingo-star">⭐</span>' : ""}
+                <div>${c.num === 0 ? "FREE" : c.num}</div>
+                ${c.num > 0 ? `<div class="bingo-sub">${SUIT_INFO[c.suit].emoji}</div>` : ""}
+              </div>
+            `).join("") : "<div>カード生成中…</div>"}
+          </div>
+          ${renderBetControlsHtml("bingo", canBet, mySummary.bingo.bet)}
+        `;
+      } else if (activeTab === "tower") {
+        html = `
+          <div class="pane-head">
+            <span>🗼 さんさんタワー（1色 or 2色ペアを選択）</span>
+            <span>予定 ${mySummary.tower.payout.toLocaleString()}枚</span>
+          </div>
+          <div class="tower-sub">1色スート（ローリスク）</div>
+          <div class="suit-board">
+            ${SUITS.map((s) => {
+              const steps = st.suitHits[s] || 0;
+              const rate = calcTowerSingleRate(steps) * st.bonusMult;
+              return `
+                <div class="tower-item ${selectedTowerChoice === s ? "selected" : ""} ${mySummary.tower.choice === s ? "betted" : ""}" data-action="selectTower" data-val="${s}">
+                  <div style="font-size:1.1rem;">${SUIT_INFO[s].emoji}</div>
+                  <div style="font-size:0.82rem;font-weight:800;">${steps}段</div>
+                  <div style="font-size:0.7rem;color:var(--accent);">×${rate.toFixed(2)}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <div class="tower-sub">2色ペア（スペシャル2色同時のみで成長・ハイリスク）</div>
+          <div class="pair-board">
+            ${TWO_SUIT_PAIRS.map((p) => {
+              const steps = (st.pairHits && st.pairHits[p.id]) || 0;
+              const rate = calcTowerPairRate(steps) * st.bonusMult;
+              return `
+                <div class="tower-item ${selectedTowerChoice === p.id ? "selected" : ""} ${mySummary.tower.choice === p.id ? "betted" : ""}" data-action="selectTower" data-val="${p.id}">
+                  <div style="font-size:0.95rem;">${p.emoji}</div>
+                  <div style="font-size:0.78rem;font-weight:800;">${steps}段 / ×${rate.toFixed(1)}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${renderBetControlsHtml("tower", canBet, mySummary.tower.bet)}
+        `;
+      } else if (activeTab === "baccarat") {
+        const bc = st.baccarat;
+        const pCards = bc.playerCards.map((s) => SUIT_INFO[s].emoji).join("");
+        const bCards = bc.bankerCards.map((s) => SUIT_INFO[s].emoji).join("");
+        html = `
+          <div class="pane-head">
+            <span>🃏 ガーデンバカラ（倍率積み立て・上限×9.9）</span>
+            <span>予定 ${mySummary.baccarat.payout.toLocaleString()}枚</span>
+          </div>
+          <div class="baccarat-arena">
+            <div class="bac-side ${selectedBaccaratChoice === "player" ? "selected" : ""} ${bc.winner === "player" ? "winning" : ""}" data-action="selectBac" data-val="player">
+              <div style="font-size:0.76rem;font-weight:800;">🔵 PLAYER（☀️💧で更新）</div>
+              <div class="bac-cards">${pCards}</div>
+              <div class="bac-hand">${bc.playerHand.name} (+${bc.playerHand.add})</div>
+              <div class="bac-mult">×${(bc.playerMult * st.bonusMult).toFixed(1)}</div>
+            </div>
+            <div class="bac-side ${selectedBaccaratChoice === "banker" ? "selected" : ""} ${bc.winner === "banker" ? "winning" : ""}" data-action="selectBac" data-val="banker">
+              <div style="font-size:0.76rem;font-weight:800;">🔴 BANKER（🌿🌸で更新）</div>
+              <div class="bac-cards">${bCards}</div>
+              <div class="bac-hand">${bc.bankerHand.name} (+${bc.bankerHand.add})</div>
+              <div class="bac-mult">×${(bc.bankerMult * st.bonusMult).toFixed(1)}</div>
+            </div>
+          </div>
+          <div class="bac-draw ${selectedBaccaratChoice === "draw" ? "selected" : ""} ${bc.winner === "draw" ? "winning" : ""}" data-action="selectBac" data-val="draw">
+            <span>🟢 DRAW（1球ごとに +0.2 積み立て）</span>
+            <span style="color:var(--accent);font-size:0.95rem;">×${(bc.drawMult * st.bonusMult).toFixed(1)}</span>
+          </div>
+          ${renderBetControlsHtml("baccarat", canBet, mySummary.baccarat.bet)}
+        `;
+      }
+
+      if (html !== lastPaneHtml) {
+        document.getElementById("gamePane").innerHTML = html;
+        lastPaneHtml = html;
+      }
+    }
+
+    function updateUI() {
+      const st = serverState;
+      if (!st) return;
+
+      document.getElementById("onlineText").textContent = st.onlineCount;
+      document.getElementById("ballText").textContent = `${st.ballCount} / 50`;
+      document.getElementById("multText").textContent = `×${st.bonusMult.toFixed(1)}`;
+      document.getElementById("jpPoolText").textContent = `${st.jpPool.toLocaleString()} 枚`;
+      document.getElementById("historyList").textContent = st.history.length ? st.history.join(" ") : "まだ抽選されていません";
+      document.getElementById("patternPill").textContent = st.patternName;
+      document.getElementById("bgmPill").textContent = BGM_LABELS[st.bgmScene] || "🎵 BGM";
+
+      const guardPill = document.getElementById("guardPill");
+      if (st.phase === "WAIT_REVIVAL" || st.phase === "ROLLING_REVIVAL") {
+        guardPill.textContent = st.innerMode === "revival_continue" ? "🔥 リバイバル【復活】" : "🔥 リバイバル【リターン】";
+        guardPill.className = "pill revival";
+      } else if (st.phase === "WAIT_SPECIAL" || st.phase === "ROLLING_SPECIAL") {
+        guardPill.textContent = "🌈 スペシャルタイム中";
+        guardPill.className = "pill special";
+      } else if (st.outActive) {
+        guardPill.textContent = "⚠️ 4球目〜 OUT有効";
+        guardPill.className = "pill danger";
+      } else {
+        guardPill.textContent = "🌱 3球目までOUT無効";
+        guardPill.className = "pill safe";
+      }
+
+      const timerFill = document.getElementById("timerFill");
+      if (["BETTING", "WAIT_OUTER", "WAIT_SPECIAL", "WAIT_REVIVAL", "RESULT"].includes(st.phase)) {
+        const label =
+          st.phase === "BETTING" ? "抽選スタート" :
+          st.phase === "WAIT_SPECIAL" ? "スペシャル抽選" :
+          st.phase === "WAIT_REVIVAL" ? "リバイバル抽選" :
+          st.phase === "RESULT" ? "次のベット受付" : `第 ${st.ballCount + 1} 球発射`;
+        document.getElementById("statusText").textContent = `${st.statusMessage}（あと ${st.countdown.toFixed(1)}秒 で ${label}）`;
+        timerFill.style.width = `${Math.min(100, (st.countdown / st.maxCountdown) * 100)}%`;
+      } else {
+        document.getElementById("statusText").textContent = st.statusMessage;
+        timerFill.style.width = st.phase.startsWith("ROLLING") ? "100%" : "0%";
+      }
+
+      updateGamePane();
+
+      const listEl = document.getElementById("playersList");
+      const titleEl = document.getElementById("playersTitle");
+      if (st.phase === "RESULT") {
+        titleEl.textContent = "🏆 このラウンドの獲得結果";
+        listEl.innerHTML = st.lastResults.length
+          ? st.lastResults.map((r) => `
+              <div class="player-row">
+                <span>${r.id === myId ? "👉 " : ""}${escapeHtml(r.name)} (計 ${r.totalBet}枚)</span>
+                <strong style="color: var(--accent);">+${r.payout.toLocaleString()} 枚${r.returnBonus > 0 ? `（返還+${r.returnBonus}）` : ""}</strong>
+              </div>`).join("")
+          : "このラウンドは観戦のみでした";
+      } else {
+        titleEl.textContent = `このラウンドの参加プレイヤー（${st.bets.length}人）`;
+        listEl.innerHTML = st.bets.length
+          ? st.bets.map((b) => `
+              <div class="player-row">
+                <span>${b.id === myId ? "👉 " : ""}${escapeHtml(b.name)} ${b.gamesText}（${b.totalBet}枚）</span>
+                <span>現在予定 <strong>${b.payout.toLocaleString()} 枚</strong></span>
+              </div>`).join("")
+          : "まだ参加者がいません（観戦だけでも自動進行します）";
+      }
+    }
+
+    document.getElementById("gameTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      lastPaneHtml = "";
+      updateGamePane();
+    });
+
+    document.getElementById("gamePane").addEventListener("click", (e) => {
+      const el = e.target.closest("[data-action]");
+      if (!el || el.disabled) return;
+      const act = el.dataset.action;
+      if (act === "setBet") {
+        selectedBet[el.dataset.game] = parseInt(el.dataset.val, 10);
+        lastPaneHtml = "";
+        updateGamePane();
+      } else if (act === "selectTower") {
+        selectedTowerChoice = el.dataset.val;
+        lastPaneHtml = "";
+        updateGamePane();
+      } else if (act === "selectBac") {
+        selectedBaccaratChoice = el.dataset.val;
+        lastPaneHtml = "";
+        updateGamePane();
+      } else if (act === "placeBet") {
+        ensureAudio();
+        const gKey = el.dataset.game;
+        const payload = { type: "bet", game: gKey, bet: selectedBet[gKey] };
+        if (gKey === "tower") payload.choice = selectedTowerChoice;
+        if (gKey === "baccarat") payload.choice = selectedBaccaratChoice;
+        ws.send(JSON.stringify(payload));
+      } else if (act === "cancelBet") {
+        ws.send(JSON.stringify({ type: "cancelBet", game: el.dataset.game }));
+      }
+    });
+
+    document.getElementById("bgmBtn").addEventListener("click", (e) => {
+      bgmOn = !bgmOn;
+      ensureAudio();
+      e.target.textContent = bgmOn ? "🎵 BGM: ON" : "🔇 BGM: OFF";
+      if (bgmOn && serverState) bgmPlayer.setScene(serverState.bgmScene);
+      else bgmPlayer.stop();
+    });
+
+    document.getElementById("soundBtn").addEventListener("click", (e) => {
+      soundOn = !soundOn;
+      if (soundOn) ensureAudio();
+      e.target.textContent = soundOn ? "🔊 効果音: ON" : "🔇 効果音: OFF";
+    });
+
+    document.getElementById("nameInput").addEventListener("change", (e) => {
+      if (me.isDiscord) return;
+      ws.send(JSON.stringify({ type: "setName", name: e.target.value }));
+    });
+
+    requestAnimationFrame(drawWheel);
+  </script>
+</body>
+</html>
