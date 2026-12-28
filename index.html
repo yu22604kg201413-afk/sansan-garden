@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>さんさんガーデン</title>
+  <script src="/.proxy/discord-sdk.js"></script>
+  <script src="/.proxy/three.js"></script>
+  <script src="/.proxy/wheel3d.js"></script>
+  <style>
+    :root {
+      --bg-0: #04070a;
+      --bg-1: #091214;
+      --panel: rgba(11, 20, 22, 0.86);
+      --panel-strong: rgba(14, 24, 28, 0.96);
+      --sub: rgba(7, 13, 16, 0.90);
+      --border: rgba(216, 178, 94, 0.36);
+      --brass: #d8b25e;
+      --brass-hi: #fff2c6;
+      --neon: #39d9a3;
+      --neon-glow: rgba(57, 217, 163, 0.42);
+      --text: #f3f7f6;
+      --muted: #8ea8a6;
+      --accent: #f6c453;
+      --accent-dark: #b87b14;
+    }
+    body.mode-sansan { --bg-1: #211404; --border: rgba(255,220,102,0.55); --neon: #ffbe0b; --neon-glow: rgba(255,190,11,0.52); }
+    body.mode-revival { --bg-1: #240908; --border: rgba(255,116,66,0.58); --neon: #ff6b35; --neon-glow: rgba(255,107,53,0.55); }
+    body.mode-jpc { --bg-1: #180b30; --border: rgba(224,170,255,0.60); --neon: #d980fa; --neon-glow: rgba(217,128,250,0.58); }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background:
+        radial-gradient(ellipse at 50% -10%, var(--neon-glow) 0%, transparent 48%),
+        radial-gradient(circle at 18% 85%, rgba(216, 178, 94, 0.10) 0%, transparent 42%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 78%);
+      color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 8px 12px; overflow: hidden; position: relative; transition: background 0.6s ease;
+    }
+    @media (max-width: 920px), (orientation: portrait) { body { height: auto; min-height: 100vh; overflow-y: auto; } }
+
+    .font-casino { font-family: "Cinzel", "Playfair Display", "Shippori Mincho", "Yu Mincho", Georgia, serif; font-variant-numeric: tabular-nums; }
+    .text-3d-gold { background: linear-gradient(180deg,#fffdf2 0%,#ffe07d 36%,#d99b26 74%,#fff3bd 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 0 #4a3006) drop-shadow(0 0 14px rgba(246,196,83,0.55)); }
+    .text-3d-neon { background: linear-gradient(180deg,#fff 0%,#d8fff2 35%,var(--neon) 82%,#fff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .num-3d { font-family: "Cinzel", "Bahnschrift", "Yu Gothic UI", monospace; font-variant-numeric: tabular-nums; }
+
+    @keyframes breatheGlow { 0% { box-shadow: 0 0 6px rgba(246,196,83,0.25); border-color: rgba(246,196,83,0.62); } 100% { box-shadow: 0 0 22px rgba(255,224,102,0.92); border-color: #fff6cc; } }
+    @keyframes stepReadyGlow { 0% { box-shadow: 0 0 8px rgba(255,190,60,0.45); border-color: #f6c453; } 100% { box-shadow: 0 0 26px rgba(255,230,110,1); border-color: #fffbe6; } }
+    @keyframes numPop { 0% { transform: scale(1); } 35% { transform: scale(1.24); filter: brightness(1.5); } 100% { transform: scale(1); } }
+    @keyframes panelSpringIn { 0% { opacity: 0; transform: translateY(18px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes bannerPop { 0% { transform: scale(0.5) translateY(20px); opacity: 0; } 14% { transform: scale(1.07) translateY(0); opacity: 1; } 86% { transform: scale(1.02); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+    @keyframes bingoFastFlash { 0%,100% { background:linear-gradient(180deg,#fff,#fff3b0); color:#1b1404; transform:scale(1.06); } 50% { background:linear-gradient(180deg,#ffd43b,#e67e22); color:#1b1404; transform:scale(1); } }
+    @keyframes balloonFloat { 0% { transform:translateY(0) rotate(-2deg); } 100% { transform:translateY(-6px) rotate(2deg); } }
+    @keyframes blockDrop { 0% { opacity:0; transform:translateY(-24px) scale(1.14); } 100% { opacity:1; transform:translateY(0) scale(1); } }
+    @keyframes winAuraBlue { 0% { box-shadow:0 0 12px rgba(56,189,248,0.45); border-color:#38bdf8; } 100% { box-shadow:0 0 26px rgba(56,189,248,0.95); border-color:#e0f2fe; } }
+    @keyframes winAuraRed { 0% { box-shadow:0 0 12px rgba(251,113,133,0.45); border-color:#fb7185; } 100% { box-shadow:0 0 26px rgba(251,113,133,0.95); border-color:#ffe4e6; } }
+    @keyframes winAuraDraw { 0% { box-shadow:0 0 10px rgba(74,222,128,0.45); border-color:#4ade80; } 100% { box-shadow:0 0 24px rgba(74,222,128,0.95); border-color:#fef08a; } }
+    @keyframes chatToastSlide { 0%{opacity:0;transform:translate(-50%,-22px)} 12%{opacity:1;transform:translate(-50%,0)} 88%{opacity:1;transform:translate(-50%,0)} 100%{opacity:0;transform:translate(-50%,-12px)} }
+    .num-pop { display: inline-block; animation: numPop 0.45s ease; }
+
+    header { width: 100%; max-width: 1340px; flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; padding: 7px 14px; border-radius: 16px; background: var(--panel-strong); border: 1.5px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 900; }
+    .brand-title { font-size: 1.2rem; letter-spacing: 0.08em; }
+    .station-badge { background: linear-gradient(180deg,#fff2c2,#d8b25e 52%,#855c14); color: #191103; font-size: 0.86rem; padding: 3px 10px; border-radius: 999px; }
+    .sjp-pool-badge { background: #3b175c; border: 1.5px solid #e0aaff; color: #fff3b0; font-size: 0.86rem; padding: 3px 11px; border-radius: 999px; }
+    .top-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge { background: var(--sub); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 0.82rem; }
+    .badge.medal-box { color: #ffe58f; border-color: rgba(246,196,83,0.65); background: #221b0d; }
+    .badge.jp-ready { animation: stepReadyGlow 1.3s ease-in-out infinite alternate; color: #fff6cc; }
+    .name-input { background: var(--sub); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; width: 104px; font-weight: 700; font-size: 0.8rem; }
+    .btn-small { background: #1a302d; color: var(--text); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; cursor: pointer; font-weight: 700; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 4px; }
+    .unread-dot { display: none; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: #ff5e57; color: #fff; font-size: 0.68rem; font-weight: 900; align-items: center; justify-content: center; }
+    .unread-dot.show { display: inline-flex; }
+
+    .gem-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.18em; }
+    .gem-ico.lg { width: 1.55em; height: 1.55em; vertical-align: -0.32em; }
+    .pair-ico { display: inline-flex; align-items: center; gap: 1px; vertical-align: -0.22em; }
+
+    .notice-bar { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 9600; background: #5a2b18; border: 2px solid #f08a4b; padding: 7px 16px; border-radius: 999px; font-size: 0.85rem; font-weight: 800; display: none; }
+    .jp-gain-toast, .tower-up-toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 9550; padding: 8px 20px; border-radius: 999px; border: 2px solid #fff3b0; color: #fffbe6; font-weight: 900; display: none; pointer-events: none; white-space: nowrap; }
+    .jp-gain-toast { top: 64px; background: linear-gradient(90deg,#5a3808,#b87e14,#5a3808); }
+    .tower-up-toast { top: 108px; background: linear-gradient(90deg,#7c2d12,#ea580c,#7c2d12); }
+    #confettiCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9700; display: none; }
+
+    .cinema-banner { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9900; opacity: 0; transition: opacity 0.25s ease; }
+    .cinema-banner.show { opacity: 1; }
+    .cinema-backdrop { width: 100%; padding: 36px 16px; background: linear-gradient(90deg,transparent,rgba(8,14,18,0.92) 20%,rgba(8,14,18,0.92) 80%,transparent); border-top: 2px solid #ffe066; border-bottom: 2px solid #ffe066; text-align: center; }
+    .cinema-main { font-family: "Cinzel","Shippori Mincho",Georgia,serif; font-size: clamp(2.4rem,7vw,5rem); font-weight: 900; letter-spacing: 0.14em; background: linear-gradient(180deg,#fffde8,#ffe066 45%,#d98b18); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .cinema-sub { margin-top: 8px; font-size: clamp(1rem,2.4vw,1.45rem); font-weight: 900; color: #fff4cf; }
+
+    .comp-modal, .result-showcase, .sjp-overlay { position: fixed; inset: 0; z-index: 9650; background: rgba(4,8,12,0.96); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .comp-modal.show, .result-showcase.show, .sjp-overlay.show { display: flex; }
+    .comp-box, .result-frame, .sjp-cabinet { width: 100%; max-width: 960px; background: var(--panel-strong); border: 2.5px solid var(--brass); border-radius: 22px; padding: 20px; text-align: center; animation: panelSpringIn 0.4s ease; }
+    .comp-box { max-width: 460px; }
+    .result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 12px 0; }
+    @media (max-width:600px) { .result-grid { grid-template-columns: 1fr; } }
+    .res-card { background: var(--sub); border: 1.5px solid var(--border); border-radius: 14px; padding: 12px; }
+    .res-card.won { border-color: var(--brass-hi); }
+    .res-amount { font-size: 1.5rem; font-weight: 900; color: #ffe07d; }
+    .sjp-reels-5 { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+    .sjp-reel-drum { min-height: 120px; border-radius: 14px; border: 2px solid #ffe066; background: #261242; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+    .sjp-step-lamp { margin-top: 6px; padding: 4px; border-radius: 8px; background: rgba(255,255,255,0.1); font-size: 0.78rem; font-weight: 900; }
+    .sjp-step-lamp.lit { background: #ffd43b; color: #1b1404; }
+    .sjp-others { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 6px; margin-top: 10px; text-align: left; }
+    .sjp-player-chip { background: #19102b; border: 1px solid #5c4b88; border-radius: 10px; padding: 6px 9px; font-size: 0.78rem; }
+
+    .chat-toast { position: fixed; top: 62px; left: 50%; transform: translateX(-50%); z-index: 9850; width: min(460px,calc(100vw - 24px)); background: linear-gradient(90deg,#123338,#1b4b52); border: 2px solid var(--brass); border-left: 5px solid var(--neon); border-radius: 14px; padding: 9px 14px; display: none; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+    .chat-toast.show { display: flex; animation: chatToastSlide 5s ease-in-out forwards; }
+    .chat-toast-head { font-size: 0.74rem; font-weight: 900; color: var(--brass-hi); }
+    .chat-toast-msg { font-size: 0.88rem; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-toast-unread { background: #ff5e57; color: #fff; font-size: 0.74rem; font-weight: 900; padding: 4px 10px; border-radius: 999px; }
+
+    .chat-panel { position: fixed; bottom: 14px; right: 14px; z-index: 9780; width: min(380px,calc(100vw - 24px)); height: min(460px,calc(100vh - 76px)); background: var(--panel-strong); border: 2px solid var(--brass); border-radius: 18px; display: none; flex-direction: column; overflow: hidden; }
+    .chat-panel.open { display: flex; }
+    .chat-head { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: #14282c; border-bottom: 1px solid var(--border); font-weight: 900; color: var(--brass-hi); }
+    .chat-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .chat-item { background: rgba(15,28,32,0.94); border: 1px solid rgba(216,178,94,0.24); border-radius: 11px; padding: 7px 9px; font-size: 0.82rem; }
+    .chat-item.mine { border-color: rgba(246,196,83,0.65); background: rgba(24,48,44,0.95); }
+    .chat-item.sys { border-color: #c56cf0; background: rgba(42,22,64,0.95); }
+    .chat-meta { display: flex; justify-content: space-between; font-size: 0.7rem; margin-bottom: 3px; }
+    .chat-sender { font-weight: 900; color: #ffe07d; }
+    .chat-time { color: var(--muted); }
+    .chat-text { line-height: 1.4; word-break: break-word; }
+    .reaction-bar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .reaction-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(216,178,94,0.28); color: var(--text); border-radius: 999px; padding: 2px 7px; font-size: 0.72rem; font-weight: 800; cursor: pointer; }
+    .reaction-btn.active { background: rgba(57,217,163,0.22); border-color: var(--neon); color: #fffbe6; }
+    .chat-form { display: flex; gap: 6px; padding: 8px; background: #091114; border-top: 1px solid var(--border); }
+    .chat-input { flex: 1; background: #050a0c; color: var(--text); border: 1.5px solid var(--border); border-radius: 9px; padding: 7px 10px; font-size: 0.84rem; }
+    .chat-send-btn { padding: 7px 14px; border: none; border-radius: 9px; background: linear-gradient(180deg,#58e6b0,#1b9b6b); color: #061b12; font-weight: 900; cursor: pointer; }
+
+    .mixer-panel { position: fixed; top: 56px; right: 14px; z-index: 9800; width: min(350px,calc(100vw - 24px)); max-height: calc(100vh - 78px); overflow-y: auto; background: var(--panel-strong); border: 2px solid var(--brass); border-radius: 16px; padding: 12px; display: none; }
+    .mixer-panel.open { display: block; }
+    .vol-row { display: grid; grid-template-columns: 112px 1fr 40px; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 0.76rem; }
+    .vol-row input[type="range"] { width: 100%; accent-color: var(--brass); }
+
+    .layout { width: 100%; max-width: 1340px; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(310px,38vw) minmax(0,1fr); gap: 12px; }
+    @media (max-width:920px),(orientation:portrait) { .layout { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 18px; padding: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .wheel-wrap { position: relative; padding: 0; justify-content: center; align-items: center; }
+    .canvas-holder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    canvas#wheelCanvas, canvas#wheelCanvas3D { width: 100%; height: 100%; object-fit: contain; }
+    .wheel-hud-top { position: absolute; top: 8px; left: 8px; right: 8px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; pointer-events: none; z-index: 5; }
+    .hud-pill { background: rgba(7,13,16,0.78); backdrop-filter: blur(6px); border: 1px solid rgba(216,178,94,0.4); border-radius: 10px; padding: 4px 9px; display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 900; }
+    .wheel-hud-bottom { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(7,13,16,0.82); backdrop-filter: blur(6px); border: 1px solid rgba(216,178,94,0.4); border-radius: 10px; padding: 6px 10px; text-align: center; font-size: 0.84rem; font-weight: 800; pointer-events: none; z-index: 5; }
+
+    .right-top-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn { flex: 1; background: var(--sub); color: var(--text); border: 1.5px solid var(--border); border-radius: 11px; padding: 6px 4px; cursor: pointer; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .tab-btn.active { animation: breatheGlow 1.8s ease-in-out infinite alternate; background: #223834; }
+    .tab-btn.hidden { display: none; }
+    .tab-bet-tag { font-size: 0.74rem; color: var(--neon); }
+    .bulk-bet-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .bulk-btn { flex: 1; min-width: 96px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: #16292b; color: var(--text); font-weight: 900; cursor: pointer; }
+    .bulk-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .game-pane { flex: 1; min-height: 0; overflow-y: auto; background: var(--sub); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .pane-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-weight: 900; color: var(--accent); }
+    .type-toggle { display: inline-flex; gap: 4px; }
+    .type-btn { background: #102022; color: var(--muted); border: 1.5px solid var(--border); border-radius: 8px; padding: 3px 9px; font-size: 0.78rem; font-weight: 800; cursor: pointer; }
+    .type-btn.active { color: #fff6cc; border-color: var(--brass-hi); background: #233b36; }
+    .step-paths { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+    .step-chip { display: flex; justify-content: space-between; gap: 6px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: #101e22; font-size: 0.72rem; font-weight: 800; }
+    .step-chip.done { border-color: var(--neon); color: #fff6cc; }
+
+    .balloon-arena-5 { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; flex: 1; min-height: 150px; }
+    .balloon-col { background: #102025; border: 1.5px solid var(--border); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+    .balloon-svg { width: 34px; height: 46px; animation: balloonFloat 1.8s ease-in-out infinite alternate; }
+    .balloon-next-layer { background: #0d1a1e; border: 1px solid var(--border); border-radius: 10px; padding: 6px; }
+    .next-layer-grid-5 { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; margin-top: 4px; }
+    .next-mini-cell { background: #14262b; border-radius: 6px; padding: 4px; text-align: center; font-size: 0.72rem; }
+
+    .split-with-odds { display: grid; grid-template-columns: minmax(0,1fr) 168px; gap: 8px; flex: 1; min-height: 0; }
+    @media (max-width:640px) { .split-with-odds { grid-template-columns: 1fr; } }
+    .bingo-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
+    .bingo-cell { border-radius: 8px; border: 1.5px solid var(--border); background: #13252a; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; position: relative; }
+    .bingo-cell.opened { background: linear-gradient(180deg,#ffe58f,#c98d1b); color: #1b1404; }
+    .bingo-cell.newly-opened { animation: bingoFastFlash 0.25s linear infinite; }
+    .bingo-cell.free { background: #1b6b4f; color: #fff; }
+    .odds-panel { background: #112227; border: 1px solid var(--border); border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 4px; }
+    .odds-row { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 800; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.04); }
+    .odds-row.current { background: rgba(246,196,83,0.22); color: #fff7d6; }
+
+    .tower-visual-box { background: radial-gradient(circle at bottom,#1f473c,#0b1619); border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; min-height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+    .tower-block { height: 15px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.6); animation: blockDrop 0.35s ease; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 900; color: #fff; }
+    .suit-board { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin-top: 6px; }
+    .pair-board { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; margin-top: 5px; }
+    .tower-item { background: #122429; border: 1.5px solid var(--border); border-radius: 8px; padding: 5px; text-align: center; cursor: pointer; }
+    .tower-item.selected { border-color: var(--brass-hi); background: #233b36; }
+
+    .bac-arena { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .bac-side { background: #112428; border: 2px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; cursor: pointer; }
+    .bac-side.selected { border-color: var(--brass-hi); }
+    .bac-side.winning-player { animation: winAuraBlue 1.2s ease-in-out infinite alternate; }
+    .bac-side.winning-banker { animation: winAuraRed 1.2s ease-in-out infinite alternate; }
+    .poker-track { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; margin: 6px 0; }
+    .poker-card { background: #0b1619; border: 1px solid var(--border); border-radius: 6px; padding: 5px 2px; display: flex; justify-content: center; }
+    .bac-draw { margin-top: 6px; background: #112428; border: 2px solid var(--border); border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; font-weight: 900; cursor: pointer; }
+    .bac-draw.winning-draw { animation: winAuraDraw 1.2s ease-in-out infinite alternate; }
+
+    .jpc-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+    @media (max-width:720px) { .jpc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    .jpc-st { background: #1a1730; border: 1.5px solid #5c4b88; border-radius: 10px; padding: 7px 4px; text-align: center; cursor: pointer; }
+    .jpc-st.selected, .jpc-st.reach { animation: breatheGlow 1.5s ease-in-out infinite alternate; }
+
+    .bet-bar-new { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(216,178,94,0.22); }
+    .add-bet-btn { padding: 7px 12px; border-radius: 999px; border: 2px solid #fff3c4; background: linear-gradient(180deg,#ffe699,#b87b14); color: #191103; font-weight: 900; cursor: pointer; margin-right: 4px; }
+    .cancel-btn { padding: 7px 12px; border-radius: 999px; border: 1.5px solid #8a4437; background: #3a1f1b; color: #ffb8a8; font-weight: 800; cursor: pointer; }
+    .footer-strip { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; padding: 5px 10px; background: var(--sub); border: 1px solid var(--border); border-radius: 10px; font-size: 0.8rem; }
+    .history-line { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #ytSjpPlayerWrap { position: fixed; width: 1px; height: 1px; left: -9999px; top: -9999px; opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+  <div id="ytSjpPlayerWrap"><div id="ytSjpPlayer"></div></div>
+  <div class="notice-bar" id="noticeBar"></div>
+  <div class="jp-gain-toast" id="jpGainToast"></div>
+  <div class="tower-up-toast" id="towerUpToast"></div>
+
+  <div class="cinema-banner" id="cinemaBanner">
+    <div class="cinema-backdrop">
+      <div class="cinema-main" id="cinemaMain">START</div>
+      <div class="cinema-sub" id="cinemaSub"></div>
+    </div>
+  </div>
+
+  <div class="sjp-overlay" id="sansanJpOverlay"><div class="sjp-cabinet" id="sansanJpStage"></div></div>
+  <div class="comp-modal" id="compModal">
+    <div class="comp-box">
+      <div class="font-casino text-3d-gold" style="font-size:1.2rem;font-weight:900;">MEDAL COMPENSATION</div>
+      <div id="compMsg" style="margin:14px 0;"></div>
+      <button class="add-bet-btn" id="compOkBtn">確認しました</button>
+    </div>
+  </div>
+  <div class="result-showcase" id="resultShowcase"><div class="result-frame" id="resultFrame"></div></div>
+
+  <div class="chat-toast" id="chatToast">
+    <div>
+      <div class="chat-toast-head" id="chatToastHead">💬 チャット着信</div>
+      <div class="chat-toast-msg" id="chatToastMsg"></div>
+    </div>
+    <span class="chat-toast-unread" id="chatToastUnread">未読 1件</span>
+  </div>
+
+  <div class="mixer-panel" id="mixerPanel">
+    <div style="display:flex;justify-content:space-between;font-weight:900;color:var(--accent);margin-bottom:8px;">
+      <span>🎚️ 音量ミキサー</span>
+      <button class="btn-small" id="closeMixerBtn">閉じる</button>
+    </div>
+    <div class="vol-row"><span>🎵 BGM全体</span><input type="range" min="0" max="100" data-vol-key="bgmMaster" /><span data-vol-label="bgmMaster">100%</span></div>
+    <div class="vol-row"><span>🔊 SE全体</span><input type="range" min="0" max="100" data-vol-key="seMaster" /><span data-vol-label="seMaster">100%</span></div>
+    <div class="vol-row"><span>💬 チャットSE</span><input type="range" min="0" max="100" data-vol-key="se_event" /><span data-vol-label="se_event">100%</span></div>
+    <div id="sceneVolList"></div>
+  </div>
+
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-head">
+      <span>💬 チャット</span>
+      <div style="display:flex;gap:5px;">
+        <button class="btn-small" id="chatNotifBtn">🔔 通知:ON</button>
+        <button class="btn-small" id="closeChatBtn">閉じる</button>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <form class="chat-form" id="chatForm" autocomplete="off">
+      <input class="chat-input" id="chatInput" type="text" maxlength="100" placeholder="メッセージを入力" />
+      <button class="chat-send-btn" type="submit">送信</button>
+    </form>
+  </div>
+
+  <header>
+    <div class="brand">
+      <span class="font-casino text-3d-gold brand-title">SANSAN GARDEN</span>
+      <span class="station-badge num-3d">ST.<span id="stationText">-</span></span>
+      <span class="sjp-pool-badge">👑 JP <span class="num-3d" id="poolText">1,000</span>枚</span>
+      <small id="modeBadge" style="color:var(--muted);">接続中…</small>
+    </div>
+    <div class="top-bar">
+      <div class="badge">👥 <span id="onlineText">0</span>人</div>
+      <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="名前" />
+      <div class="badge medal-box">🪙 <span class="num-3d" id="medalsText">1,000</span> 枚</div>
+      <div class="badge" id="stepBadge">⭐ STEP <span id="stepText">0</span>/10</div>
+      <button class="btn-small" id="chatBtn">💬 チャット<span class="unread-dot" id="chatUnread">0</span></button>
+      <button class="btn-small" id="mixerBtn">🎚️ 音量</button>
+      <button class="btn-small" id="bgmBtn">🎵 BGM:ON</button>
+      <button class="btn-small" id="soundBtn">🔊 SE:ON</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card wheel-wrap">
+      <div class="wheel-hud-top">
+        <div class="hud-pill"><span>BALL</span><span class="num-3d" id="ballCountNum">0/50</span></div>
+        <div class="hud-pill" id="jpValBox"><span>MY JP</span><span class="num-3d" id="jpValText">0</span></div>
+        <div class="hud-pill"><span>BET</span><span class="num-3d" id="totalBetText">0</span></div>
+        <div class="hud-pill"><span>PAYOUT</span><span class="num-3d" id="totalPayText">0</span></div>
+      </div>
+      <div class="canvas-holder"><canvas id="wheelCanvas" width="480" height="480"></canvas></div>
+      <div class="wheel-hud-bottom" id="statusText">接続中…</div>
+    </section>
+
+    <section class="card">
+      <div class="right-top-row" id="rightTopRow">
+        <div class="tabs" id="gameTabs">
+          <button class="tab-btn active" data-tab="balloon">🎈 バルーン<span class="tab-bet-tag num-3d" id="tag-balloon"></span></button>
+          <button class="tab-btn" data-tab="bingo">🔢 ビンゴ55<span class="tab-bet-tag num-3d" id="tag-bingo"></span></button>
+          <button class="tab-btn" data-tab="tower">🗼 タワー<span class="tab-bet-tag num-3d" id="tag-tower"></span></button>
+          <button class="tab-btn" data-tab="baccarat">🃏 バカラ<span class="tab-bet-tag num-3d" id="tag-baccarat"></span></button>
+        </div>
+        <div class="bulk-bet-bar" id="bulkBetBar">
+          <button class="bulk-btn" id="rebetBtn">🔁 リベット</button>
+          <button class="bulk-btn" id="all50Btn">🪙 All +50</button>
+          <button class="bulk-btn" id="cancelAllBtn">✖ All 取消</button>
+        </div>
+      </div>
+      <div class="game-pane" id="gamePane"></div>
+      <div class="footer-strip">
+        <span>HISTORY</span>
+        <div class="history-line" id="historyList">—</div>
+        <span id="participantsText">参加 0人</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const isDiscordActivity = urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
+    const BGM_BASE_URL = isDiscordActivity ? "/.proxy/bgm/" : "/bgm/";
+    const SANSAN_JP_YT_ID = "1-VA402UNlg";
+    const REACTIONS = ["👍", "🔥", "😂", "👑"];
+
+    const BGM_MP3_MAP = {
+      betting: "betting.mp3", ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3",
+      ball_4: "ball_4.mp3", ball_5: "ball_5.mp3", special: "special.mp3", sansan: "sansan.mp3",
+      sansan_jp: "sansan_jp.mp3", revival_outer: "revival_outer.mp3", revival_inner: "revival_inner.mp3",
+      jpc_start: "jpc_start.mp3", jpc_outer: "jpc_outer.mp3", jpc_inner: "jpc_inner.mp3",
+      jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
+    };
+    const BGM_SCENE_NAMES = {
+      betting: "ベットタイム", ball_1: "1〜10球目", ball_2: "11〜20球目", ball_3: "21〜30球目",
+      ball_4: "31〜40球目", ball_5: "41〜50球目", special: "スペシャルタイム", sansan: "SANSAN TIME",
+      sansan_jp: "SANSAN JACKPOT", revival_outer: "リバイバル外周", revival_inner: "リバイバル内周",
+      jpc_start: "JPCベット", jpc_outer: "JPC外周", jpc_inner: "JPC内周",
+      jpc_win: "JP当選", perfect: "PERFECT GAME", result: "リザルト",
+    };
+    const BGM_DURATION_SEC = {
+      betting: 16.0, ball_1: 16.0, ball_2: 14.4, ball_3: 12.48, ball_4: 11.2, ball_5: 9.92,
+      special: 11.84, sansan: 9.6, sansan_jp: 106.0, revival_outer: 11.2, revival_inner: 10.24,
+      jpc_start: 7.04, jpc_outer: 11.2, jpc_inner: 9.28, jpc_win: 6.4, perfect: 6.08, result: 8.96,
+    };
+    const FALLBACK_TRACKS = {
+      betting: { stepMs: 320, lead: [523,0,659,587,494,0,440,0,392,0,494,523,587,0,659,0], bass: [131,0,196,0,110,0,165,0] },
+      ball_1: { stepMs: 250, lead: [523,659,784,659,880,784,659,587,523,587,659,784,659,0,587,0], bass: [131,0,196,0,175,0,196,0] },
+      ball_2: { stepMs: 225, lead: [587,0,740,880,988,880,740,659,587,740,880,1175,988,880,740,0], bass: [147,0,220,0,196,0,294,0] },
+      ball_3: { stepMs: 195, lead: [659,831,988,1319,1109,988,831,988,740,988,1109,1480,1319,1109,988,831], bass: [165,0,247,0,220,0,330,0] },
+      ball_4: { stepMs: 175, lead: [740,880,1109,1480,1319,1109,1175,1319,988,1175,1319,1661,1480,1319,1109,988], bass: [185,185,277,0,147,147,220,0] },
+      ball_5: { stepMs: 155, lead: [784,988,1175,1568,1480,1319,1568,1760,1319,1568,1760,1976,1760,1568,1480,1175], bass: [196,196,294,0,165,165,247,0] },
+      special: { stepMs: 185, lead: [784,1047,1175,1568,1319,1047,1175,1568,880,1175,1319,1760,1568,1319,1175,1047], bass: [196,0,262,0,220,0,294,0] },
+      sansan: { stepMs: 150, lead: [1047,1319,1568,2093,1760,1568,1319,1568,1175,1480,1760,2349,2093,1760,1568,1319], bass: [262,262,392,262,220,220,330,220] },
+      sansan_jp: { stepMs: 138, lead: [880,1175,1319,1760,1568,1319,1760,2093,1319,1568,1976,2349,2093,1760,1568,1760], bass: [220,220,440,220,196,196,392,196] },
+      revival_outer: { stepMs: 175, lead: [440,0,440,466,523,0,523,587,659,587,523,466,440,523,659,880], bass: [110,110,0,110,117,117,0,117] },
+      revival_inner: { stepMs: 160, lead: [587,740,880,1175,988,880,740,880,659,880,988,1319,1175,988,880,1175], bass: [147,147,294,0,196,196,392,0] },
+      jpc_start: { stepMs: 220, lead: [523,659,784,1047,988,784,880,1047], bass: [131,0,196,0,175,0,196,0] },
+      jpc_outer: { stepMs: 175, lead: [659,784,988,1319,1175,988,1047,1319,880,1047,1319,1568,1480,1319,1175,988], bass: [165,165,330,0,147,147,294,0] },
+      jpc_inner: { stepMs: 145, lead: [880,1047,1319,1760,1568,1319,1568,1760,1047,1319,1568,1976,1760,1568,1319,1760], bass: [220,220,440,220,196,196,392,196] },
+      jpc_win: { stepMs: 200, lead: [523,659,784,1047,1319,1568,1319,1568], bass: [131,196,262,196] },
+      perfect: { stepMs: 190, lead: [587,740,880,1175,1480,1760,1480,1760], bass: [147,220,294,220] },
+      result: { stepMs: 280, lead: [523,659,784,988,659,784,1047,0], bass: [131,0,196,0,175,0,131,0] },
+    };
+
+    const SUITS = ["sun", "drop", "leaf", "flower"];
+    const SUIT_COLOR = { sun: "#f39c12", drop: "#3498db", leaf: "#2ecc71", flower: "#e84393" };
+    const TWO_SUIT_PAIRS = [
+      { id: "sun_drop", suits: ["sun", "drop"], c1: "#f39c12", c2: "#3498db" },
+      { id: "sun_leaf", suits: ["sun", "leaf"], c1: "#f39c12", c2: "#2ecc71" },
+      { id: "sun_flower", suits: ["sun", "flower"], c1: "#f39c12", c2: "#e84393" },
+      { id: "drop_leaf", suits: ["drop", "leaf"], c1: "#3498db", c2: "#2ecc71" },
+      { id: "drop_flower", suits: ["drop", "flower"], c1: "#3498db", c2: "#e84393" },
+      { id: "leaf_flower", suits: ["leaf", "flower"], c1: "#2ecc71", c2: "#e84393" },
+    ];
+    const PAIR_MAP = Object.fromEntries(TWO_SUIT_PAIRS.map((p) => [p.id, p]));
+    const BINGO_LINES = [
+      [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+      [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+      [0,6,12,18,24],[4,8,12,16,20],
+    ];
+    const calcTowerSingleRate = (s) => { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return s < t.length ? t[s] : Math.round((2.90 + (s - 10) * 0.60) * 100) / 100; };
+    const calcTowerPairRate = (s) => { const t = [0,2.5,9.0,25.0,58.0]; return s < t.length ? t[s] : Math.round((58.0 + (s - 4) * 38.0) * 100) / 100; };
+    const BINGO_RATE_A = [0,1.0,2.0,3.5,6.0,9.5,14.5,21.0,29.0,39.0,52.0,70.0,95.0];
+    const BINGO_RATE_B = [0,0.5,1.0,2.0,3.5,5.5,8.0,11.5,16.0,22.0,30.0,42.0,60.0];
+    const calcBingoLineRate = (l, type = "A") => (type === "B" ? BINGO_RATE_B : BINGO_RATE_A)[Math.max(0, Math.min(12, l))];
+
+    function gemSvg(suit, large = false) {
+      const cls = `gem-ico${large ? " lg" : ""}`;
+      if (suit === "sun") return `<svg class="${cls}" viewBox="0 0 32 32"><polygon points="16,2 20,10 30,12 23,19 25,30 16,25 7,30 9,19 2,12 12,10" fill="#ffb703" stroke="#fff3b0" stroke-width="1.2"/></svg>`;
+      if (suit === "drop") return `<svg class="${cls}" viewBox="0 0 32 32"><path d="M16 3 C16 3 6 15.5 6 21.5 A10 10 0 0 0 26 21.5 C26 15.5 16 3 16 3 Z" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.3"/></svg>`;
+      if (suit === "leaf") return `<svg class="${cls}" viewBox="0 0 32 32"><path d="M27 5 C15 5 6 12 6 23 C6 25.5 7.5 27 9 27 C20 27 27 18 27 5 Z" fill="#10b981" stroke="#d1fae5" stroke-width="1.3"/></svg>`;
+      if (suit === "flower") return `<svg class="${cls}" viewBox="0 0 32 32"><circle cx="16" cy="8" r="5.5" fill="#ec4899"/><circle cx="23.5" cy="13.5" r="5.5" fill="#ec4899"/><circle cx="20.5" cy="23.5" r="5.5" fill="#ec4899"/><circle cx="11.5" cy="23.5" r="5.5" fill="#ec4899"/><circle cx="8.5" cy="13.5" r="5.5" fill="#ec4899"/><circle cx="16" cy="16" r="4.6" fill="#fff3b0"/></svg>`;
+      return `<svg class="${cls}" viewBox="0 0 32 32"><path d="M6 24 C10 9 21 6 27 8 C23 18 17 25 6 24 Z" fill="#6b5649" stroke="#d6b89c" stroke-width="1.2"/></svg>`;
+    }
+    function crownSvg(large = false) { return `<svg class="gem-ico${large ? " lg" : ""}" viewBox="0 0 32 24"><path d="M2 20 L5 6 L11.5 13 L16 3 L20.5 13 L27 6 L30 20 Z" fill="#ffd43b" stroke="#fff9db" stroke-width="1.5" stroke-linejoin="round"/><rect x="3" y="19.5" width="26" height="3" rx="1.5" fill="#d97706"/></svg>`; }
+    function suitHtml(key, large = false) { if (PAIR_MAP[key]) { const [s1, s2] = PAIR_MAP[key].suits; return `<span class="pair-ico">${gemSvg(s1, large)}${gemSvg(s2, large)}</span>`; } return gemSvg(key, large); }
+    function balloonSvg(color, color2 = null) {
+      if (color2) return `<svg class="balloon-svg" viewBox="0 0 44 60"><ellipse cx="22" cy="22" rx="17" ry="20" fill="${color}" stroke="#fff3b0" stroke-width="1.5"/><path d="M22,42 Q18,52 24,58" stroke="#e5c4ff" stroke-width="1.6" fill="none"/></svg>`;
+      return `<svg class="balloon-svg" viewBox="0 0 44 60"><ellipse cx="22" cy="22" rx="17" ry="20" fill="${color}" stroke="#fff" stroke-width="1.2"/><path d="M22,42 Q18,52 24,58" stroke="#d8e8df" stroke-width="1.6" fill="none"/></svg>`;
+    }
+
+    const volCfg = { bgmMaster: 100, seMaster: 100, se_event: 100, scene: Object.fromEntries(Object.keys(BGM_MP3_MAP).map((k) => [k, 100])) };
+    const getSceneVolumeRatio = (sc) => (volCfg.bgmMaster / 100) * ((volCfg.scene[sc] ?? 100) / 100);
+    document.getElementById("sceneVolList").innerHTML = Object.keys(BGM_MP3_MAP).map((sc) => `<div class="vol-row"><span>${BGM_SCENE_NAMES[sc] || sc}</span><input type="range" min="0" max="100" data-scene-vol="${sc}" /><span data-scene-label="${sc}">100%</span></div>`).join("");
+
+    let audioCtx = null, sfxBus = null, synthBgmBus = null, soundOn = true, bgmOn = true, clockOffsetMs = 0;
+    function ensureAudio() {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          sfxBus = audioCtx.createGain(); sfxBus.gain.value = 1.6 * (volCfg.seMaster / 100); sfxBus.connect(audioCtx.destination);
+          synthBgmBus = audioCtx.createGain(); synthBgmBus.gain.value = 1.0; synthBgmBus.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch (e) {}
+    }
+    function playTone(freq, dur, vol, delay = 0, warm = false, dest = null) {
+      if (!audioCtx || audioCtx.state !== "running" || vol <= 0.0005) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = warm ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vol, now + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g); g.connect(dest || sfxBus); osc.start(now); osc.stop(now + dur + 0.03);
+    }
+    function playSfx(name) {
+      if (!soundOn) return;
+      ensureAudio();
+      const s = (volCfg.seMaster / 100) * (volCfg.se_event / 100);
+      if (name === "rim") playTone(1040, 0.07, 0.14 * s);
+      else if (name === "launch") { playTone(110, 0.45, 0.35 * s, 0, true); [392,587,880].forEach((f, i) => playTone(f, 0.5, 0.18 * s, i * 0.06)); }
+      else if (name === "pocket_lock") { playTone(523, 0.35, 0.22 * s); playTone(1046, 0.45, 0.20 * s, 0.06); }
+      else if (name === "collect" || name === "balloon_pop") { playTone(260, 0.25, 0.26 * s, 0, true); playTone(784, 0.3, 0.16 * s, 0.05); }
+      else if (name === "hit" || name === "special" || name === "sp_reveal" || name === "revival_trigger") [523,659,784,1046,1318].forEach((f, i) => playTone(f, 0.55, 0.22 * s, i * 0.06));
+      else if (name === "out" || name === "finish") { playTone(110, 0.7, 0.28 * s, 0, true); [311,262,196].forEach((f, i) => playTone(f, 0.5, 0.18 * s, i * 0.1)); }
+    }
+    function playChatNotifySound() {
+      if (!soundOn || !chatNotifOn) return;
+      ensureAudio();
+      const s = (volCfg.seMaster / 100) * (volCfg.se_event / 100);
+      [1174.66, 1567.98, 2093.0].forEach((f, i) => playTone(f, 0.28 + i * 0.08, 0.26 * s, i * 0.1));
+    }
+
+    let ytPlayer = null, ytReady = false;
+    (function loadYouTubeApi() {
+      if (isDiscordActivity) return;
+      const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
+    })();
+
+    const bgmPlayer = {
+      currentScene: null, currentEpoch: 0, currentStartedAt: 0, audioCache: {}, synthTimer: null, synthStep: 0,
+      stopAll() {
+        for (const a of Object.values(this.audioCache)) try { a.pause(); } catch (e) {}
+        if (this.synthTimer) { clearInterval(this.synthTimer); this.synthTimer = null; }
+        if (ytReady && ytPlayer) try { ytPlayer.pauseVideo(); } catch (e) {}
+      },
+      computeOffset(scene, startedAt, serverNow) {
+        const nowSrv = Date.now() + clockOffsetMs;
+        const elapsed = Math.max(0, (nowSrv - (startedAt || serverNow || nowSrv)) / 1000);
+        return elapsed % (BGM_DURATION_SEC[scene] || 16.0);
+      },
+      startSynth(scene, offsetSec) {
+        const tr = FALLBACK_TRACKS[scene] || FALLBACK_TRACKS.betting;
+        this.synthStep = Math.floor((offsetSec * 1000) / tr.stepMs);
+        const tick = () => {
+          if (!bgmOn || this.currentScene !== scene) { this.stopAll(); return; }
+          if (audioCtx && audioCtx.state === "running") {
+            const i = this.synthStep % tr.lead.length;
+            if (tr.lead[i] > 0) playTone(tr.lead[i], 0.22, 0.045 * getSceneVolumeRatio(scene), 0, false, synthBgmBus);
+            const bf = tr.bass[i % tr.bass.length];
+            if (bf > 0) playTone(bf, 0.3, 0.05 * getSceneVolumeRatio(scene), 0, true, synthBgmBus);
+            this.synthStep++;
+          }
+        };
+        tick(); this.synthTimer = setInterval(tick, tr.stepMs);
+      },
+      syncToServer(scene, startedAt, serverNow, epoch) {
+        if (serverNow) clockOffsetMs = serverNow - Date.now();
+        if (!bgmOn || !scene || scene === "silence") { this.stopAll(); this.currentScene = null; return; }
+        const changed = this.currentScene !== scene || (epoch && this.currentEpoch !== epoch);
+        this.currentScene = scene; this.currentEpoch = epoch || this.currentEpoch; this.currentStartedAt = startedAt || Date.now();
+        if (changed) this.stopAll();
+
+        const offset = this.computeOffset(scene, this.currentStartedAt, serverNow);
+        if (scene === "sansan_jp" && ytReady && ytPlayer) {
+          ytPlayer.setVolume(Math.round(getSceneVolumeRatio("sansan_jp") * 100));
+          if (changed) ytPlayer.seekTo(Math.floor(offset), true);
+          ytPlayer.playVideo();
+          return;
+        }
+        const file = BGM_MP3_MAP[scene];
+        if (!file) { if (changed || !this.synthTimer) this.startSynth(scene, offset); return; }
+        let audio = this.audioCache[scene];
+        if (!audio) {
+          audio = new Audio(BGM_BASE_URL + encodeURIComponent(file)); audio.loop = true;
+          audio.addEventListener("error", () => { if (bgmOn && this.currentScene === scene && !this.synthTimer) this.startSynth(scene, offset); });
+          this.audioCache[scene] = audio;
+        }
+        audio.volume = 0.55 * getSceneVolumeRatio(scene);
+        if (changed || audio.paused) {
+          try { audio.currentTime = offset; } catch (e) {}
+          audio.play().catch(() => {});
+        }
+      },
+    };
+    window.onYouTubeIframeAPIReady = function () {
+      try {
+        ytPlayer = new YT.Player("ytSjpPlayer", {
+          height: "1", width: "1", videoId: SANSAN_JP_YT_ID,
+          playerVars: { autoplay: 0, controls: 0, loop: 1, playlist: SANSAN_JP_YT_ID, playsinline: 1 },
+          events: { onReady: () => { ytReady = true; if (bgmOn && bgmPlayer.currentScene === "sansan_jp") bgmPlayer.syncToServer("sansan_jp", bgmPlayer.currentStartedAt, Date.now() + clockOffsetMs, bgmPlayer.currentEpoch); } },
+        });
+      } catch (e) {}
+    };
+
+    let myId = "", me = { id: "", name: "", stationNo: 1, medals: 1000, jpSteps: 0, jpValue: 0, hasLastBets: false };
+    let serverState = null, myBingoCard = null, activeTab = "balloon", selectedTowerChoice = "sun", selectedBaccaratChoice = "player", selectedMiniStation = 1;
+    let mySummary = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: 0, hasLastBets: false, balloon: { bet:0,type:"A",payout:0 }, bingo: { bet:0,type:"A",payout:0,lines:0 }, tower: { bet:0,choice:null,steps:0,payout:0 }, baccarat: { bet:0,choice:null,payout:0,won:false }, myMiniBet: null, myMiniResult: null, stepProgress: { balloon:{}, bingo:{}, tower:{}, baccarat:{} } };
+    let chatMessages = [], chatOpen = false, chatUnread = 0, chatNotifOn = true, toastTimer = null, bannerTimer = null, prevBingoOpened = new Set(), newlyOpenedBingoCells = new Set();
+    const ballTrail = [];
+    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+    function showBanner(text, sub = "", durationMs = 2800) {
+      const el = document.getElementById("cinemaBanner");
+      document.getElementById("cinemaMain").textContent = text;
+      document.getElementById("cinemaSub").textContent = sub || "";
+      el.classList.add("show");
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => el.classList.remove("show"), durationMs);
+    }
+    function updateUnread() {
+      const dot = document.getElementById("chatUnread");
+      dot.textContent = chatUnread > 99 ? "99+" : String(chatUnread);
+      dot.classList.toggle("show", chatUnread > 0);
+    }
+    function showToast(msg) {
+      if (!chatNotifOn) return;
+      const t = document.getElementById("chatToast");
+      document.getElementById("chatToastHead").textContent = `💬 ST.${msg.stationNo || "?"} ${msg.name}`;
+      document.getElementById("chatToastMsg").textContent = msg.text;
+      document.getElementById("chatToastUnread").textContent = `未読 ${chatUnread}件`;
+      t.classList.remove("show"); void t.offsetWidth; t.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 5000);
+    }
+    function renderChat() {
+      const box = document.getElementById("chatMessages");
+      box.innerHTML = chatMessages.map((m) => {
+        const reactions = m.reactions || {};
+        const btns = REACTIONS.map((emoji) => {
+          const users = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
+          return `<button class="reaction-btn ${users.includes(myId) ? "active" : ""}" data-react-id="${escapeHtml(m.id)}" data-emoji="${emoji}">${emoji}${users.length ? ` ${users.length}` : ""}</button>`;
+        }).join("");
+        return `<div class="chat-item ${m.playerId === "system" ? "sys" : m.playerId === myId ? "mine" : ""}"><div class="chat-meta"><span class="chat-sender">ST.${m.stationNo || "?"} ${escapeHtml(m.name)}</span><span class="chat-time">${escapeHtml(m.time || "")}</span></div><div class="chat-text">${escapeHtml(m.text)}</div><div class="reaction-bar">${btns}</div></div>`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${wsProto}//${location.host}${isDiscordActivity ? "/.proxy/ws" : "/ws"}`);
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ type: "join" })));
+    ws.addEventListener("message", (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "me") {
+        me = msg.player; myId = me.id;
+        document.getElementById("stationText").textContent = me.stationNo || 1;
+        document.getElementById("medalsText").textContent = (me.medals || 0).toLocaleString();
+        document.getElementById("stepText").textContent = me.jpSteps || 0;
+        document.getElementById("jpValText").textContent = (me.jpValue || 0).toLocaleString();
+        const ni = document.getElementById("nameInput"); if (document.activeElement !== ni) ni.value = me.name;
+      } else if (msg.type === "compensationNotice") {
+        document.getElementById("compMsg").innerHTML = `補填メダル：<strong>+${Number(msg.amount || 0).toLocaleString()} 枚</strong>`;
+        document.getElementById("compModal").classList.add("show");
+      } else if (msg.type === "chatHistory") {
+        chatMessages = Array.isArray(msg.messages) ? msg.messages : [];
+        if (chatOpen) renderChat();
+      } else if (msg.type === "chatMessage" && msg.message) {
+        chatMessages.push(msg.message); if (chatMessages.length > 50) chatMessages.shift();
+        if (chatOpen) renderChat();
+        else if (msg.message.playerId !== myId) { chatUnread += 1; updateUnread(); showToast(msg.message); playChatNotifySound(); }
+      } else if (msg.type === "chatReaction") {
+        const t = chatMessages.find((m) => m.id === msg.messageId);
+        if (t) { t.reactions = msg.reactions || {}; if (chatOpen) renderChat(); }
+      } else if (msg.type === "myRound") {
+        if (msg.bingoCard && msg.bingoCard.cells) {
+          const cur = new Set();
+          msg.bingoCard.cells.forEach((c, i) => { if (c.opened && c.num > 0) { cur.add(i); if (!prevBingoOpened.has(i) && serverState && serverState.phase !== "BETTING") newlyOpenedBingoCells.add(i); } });
+          prevBingoOpened = cur;
+        }
+        myBingoCard = msg.bingoCard; mySummary = msg.summary || mySummary;
+        document.getElementById("totalBetText").textContent = (mySummary.totalBet || 0).toLocaleString();
+        document.getElementById("totalPayText").textContent = (mySummary.totalPayout || 0).toLocaleString();
+        renderPane();
+      } else if (msg.type === "sfx") playSfx(msg.name);
+      else if (msg.type === "banner") showBanner(msg.text, msg.sub, msg.durationMs || 2800);
+      else if (msg.type === "bingoEvent") { showBanner("BINGO!!", `${msg.lines} LINE`, 4200); playSfx("special"); }
+      else if (msg.type === "myJpWin") { showBanner("JACKPOT WIN!!", `ST.${msg.station} +${msg.prize.toLocaleString()}枚`, 4800); playSfx("special"); }
+      else if (msg.type === "state") {
+        serverState = msg;
+        document.body.classList.remove("mode-sansan", "mode-revival", "mode-jpc");
+        if (msg.phase === "SANSAN_JP" || msg.outerMode === "jpc" || (msg.jpc && msg.jpc.active)) document.body.classList.add("mode-jpc");
+        else if (msg.outerMode === "revival") document.body.classList.add("mode-revival");
+        else if (msg.sansanActive) document.body.classList.add("mode-sansan");
+
+        document.getElementById("onlineText").textContent = msg.onlineCount || 0;
+        document.getElementById("ballCountNum").textContent = `${msg.ballCount || 0}/50`;
+        document.getElementById("poolText").textContent = (msg.sansanJpPool || 1000).toLocaleString();
+        document.getElementById("statusText").textContent = msg.statusMessage || "";
+        document.getElementById("historyList").textContent = (msg.history || []).join(" ") || "—";
+        document.getElementById("participantsText").textContent = `参加 ${(msg.bets || []).length}人`;
+
+        if (bgmOn) bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
+        else bgmPlayer.stopAll();
+
+        if (msg.ball && msg.ball.active && !msg.ball.locked) { ballTrail.push({ x: msg.ball.x, y: msg.ball.y }); if (ballTrail.length > 14) ballTrail.shift(); }
+        else ballTrail.length = 0;
+
+        updateResultOverlay(msg);
+        updateSansanJpOverlay(msg);
+        renderPane();
+      }
+    });
+
+    function updateResultOverlay(st) {
+      const box = document.getElementById("resultShowcase");
+      if (!st || st.phase !== "RESULT") { box.classList.remove("show"); return; }
+      box.classList.add("show");
+      const s = mySummary, total = s.totalPayout + s.returnBonus + s.jpcPayout + s.miniJpPayout;
+      document.getElementById("resultFrame").innerHTML = `
+        <div class="font-casino text-3d-gold" style="font-size:2.2rem;font-weight:900;">RESULT</div>
+        <div style="color:#ffe9a8;margin-bottom:8px;">${escapeHtml(st.statusMessage)}</div>
+        <div class="result-grid">
+          <div class="res-card ${s.balloon.payout > 0 ? "won" : ""}"><div>BALLOON (${s.balloon.type})</div><div class="res-amount num-3d">+${s.balloon.payout.toLocaleString()}</div></div>
+          <div class="res-card ${s.bingo.payout > 0 ? "won" : ""}"><div>BINGO 55 (${s.bingo.lines}L)</div><div class="res-amount num-3d">+${s.bingo.payout.toLocaleString()}</div></div>
+          <div class="res-card ${s.tower.payout > 0 ? "won" : ""}"><div>TOWER (${s.tower.steps}F)</div><div class="res-amount num-3d">+${s.tower.payout.toLocaleString()}</div></div>
+          <div class="res-card ${s.baccarat.payout > 0 ? "won" : ""}"><div>BACCARAT</div><div class="res-amount num-3d">+${s.baccarat.payout.toLocaleString()}</div></div>
+        </div>
+        <div style="font-size:1.5rem;font-weight:900;color:var(--neon);">TOTAL +${total.toLocaleString()}</div>
+      `;
+    }
+
+    function updateSansanJpOverlay(st) {
+      const ov = document.getElementById("sansanJpOverlay"), sj = st && st.sansanJp;
+      if (!st || st.phase !== "SANSAN_JP" || !sj || !sj.active) { ov.classList.remove("show"); return; }
+      ov.classList.add("show");
+      const pList = sj.players || [], myPs = pList.find((p) => p.id === myId) || pList[0]; if (!myPs) return;
+      document.getElementById("sansanJpStage").innerHTML = `
+        <div class="font-casino text-3d-gold" style="font-size:2rem;font-weight:900;">SANSAN JACKPOT · POOL ${(sj.poolAtStart || 1000).toLocaleString()}</div>
+        <div class="sjp-reels-5">${[0,1,2,3,4].map((i) => `<div><div class="sjp-reel-drum">${myPs.locked[i] ? `${crownSvg(true)} JP` : "—"}</div><div class="sjp-step-lamp ${myPs.locked[i] ? "lit" : ""}">STEP ${i+1}</div></div>`).join("")}</div>
+        <div class="sjp-others">${pList.map((p) => `<div class="sjp-player-chip">ST.${p.stationNo} ${escapeHtml(p.name)} +${(p.totalMedals||0).toLocaleString()}</div>`).join("")}</div>
+      `;
+    }
+
+    function renderBetBar(gKey, curBet) {
+      if (!serverState || serverState.phase !== "BETTING") return "";
+      return `<div class="bet-bar-new"><div>BET <strong>${curBet.toLocaleString()}</strong> / 1,000</div><div><button class="add-bet-btn" data-add="${gKey}" data-amt="10">+10</button><button class="add-bet-btn" data-add="${gKey}" data-amt="100">+100</button><button class="add-bet-btn" data-add="${gKey}" data-amt="1000">+1000</button><button class="cancel-btn" data-cancel="${gKey}">取消</button></div></div>`;
+    }
+
+    function renderPane() {
+      const st = serverState; if (!st) return;
+      const pane = document.getElementById("gamePane");
+      const isBetting = st.phase === "BETTING";
+      document.getElementById("bulkBetBar").style.display = isBetting ? "flex" : "none";
+      document.getElementById("tag-balloon").textContent = mySummary.balloon.bet ? `${mySummary.balloon.bet}` : "";
+      document.getElementById("tag-bingo").textContent = mySummary.bingo.bet ? `${mySummary.bingo.bet}` : "";
+      document.getElementById("tag-tower").textContent = mySummary.tower.bet ? `${mySummary.tower.bet}` : "";
+      document.getElementById("tag-baccarat").textContent = mySummary.baccarat.bet ? `${mySummary.baccarat.bet}` : "";
+
+      if (st.jpc && st.jpc.active) {
+        const mb = mySummary.myMiniBet;
+        pane.innerHTML = `
+          <div class="pane-head"><span>JACKPOT CHANCE</span><span>STEP 5+</span></div>
+          <div class="jpc-grid">${(st.jpc.stations || []).map((s) => `<div class="jpc-st ${s.count===2?"reach":""} ${selectedMiniStation===s.num?"selected":""}" data-mini-st="${s.num}"><div>ST.${s.num}</div><div style="font-size:0.75rem;">${escapeHtml(s.ownerName)}</div><div style="color:#ffe066;">${"★".repeat(s.count)}${"☆".repeat(3-s.count)}</div></div>`).join("")}</div>
+          ${st.phase === "JPC_PREP" ? `<div class="bet-bar-new"><div>ST.${selectedMiniStation} <strong>${mb ? mb.bet : 0}</strong></div><div><button class="add-bet-btn" data-mini-add="10">+10</button><button class="add-bet-btn" data-mini-add="100">+100</button><button class="add-bet-btn" data-mini-add="1000">+1000</button><button class="cancel-btn" id="cancelMiniBtn">取消</button></div></div>` : ""}
+        `;
+        return;
+      }
+
+      if (activeTab === "balloon") {
+        const b = st.balloon || {}, bType = mySummary.balloon.bet > 0 ? mySummary.balloon.type : (me.balloonType || "A");
+        pane.innerHTML = `
+          <div class="pane-head"><span>STAGE ${b.stage || 1}</span><div class="type-toggle"><button class="type-btn ${bType==="A"?"active":""}" data-gtype="balloon" data-v="A">Type A</button><button class="type-btn ${bType==="B"?"active":""}" data-gtype="balloon" data-v="B">Type B</button></div><span>+${(mySummary.balloon.payout||0).toLocaleString()}</span></div>
+          <div class="step-paths"><div class="step-chip ${mySummary.stepProgress.balloon.method1Done?"done":""}">M1: St.7到達</div><div class="step-chip ${mySummary.stepProgress.balloon.method2Done?"done":""}">M2: JPバルーン</div></div>
+          <div class="balloon-arena-5">${((b.current && b.current.slots) || []).map((sl) => `<div class="balloon-col"><div>${sl.pairId ? suitHtml(sl.pairId) : gemSvg(sl.suit)}</div><div>${sl.popped ? crownSvg() : Array.from({length:Math.min(3,sl.hp)},()=>balloonSvg(sl.pairId?PAIR_MAP[sl.pairId].c1:(SUIT_COLOR[sl.suit]||"#f39c12"),sl.pairId?PAIR_MAP[sl.pairId].c2:null)).join("")}</div><div style="font-size:0.82rem;font-weight:900;color:#ffe07d;">${sl.popped?"CLEARED":sl.role==="next"?"NEXT":sl.role==="jp"?"JP":Math.floor(100*(bType==="B"?sl.rateB:sl.rateA))}</div></div>`).join("")}</div>
+          ${b.next && b.next.slots ? `<div class="balloon-next-layer"><div style="font-size:0.74rem;color:#a8dec8;">NEXT STAGE ${b.next.stage}</div><div class="next-layer-grid-5">${b.next.slots.map((ns)=>`<div class="next-mini-cell">${ns.pairId?suitHtml(ns.pairId):gemSvg(ns.suit)} ×${ns.hp}</div>`).join("")}</div></div>` : ""}
+          ${renderBetBar("balloon", mySummary.balloon.bet)}
+        `;
+      } else if (activeTab === "bingo") {
+        const card = myBingoCard, gType = (card && card.type) || me.bingoType || "A", lines = card ? card.lines : 0;
+        pane.innerHTML = `
+          <div class="pane-head"><span>BINGO 55 · ${lines}L</span><div class="type-toggle"><button class="type-btn ${gType==="A"?"active":""}" data-gtype="bingo" data-v="A">Type A</button><button class="type-btn ${gType==="B"?"active":""}" data-gtype="bingo" data-v="B">Type B</button></div><span>+${(mySummary.bingo.payout||0).toLocaleString()}</span></div>
+          <div class="step-paths"><div class="step-chip ${mySummary.stepProgress.bingo.method1Done?"done":""}">M1: マス開放</div><div class="step-chip ${mySummary.stepProgress.bingo.method2Done?"done":""}">M2: ⭐＆LINE</div></div>
+          <div class="split-with-odds">
+            <div class="bingo-grid">${card ? card.cells.map((c,i)=>`<div class="bingo-cell ${c.opened?"opened":""} ${newlyOpenedBingoCells.has(i)?"newly-opened":""} ${c.num===0?"free":""}">${c.star?'<span style="position:absolute;top:2px;right:3px;font-size:0.72rem;">★</span>':""}<div>${c.num===0?"FREE":c.num}</div><div>${c.num>0?gemSvg(c.suit):""}</div></div>`).join("") : ""}</div>
+            <div class="odds-panel">${[1,2,3,4,5].map((l)=>`<div class="odds-row ${l===lines?"current":""}"><span>${l}L</span><span>${Math.floor((mySummary.bingo.bet||100)*calcBingoLineRate(l,gType)*st.bonusMult)}</span></div>`).join("")}</div>
+          </div>
+          ${renderBetBar("bingo", mySummary.bingo.bet)}
+        `;
+      } else if (activeTab === "tower") {
+        const ch = (!isBetting && mySummary.tower.choice) ? mySummary.tower.choice : selectedTowerChoice, isPair = Boolean(PAIR_MAP[ch]);
+        const steps = isPair ? ((st.pairHits && st.pairHits[ch]) || 0) : ((st.suitHits && st.suitHits[ch]) || 0);
+        pane.innerHTML = `
+          <div class="pane-head"><span>TOWER · ${suitHtml(ch)} · ${steps}F</span><span>+${(mySummary.tower.payout||0).toLocaleString()}</span></div>
+          <div class="tower-visual-box">${Array.from({length:Math.min(10,steps)},(_,i)=>`<div class="tower-block" style="width:${Math.max(60,140-i*7)}px;background:${isPair?PAIR_MAP[ch].c1:(SUIT_COLOR[ch]||"#f39c12")};">${i+1}F</div>`).join("")}</div>
+          ${isBetting ? `<div class="suit-board">${SUITS.map((s)=>`<div class="tower-item ${selectedTowerChoice===s?"selected":""}" data-tchoice="${s}">${gemSvg(s,true)}</div>`).join("")}</div><div class="pair-board">${TWO_SUIT_PAIRS.map((p)=>`<div class="tower-item ${selectedTowerChoice===p.id?"selected":""}" data-tchoice="${p.id}">${suitHtml(p.id)}</div>`).join("")}</div>` : ""}
+          ${renderBetBar("tower", mySummary.tower.bet)}
+        `;
+      } else if (activeTab === "baccarat") {
+        const bc = st.baccarat || {}, side = (!isBetting && mySummary.baccarat.choice) ? mySummary.baccarat.choice : selectedBaccaratChoice;
+        pane.innerHTML = `
+          <div class="pane-head"><span>BACCARAT</span><span>${(bc.winner||"").toUpperCase()}</span></div>
+          <div class="bac-arena">
+            <div class="bac-side ${side==="player"?"selected":""} ${bc.winner==="player"?"winning-player":""}" data-bchoice="player"><div>PLAYER</div><div class="poker-track">${(bc.playerCards||[]).map((s)=>`<div class="poker-card">${gemSvg(s)}</div>`).join("")}</div><div>${bc.playerHand?bc.playerHand.name:""}</div></div>
+            <div class="bac-side ${side==="banker"?"selected":""} ${bc.winner==="banker"?"winning-banker":""}" data-bchoice="banker"><div>BANKER</div><div class="poker-track">${(bc.bankerCards||[]).map((s)=>`<div class="poker-card">${gemSvg(s)}</div>`).join("")}</div><div>${bc.bankerHand?bc.bankerHand.name:""}</div></div>
+          </div>
+          <div class="bac-draw ${side==="draw"?"selected":""} ${bc.winner==="draw"?"winning-draw":""}" data-bchoice="draw"><span>DRAW</span><span>×${bc.drawMult||1.1}</span></div>
+          ${renderBetBar("baccarat", mySummary.baccarat.bet)}
+        `;
+      }
+    }
+
+    document.getElementById("gameTabs").addEventListener("click", (e) => { const b = e.target.closest(".tab-btn"); if (!b) return; activeTab = b.dataset.tab; document.querySelectorAll(".tab-btn").forEach((x) => x.classList.toggle("active", x === b)); renderPane(); });
+    document.getElementById("rebetBtn").addEventListener("click", () => { ensureAudio(); ws.send(JSON.stringify({ type: "rebet" })); });
+    document.getElementById("all50Btn").addEventListener("click", () => { ensureAudio(); ws.send(JSON.stringify({ type: "allBet50" })); });
+    document.getElementById("cancelAllBtn").addEventListener("click", () => ws.send(JSON.stringify({ type: "cancelAllBets" }));
+    document.getElementById("compOkBtn").addEventListener("click", () => document.getElementById("compModal").classList.remove("show"));
+    document.getElementById("gamePane").addEventListener("click", (e) => {
+      const add = e.target.closest("[data-add]"); if (add) { ensureAudio(); const g = add.dataset.add, p = { type: "addBet", game: g, addAmount: parseInt(add.dataset.amt, 10) }; if (g === "tower") p.choice = selectedTowerChoice; if (g === "baccarat") p.choice = selectedBaccaratChoice; ws.send(JSON.stringify(p)); return; }
+      const can = e.target.closest("[data-cancel]"); if (can) { ws.send(JSON.stringify({ type: "cancelBet", game: can.dataset.cancel })); return; }
+      const gt = e.target.closest("[data-gtype]"); if (gt) { ws.send(JSON.stringify({ type: "setGameType", game: gt.dataset.gtype, variant: gt.dataset.v })); return; }
+      const tc = e.target.closest("[data-tchoice]"); if (tc) { selectedTowerChoice = tc.dataset.tchoice; if (mySummary.tower.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "tower", choice: selectedTowerChoice })); renderPane(); return; }
+      const bc = e.target.closest("[data-bchoice]"); if (bc) { selectedBaccaratChoice = bc.dataset.bchoice; if (mySummary.baccarat.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "baccarat", choice: selectedBaccaratChoice })); renderPane(); return; }
+      const ms = e.target.closest("[data-mini-st]"); if (ms) { selectedMiniStation = parseInt(ms.dataset.miniSt, 10); if (mySummary.myMiniBet) ws.send(JSON.stringify({ type: "changeMiniJpStation", station: selectedMiniStation })); renderPane(); return; }
+      const ma = e.target.closest("[data-mini-add]"); if (ma) { ensureAudio(); ws.send(JSON.stringify({ type: "addMiniJpBet", station: selectedMiniStation, addAmount: parseInt(ma.dataset.miniAdd, 10) })); return; }
+      if (e.target.closest("#cancelMiniBtn")) ws.send(JSON.stringify({ type: "cancelMiniJpBet" }));
+    });
+    document.getElementById("chatMessages").addEventListener("click", (e) => { const b = e.target.closest(".reaction-btn"); if (!b) return; ws.send(JSON.stringify({ type: "chatReaction", messageId: b.dataset.reactId, emoji: b.dataset.emoji })); });
+    document.getElementById("chatForm").addEventListener("submit", (e) => { e.preventDefault(); const inp = document.getElementById("chatInput"), t = inp.value.trim(); if (!t) return; ws.send(JSON.stringify({ type: "chat", text: t })); inp.value = ""; });
+    document.getElementById("chatBtn").addEventListener("click", () => { chatOpen = !chatOpen; document.getElementById("chatPanel").classList.toggle("open", chatOpen); if (chatOpen) { chatUnread = 0; updateUnread(); document.getElementById("chatToast").classList.remove("show"); renderChat(); } });
+    document.getElementById("closeChatBtn").addEventListener("click", () => { chatOpen = false; document.getElementById("chatPanel").classList.remove("open"); });
+    document.getElementById("chatToast").addEventListener("click", () => { chatOpen = true; document.getElementById("chatPanel").classList.add("open"); chatUnread = 0; updateUnread(); renderChat(); });
+    document.getElementById("chatNotifBtn").addEventListener("click", (e) => { chatNotifOn = !chatNotifOn; e.target.textContent = chatNotifOn ? "🔔 通知:ON" : "🔕 通知:OFF"; });
+    document.getElementById("mixerBtn").addEventListener("click", () => document.getElementById("mixerPanel").classList.toggle("open"));
+    document.getElementById("closeMixerBtn").addEventListener("click", () => document.getElementById("mixerPanel").classList.remove("open"));
+    document.getElementById("mixerPanel").addEventListener("input", (e) => {
+      if (e.target.dataset.volKey) { volCfg[e.target.dataset.volKey] = parseInt(e.target.value, 10); const lb = document.querySelector(`[data-vol-label="${e.target.dataset.volKey}"]`); if (lb) lb.textContent = `${e.target.value}%`; }
+      else if (e.target.dataset.sceneVol) { const sc = e.target.dataset.sceneVol; volCfg.scene[sc] = parseInt(e.target.value, 10); const lb = document.querySelector(`[data-scene-label="${sc}"]`); if (lb) lb.textContent = `${e.target.value}%`; }
+      if (sfxBus && audioCtx) sfxBus.gain.value = 1.6 * (volCfg.seMaster / 100);
+      if (bgmPlayer.currentScene && bgmPlayer.audioCache[bgmPlayer.currentScene]) bgmPlayer.audioCache[bgmPlayer.currentScene].volume = 0.55 * getSceneVolumeRatio(bgmPlayer.currentScene);
+    });
+    document.getElementById("bgmBtn").addEventListener("click", (e) => {
+      bgmOn = !bgmOn; e.target.textContent = bgmOn ? "🎵 BGM:ON" : "🔇 BGM:OFF";
+      if (!bgmOn) bgmPlayer.stopAll();
+      else if (serverState) { ensureAudio(); bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch); }
+    });
+    document.getElementById("soundBtn").addEventListener("click", (e) => { soundOn = !soundOn; e.target.textContent = soundOn ? "🔊 SE:ON" : "🔇 SE:OFF"; if (soundOn) ensureAudio(); });
+    document.getElementById("nameInput").addEventListener("change", (e) => ws.send(JSON.stringify({ type: "setName", name: e.target.value })));
+    window.addEventListener("pointerdown", () => { ensureAudio(); if (bgmOn && serverState) bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch); }, { passive: true });
+
+    const canvas = document.getElementById("wheelCanvas"), ctx = canvas.getContext("2d");
+    function drawWheel() {
+      if (window.Sansan3D && window.Sansan3D.render(serverState, selectedTowerChoice, ballTrail)) { requestAnimationFrame(drawWheel); return; }
+      ctx.clearRect(0, 0, 480, 480);
+      ctx.beginPath(); ctx.arc(240, 240, 220, 0, Math.PI * 2); ctx.fillStyle = "#122622"; ctx.fill();
+      requestAnimationFrame(drawWheel);
+    }
+    requestAnimationFrame(drawWheel);
+  </script>
+</body>
+</html>
