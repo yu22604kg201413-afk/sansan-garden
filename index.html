@@ -1113,6 +1113,14 @@
     const PAYOUT_DELAY_MS = 5000;
     let lastRollTickMs = performance.now();
 
+    const SYNCED_ROLL_KEYS = new Set([
+      "sansan_jp_pool", "me_jp_value", "total_payout",
+      "balloon_pay", "bingo_pay", "tower_pay", "bac_p", "bac_b", "bac_d",
+      "res_balloon", "res_bingo", "res_tower", "res_baccarat", "res_jpc", "res_grand",
+    ]);
+    let currentSyncBucket = null;
+    const pendingBucketRolls = {};
+
     function popElement(el) { if (!el) return; el.classList.remove("num-pop"); void el.offsetWidth; el.classList.add("num-pop"); }
     function setAnimatedText(id, val) { const el = document.getElementById(id); if (!el) return; const s = String(val); if (el.textContent !== s) { el.textContent = s; popElement(el); } }
     function applyRollTargetNow(key, n) {
