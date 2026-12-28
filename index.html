@@ -1156,32 +1156,7 @@
     }
 
     function setRollTarget(key, val, delayMs = 0) {
-      if (
-        SYNCED_ROLL_KEYS.has(key) ||
-        key.startsWith("bcur_") ||
-        key.startsWith("bnext_") ||
-        key.startsWith("bodds_") ||
-        key.startsWith("todds_")
-      ) {
-        pendingBucketRolls[key] = { val, delayMs };
-        return;
-      }
-      const n = Math.max(0, Math.floor(Number(val) || 0));
-      if (rollCur[key] === undefined) {
-        rollCur[key] = n; rollFloat[key] = n; rollTarget[key] = n; rollPendingVal[key] = n;
-        document.querySelectorAll(`[data-roll="${key}"]`).forEach((el) => { el.textContent = n.toLocaleString(); });
-        return;
-      }
-      if (delayMs > 0 && n > (rollTarget[key] ?? 0)) {
-        if (rollPendingVal[key] === n) return;
-        rollPendingVal[key] = n;
-        clearTimeout(rollDelayTimers[key]);
-        rollDelayTimers[key] = setTimeout(() => applyRollTargetNow(key, n), delayMs);
-      } else {
-        clearTimeout(rollDelayTimers[key]);
-        rollPendingVal[key] = n;
-        applyRollTargetNow(key, n);
-      }
+      pendingBucketRolls[key] = { val, delayMs };
     }
     function shouldDelayPayout() { return Boolean(serverState && serverState.phase !== "BETTING" && serverState.phase !== "RESULT" && serverState.phase !== "SANSAN_JP"); }
     function tickRollNumbers(nowMs) {
