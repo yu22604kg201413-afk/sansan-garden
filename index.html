@@ -1461,6 +1461,7 @@
         showNotice(msg.text);
       } else if (msg.type === "state") {
         serverState = msg;
+        flushBucketRolls(msg.numSyncBucket);
         document.body.classList.remove("mode-sansan", "mode-revival", "mode-jpc");
         if (msg.phase === "SANSAN_JP" || msg.outerMode === "jpc" || (msg.jpc && msg.jpc.active)) document.body.classList.add("mode-jpc");
         else if (msg.outerMode === "revival") document.body.classList.add("mode-revival");
