@@ -1630,6 +1630,10 @@
       document.getElementById("tag-tower").textContent = mySummary.tower.bet ? `${mySummary.tower.bet}` : "";
       document.getElementById("tag-baccarat").textContent = mySummary.baccarat.bet ? `${mySummary.baccarat.bet}` : "";
 
+      const paneEl = document.getElementById("gamePane");
+      paneEl.classList.remove("bg-balloon", "bg-bingo", "bg-tower", "bg-baccarat", "bg-jpc");
+      paneEl.classList.add(isJpc ? "bg-jpc" : `bg-${activeTab}`);
+
       if (isJpc) {
         topRow.style.display = "none";
         const html = buildJpcPaneHtml(st);
