@@ -2009,6 +2009,40 @@
       });
     }, { passive: true });
 
+    // 既存の bgmPlayer を17曲事前待機プール（ゼロ遅延版）に一括差し替え
+    bgmPlayer.stop();
+    bgmPlayer.needsUnlock = false;
+    bgmPlayer.stop = () => {
+      if (currentBgmKey && bgmPool[currentBgmKey]) {
+        bgmPool[currentBgmKey].pause();
+        bgmPool[currentBgmKey].currentTime = 0;
+      }
+      currentBgmKey = null;
+      currentBgmEpoch = 0;
+    };
+    bgmPlayer.syncToServer = (scene, startedAt, serverNow, epoch, force = false) => {
+      if (!bgmOn || !scene || !bgmPool[scene]) {
+        bgmPlayer.stop();
+        return;
+      }
+      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch) return;
+      if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== scene) {
+        bgmPool[currentBgmKey].pause();
+        bgmPool[currentBgmKey].currentTime = 0;
+      }
+      currentBgmKey = scene;
+      currentBgmEpoch = epoch || 0;
+      const next = bgmPool[scene];
+      next.volume = bgmMuted ? 0 : bgmVol;
+      const elapsed = startedAt ? Math.max(0, (serverNow - startedAt) / 1000) : 0;
+      if (elapsed > 0.5 && next.duration) {
+        next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
+      } else {
+        next.currentTime = 0;
+      }
+      next.play().catch(() => {});
+    };
+
     requestAnimationFrame(drawWheel);
   </script>
 </body>
