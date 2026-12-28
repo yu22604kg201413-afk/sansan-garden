@@ -380,7 +380,7 @@ setInterval(() => {
 
 const getServerActualPo = () => (11520 + serverStats.recentOut) / (12000 + serverStats.recentIn);
 const getDynamicRevivalTriggerRate = () => Math.min(0.32, Math.max(0.05, 0.18 + (0.96 - getServerActualPo()) * 1.5));
-function rollDynamicSpVariant() { const b = serverStats.ballsSinceLastJpc; if (b >= 180) return "jpc"; const [ssP, jpcP, m50P] = b < 30 ? [0.02,0.05,0.35] : b < 70 ? [0.03,0.24,0.30] : b < 120 ? [0.03,0.48,0.25] : [0.04,0.72,0.14]; const r = Math.random(); return r < ssP ? "sansan" : r < ssP + jpcP ? "jpc" : r < ssP + jpcP + m50P ? "mult50" : "mult10"; }
+function rollDynamicSpVariant() { const b = serverStats.ballsSinceLastJpc; if (b >= 180) return "jpc"; const [ssP, jpcP, m50P] = b < 30 ? [0.06,0.05,0.34] : b < 70 ? [0.08,0.24,0.28] : b < 120 ? [0.08,0.46,0.24] : [0.10,0.68,0.12]; const r = Math.random(); return r < ssP ? "sansan" : r < ssP + jpcP ? "jpc" : r < ssP + jpcP + m50P ? "mult50" : "mult10"; }
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)], generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
 function createSansanOuterPockets() { const pairs16 = shuffleArray([...PAIR_IDS, ...PAIR_IDS, ...shuffleArray(PAIR_IDS).slice(0, 4)]); const pockets = []; let pIdx = 0; for (let i = 0; i < 20; i++) pockets.push((i === 4 || i === 9 || i === 14 || i === 19) ? "special" : pairs16[pIdx++]); return pockets; }
