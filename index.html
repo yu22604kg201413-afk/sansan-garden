@@ -1596,6 +1596,12 @@
       const box = document.getElementById("resultShowcase");
       if (!st || st.phase !== "RESULT") { box.classList.remove("show"); lastResultHtml = ""; return; }
       box.classList.add("show");
+      const isOpening = !lastResultHtml;
+      if (isOpening) {
+        ["res_balloon","res_bingo","res_tower","res_baccarat","res_jpc","res_grand"].forEach((k) => {
+          rollCur[k] = 0; rollFloat[k] = 0; rollTarget[k] = 0;
+        });
+      }
       const s = mySummary, myJpcTotal = s.jpcPayout + s.miniJpPayout, grandBet = s.totalBet + (s.miniJpTotalBet || 0), grandTotal = s.totalPayout + s.returnBonus + myJpcTotal;
       setRollTarget("res_balloon", s.balloon.payout, 0); setRollTarget("res_bingo", s.bingo.payout, 0); setRollTarget("res_tower", s.tower.payout, 0);
       setRollTarget("res_baccarat", s.baccarat.payout, 0); setRollTarget("res_jpc", myJpcTotal, 0); setRollTarget("res_grand", grandTotal, 0);
