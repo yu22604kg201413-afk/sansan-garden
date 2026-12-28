@@ -1532,6 +1532,7 @@
         sj.subPhase === "INTRO" ? "SANSAN JACKPOT 開幕！" :
         sj.subPhase === "SPINNING" ? `SPIN ${sj.spinCount} / ${totalSpins}` :
         sj.subPhase === "STOPPING" ? `STOP ${sj.stoppedCount} / 5（${sj.spinCount}/${totalSpins}）` :
+        sj.subPhase === "WINNER_DELAY" ? "揃い確定… 7秒後にJP演出！" :
         sj.subPhase === "WINNER" ? `ST.${sj.winnerStation} ${escapeHtml(sj.winnerName)} +${sj.winnerPrize.toLocaleString()}枚` :
         sj.spinCount === 10 ? "INTERLUDE BUILD-UP" : `RESULT ${sj.spinCount} / ${totalSpins}`;
 
