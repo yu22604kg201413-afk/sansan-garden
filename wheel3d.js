@@ -64,7 +64,8 @@
   let innerArcGroup = null, outerArcGroup = null, innerArcMat = null, outerArcMat = null;
   let radialLines = [], pulseRings = [], neonNodes = [];
   let particlePoints = null, particleMat = null, particleMeta = [];
-
+　let outerFlowMeshA = null, outerFlowMeshB = null, outerFlowMatA = null, outerFlowMatB = null;
+  let innerFlowMeshA = null, innerFlowMeshB = null, innerFlowMatA = null, innerFlowMatB = null;
   let ledMeshes = [], outerPockets = [], innerPockets = [];
   let ballMesh = null, ballContactShadow = null, trailMeshes = [], rimRingMeshes = [];
   const texCache = new Map();
