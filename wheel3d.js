@@ -732,9 +732,9 @@
       outerDimMat = new THREE.MeshBasicMaterial({
         color: 0x020406, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false,
       });
-      outerDimMesh = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL - 0.05, 36, 72), outerDimMat);
+      outerDimMesh = new THREE.Mesh(new THREE.RingGeometry(R_INNER_WALL + 0.08, 36, 72), outerDimMat);
       outerDimMesh.rotation.x = -Math.PI / 2;
-      outerDimMesh.position.y = 0.86;
+      outerDimMesh.position.y = 0.59;
       outerDimMesh.visible = false;
       scene.add(outerDimMesh);
 
