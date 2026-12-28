@@ -644,7 +644,7 @@ function buildSnapshot() {
     onlinePlayers,
     phase: game.phase,
     bgmScene, bgmStartedAt: activeBgmStartedAt, bgmEpoch: activeBgmEpoch, bgmServerNow: Date.now(),
-    numSyncBucket: Math.floor(Date.now() / 5000),
+    numSyncBucket: Math.floor(Date.now() / 7000),
     ballCount: game.ballCount, outActive: game.ballCount >= 4, sansanJpPool: serverStats.sansanJpPool,
     sansanJp: game.sansanJp.active ? { active: true, subPhase: game.sansanJp.subPhase, spinCount: game.sansanJp.spinCount, totalSpins: SANSAN_JP_TOTAL_SPINS, payoutReelIdx: game.sansanJp.payoutReelIdx, stoppedCount: game.sansanJp.stoppedCount, poolAtStart: game.sansanJp.poolAtStart, winnerId: game.sansanJp.winnerId, winnerName: game.sansanJp.winnerName, winnerStation: game.sansanJp.winnerStation, winnerPrize: game.sansanJp.winnerPrize, players: Object.values(game.sansanJp.playersState).map((ps) => ({ id: ps.id, name: ps.name, stationNo: ps.stationNo, locked: ps.locked, spinResults: ps.spinResults, medalDrops: ps.medalDrops, totalMedals: ps.totalMedals })) } : { active: false },
     sansanActive: game.sansanActive, sansanEndCount: game.sansanInnerSlots.filter((k) => k === "end").length, outerMode: game.outerMode, outerPockets: getCurrentOuterPockets(), innerMode: game.innerMode,
