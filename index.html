@@ -1540,13 +1540,16 @@
         return `<div class="sjp-reel-col"><div class="sjp-reel-drum c${i} ${showJp ? "locked-jp" : ""} ${isPayoutNow ? "payout-active" : ""} ${isJustStopped ? "just-stopped" : ""}">${medalPop}${inner}</div><div class="sjp-step-lamp ${i < lockedCount ? "lit" : ""}">${SJP_STEP_LABELS[i]}</div></div>`;
       }).join("");
 
+      setRollTarget("sjp_pool", sj.poolAtStart || st.sansanJpPool || 1000, 0);
+      pList.forEach((p) => setRollTarget(`sjp_p_${p.id}`, p.totalMedals || 0, 0));
+
       const html = `
         <div class="sjp-title">SANSAN JACKPOT</div>
-        <div class="sjp-pool-banner"><span>POOL</span><strong class="num-3d">${(sj.poolAtStart || st.sansanJpPool || 1000).toLocaleString()}</strong></div>
+        <div class="sjp-pool-banner"><span>POOL</span><strong class="num-3d" data-roll="sjp_pool"></strong></div>
         <div class="font-casino" style="font-size:0.96rem;font-weight:900;color:#ffe9a8;margin-bottom:6px;letter-spacing:0.1em;">${phaseNote}</div>
         <div class="sjp-reels-5">${reelsHtml}</div>
         <div class="sjp-my-bar"><span>ST.${myPs.stationNo} ${escapeHtml(myPs.name)} (${lockedCount}/5)</span><span style="color:var(--neon);">+<span class="num-3d" data-roll="sjp_my_medals"></span></span></div>
-        <div class="sjp-others">${pList.map((p) => `<div class="sjp-player-chip ${p.id === sj.winnerId ? "winner" : ""}"><div style="display:flex;justify-content:space-between;"><span>ST.${p.stationNo} ${escapeHtml(p.name)}</span><span style="color:var(--neon);">+${(p.totalMedals || 0).toLocaleString()}</span></div><div class="sjp-mini-dots">${p.locked.map((on, idx) => `<span class="sjp-mini-dot ${on ? "on" : ""}">${on ? "★" : idx + 1}</span>`).join("")}</div></div>`).join("")}</div>
+        <div class="sjp-others">${pList.map((p) => `<div class="sjp-player-chip ${p.id === sj.winnerId ? "winner" : ""}"><div style="display:flex;justify-content:space-between;"><span>ST.${p.stationNo} ${escapeHtml(p.name)}</span><span style="color:var(--neon);">+<span class="num-3d" data-roll="sjp_p_${escapeHtml(p.id)}"></span></span></div><div class="sjp-mini-dots">${p.locked.map((on, idx) => `<span class="sjp-mini-dot ${on ? "on" : ""}">${on ? "★" : idx + 1}</span>`).join("")}</div></div>`).join("")}</div>
       `;
       if (html !== lastSjpHtml) { document.getElementById("sansanJpStage").innerHTML = html; lastSjpHtml = html; syncRollDomValues(); }
     }
