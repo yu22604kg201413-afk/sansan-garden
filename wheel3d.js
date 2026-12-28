@@ -819,6 +819,45 @@
     baseNeonRingMat.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix);
     baseNeonRingMat.opacity = hitFlash ? (fastBlink ? 1.0 : 0.5) : (0.62 + slowPulse * 0.32);
 
+    // 外周・内周の盤面ネオン光流（球数・特別モード・入賞フラッシュで加速＆色変化）
+    const ballStageBoost = Math.min(1, (st ? (st.ballCount || 0) : 0) / 50);
+    const outerFlowSpd = hitFlash ? 0.055 : isExcitingMode ? 0.028 : (0.008 + ballStageBoost * 0.012);
+    if (outerFlowMeshA && outerFlowMeshB) {
+      outerFlowMeshA.rotation.z -= outerFlowSpd;
+      outerFlowMeshB.rotation.z += outerFlowSpd * 0.68;
+      outerFlowMatA.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.85);
+      outerFlowMatB.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix * 0.75);
+      const outerHit = Boolean(hitFlash && hitFlash.mode === "outer");
+      outerFlowMatA.opacity = outerHit
+        ? (fastBlink ? 0.96 : 0.36)
+        : isExcitingMode
+          ? (0.46 + slowPulse * 0.28 + cf * 0.28)
+          : (0.28 + ballStageBoost * 0.18 + slowPulse * 0.14 + cf * 0.32);
+      outerFlowMatB.opacity = outerHit
+        ? (fastBlink ? 0.88 : 0.28)
+        : isExcitingMode
+          ? (0.34 + (1 - slowPulse) * 0.24 + cf * 0.24)
+          : (0.16 + ballStageBoost * 0.12 + (1 - slowPulse) * 0.12 + cf * 0.22);
+    }
+    if (innerFlowMeshA && innerFlowMeshB) {
+      const innerFlowSpd = hitFlash ? 0.072 : isInnerActive ? 0.036 : 0.009;
+      innerFlowMeshA.rotation.z += innerFlowSpd;
+      innerFlowMeshB.rotation.z -= innerFlowSpd * 0.75;
+      innerFlowMatA.color.copy(isInnerActive ? tmpColCurB : tmpColCurA).lerp(tmpColWhite, flashMix * 0.85);
+      innerFlowMatB.color.copy(isInnerActive ? tmpColCurA : tmpColCurB).lerp(tmpColWhite, flashMix * 0.75);
+      const innerHit = Boolean(hitFlash && hitFlash.mode === "inner");
+      innerFlowMatA.opacity = innerHit
+        ? (fastBlink ? 0.98 : 0.40)
+        : isInnerActive
+          ? (0.58 + slowPulse * 0.30 + cf * 0.25)
+          : (0.14 + slowPulse * 0.08);
+      innerFlowMatB.opacity = innerHit
+        ? (fastBlink ? 0.90 : 0.32)
+        : isInnerActive
+          ? (0.42 + (1 - slowPulse) * 0.26 + cf * 0.20)
+          : (0.08 + (1 - slowPulse) * 0.06);
+    }
+
     const arcSpeed = isExcitingMode ? 0.022 : 0.006;
     innerArcGroup.rotation.y += arcSpeed;
     outerArcGroup.rotation.y -= arcSpeed * 0.72;
