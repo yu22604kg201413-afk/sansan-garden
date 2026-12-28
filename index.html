@@ -1142,16 +1142,9 @@
         if (rollCur[key] === undefined) {
           rollCur[key] = 0; rollFloat[key] = 0; rollTarget[key] = 0; rollPendingVal[key] = 0;
         }
-        if (item.delayMs > 0 && n > (rollTarget[key] ?? 0)) {
-          if (rollPendingVal[key] === n) continue;
-          rollPendingVal[key] = n;
-          clearTimeout(rollDelayTimers[key]);
-          rollDelayTimers[key] = setTimeout(() => applyRollTargetNow(key, n), item.delayMs);
-        } else {
-          clearTimeout(rollDelayTimers[key]);
-          rollPendingVal[key] = n;
-          applyRollTargetNow(key, n);
-        }
+        clearTimeout(rollDelayTimers[key]);
+        rollPendingVal[key] = n;
+        applyRollTargetNow(key, n);
       }
     }
 
