@@ -924,6 +924,7 @@
         if (synthBgmBus && audioCtx) synthBgmBus.gain.setTargetAtTime(ratio, audioCtx.currentTime, 0.02);
         if (bgmPlayer.bgmGainNode && audioCtx) bgmPlayer.bgmGainNode.gain.setTargetAtTime(BGM_BASE_VOLUME * ratio, audioCtx.currentTime, 0.03);
         if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") ytPlayer.setVolume(Math.round(ratio * 100));
+        if (typeof bgmPool !== "undefined" && bgmPool[bgmPlayer.currentScene]) bgmPool[bgmPlayer.currentScene].volume = Math.max(0, Math.min(1, BGM_BASE_VOLUME * ratio));
       }
     }
     (function initMixerUI() {
@@ -2010,33 +2011,48 @@
     }, { passive: true });
 
     // 既存の bgmPlayer を17曲事前待機プール（ゼロ遅延版）に一括差し替え
-    bgmPlayer.stop();
+    const _origStop = bgmPlayer.stop.bind(bgmPlayer);
+    const _origSyncToServer = bgmPlayer.syncToServer.bind(bgmPlayer);
+    _origStop();
     bgmPlayer.needsUnlock = true;
-    bgmPlayer.setVolume = (v) => {
-      setBgmPoolVolume(v);
-    };
     bgmPlayer.stop = () => {
+      _origStop();
       if (currentBgmKey && bgmPool[currentBgmKey]) {
         bgmPool[currentBgmKey].pause();
         bgmPool[currentBgmKey].currentTime = 0;
       }
       currentBgmKey = null;
       currentBgmEpoch = 0;
+      bgmPlayer.currentScene = "silence";
     };
     bgmPlayer.syncToServer = (scene, startedAt, serverNow, epoch, force = false) => {
-      if (!bgmOn || !scene || !bgmPool[scene]) {
+      if (!bgmOn || !scene || scene === "silence") {
         bgmPlayer.stop();
         return;
       }
+      // sansan_jp（YouTube等）などプールに無い曲は元のプレイヤーで再生
+      if (!bgmPool[scene]) {
+        if (currentBgmKey && bgmPool[currentBgmKey]) {
+          bgmPool[currentBgmKey].pause();
+          bgmPool[currentBgmKey].currentTime = 0;
+          currentBgmKey = null;
+        }
+        _origSyncToServer(scene, startedAt, serverNow, epoch, force);
+        return;
+      }
       if (!force && currentBgmKey === scene && currentBgmEpoch === epoch && !bgmPool[scene].paused) return;
+      _origStop();
       if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== scene) {
         bgmPool[currentBgmKey].pause();
         bgmPool[currentBgmKey].currentTime = 0;
       }
       currentBgmKey = scene;
       currentBgmEpoch = epoch || 0;
+      bgmPlayer.currentScene = scene;
       const next = bgmPool[scene];
-      next.volume = bgmMuted ? 0 : bgmVol;
+      const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
+      const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
+      next.volume = Math.max(0, Math.min(1, baseVol * ratio));
       const elapsed = startedAt ? Math.max(0, (serverNow - startedAt) / 1000) : 0;
       if (elapsed > 0.5 && next.duration) {
         next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
