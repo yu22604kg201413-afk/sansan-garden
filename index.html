@@ -730,7 +730,7 @@
     document.getElementById("gameTabs").addEventListener("click", (e) => { const b = e.target.closest(".tab-btn"); if (!b) return; activeTab = b.dataset.tab; document.querySelectorAll(".tab-btn").forEach((x) => x.classList.toggle("active", x === b)); renderPane(); });
     document.getElementById("rebetBtn").addEventListener("click", () => { ensureAudio(); ws.send(JSON.stringify({ type: "rebet" })); });
     document.getElementById("all50Btn").addEventListener("click", () => { ensureAudio(); ws.send(JSON.stringify({ type: "allBet50" })); });
-    document.getElementById("cancelAllBtn").addEventListener("click", () => ws.send(JSON.stringify({ type: "cancelAllBets" }));
+    document.getElementById("cancelAllBtn").addEventListener("click", () => ws.send(JSON.stringify({ type: "cancelAllBets" })));
     document.getElementById("compOkBtn").addEventListener("click", () => document.getElementById("compModal").classList.remove("show"));
     document.getElementById("gamePane").addEventListener("click", (e) => {
       const add = e.target.closest("[data-add]"); if (add) { ensureAudio(); const g = add.dataset.add, p = { type: "addBet", game: g, addAmount: parseInt(add.dataset.amt, 10) }; if (g === "tower") p.choice = selectedTowerChoice; if (g === "baccarat") p.choice = selectedBaccaratChoice; ws.send(JSON.stringify(p)); return; }
