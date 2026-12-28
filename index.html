@@ -1129,7 +1129,43 @@
       rollTarget[key] = n;
       if (ch) document.querySelectorAll(`[data-roll="${key}"]`).forEach((el) => popElement(el));
     }
+    function flushBucketRolls(nextBucket) {
+      if (nextBucket === undefined || nextBucket === null) return;
+      if (currentSyncBucket === null) currentSyncBucket = nextBucket;
+      if (nextBucket === currentSyncBucket) return;
+      currentSyncBucket = nextBucket;
+      const entries = Object.entries(pendingBucketRolls);
+      if (!entries.length) return;
+      for (const [key, item] of entries) {
+        delete pendingBucketRolls[key];
+        const n = Math.max(0, Math.floor(Number(item.val) || 0));
+        if (rollCur[key] === undefined) {
+          rollCur[key] = n; rollFloat[key] = n; rollTarget[key] = n; rollPendingVal[key] = n;
+          document.querySelectorAll(`[data-roll="${key}"]`).forEach((el) => { el.textContent = n.toLocaleString(); });
+        } else if (item.delayMs > 0 && n > (rollTarget[key] ?? 0)) {
+          if (rollPendingVal[key] === n) continue;
+          rollPendingVal[key] = n;
+          clearTimeout(rollDelayTimers[key]);
+          rollDelayTimers[key] = setTimeout(() => applyRollTargetNow(key, n), item.delayMs);
+        } else {
+          clearTimeout(rollDelayTimers[key]);
+          rollPendingVal[key] = n;
+          applyRollTargetNow(key, n);
+        }
+      }
+    }
+
     function setRollTarget(key, val, delayMs = 0) {
+      if (
+        SYNCED_ROLL_KEYS.has(key) ||
+        key.startsWith("bcur_") ||
+        key.startsWith("bnext_") ||
+        key.startsWith("bodds_") ||
+        key.startsWith("todds_")
+      ) {
+        pendingBucketRolls[key] = { val, delayMs };
+        return;
+      }
       const n = Math.max(0, Math.floor(Number(val) || 0));
       if (rollCur[key] === undefined) {
         rollCur[key] = n; rollFloat[key] = n; rollTarget[key] = n; rollPendingVal[key] = n;
