@@ -146,6 +146,68 @@
     return tex;
   }
 
+  // 外周・内周の盤面上を流れるネオンストリーク＆スパイラルテクスチャ
+  function makeTrackNeonFlowTexture(isOuter, reverse = false) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 512;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 512, 512);
+    const cx = 256, cy = 256;
+
+    // 1. 円周に沿ってフェードしながら流れる光の帯（アーク）
+    const lanes = isOuter
+      ? (reverse ? [146, 186, 224] : [136, 174, 212, 240])
+      : (reverse ? [92, 168, 228] : [76, 138, 198, 240]);
+    const arcCount = isOuter ? 4 : 3;
+
+    lanes.forEach((r, laneIdx) => {
+      for (let i = 0; i < arcCount; i++) {
+        const startA = (i / arcCount) * Math.PI * 2 + laneIdx * 0.72;
+        const span = isOuter ? 0.85 : 1.05;
+        const steps = 22;
+        for (let s = 0; s < steps; s++) {
+          const t0 = s / steps, t1 = (s + 1) / steps;
+          const a0 = startA + (reverse ? -1 : 1) * t0 * span;
+          const a1 = startA + (reverse ? -1 : 1) * t1 * span;
+          const alpha = Math.pow(t1, 1.8) * (laneIdx % 2 === 0 ? 0.78 : 0.56);
+          g.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+          g.lineWidth = (isOuter ? 6.5 : 5.5) * (0.4 + t1 * 0.8);
+          g.lineCap = "round";
+          g.beginPath();
+          g.arc(cx, cy, r, Math.min(a0, a1), Math.max(a0, a1));
+          g.stroke();
+        }
+      }
+    });
+
+    // 2. 盤面を斜めに駆け抜けるスパイラル光線
+    const spiralCount = isOuter ? 6 : 5;
+    const rMin = isOuter ? 132 : 64;
+    const rMax = isOuter ? 248 : 244;
+    for (let i = 0; i < spiralCount; i++) {
+      const baseA = (i / spiralCount) * Math.PI * 2;
+      const steps = 20;
+      for (let s = 0; s < steps; s++) {
+        const t0 = s / steps, t1 = (s + 1) / steps;
+        const r0 = rMin + (rMax - rMin) * t0, r1 = rMin + (rMax - rMin) * t1;
+        const twist = (reverse ? -0.95 : 0.95);
+        const a0 = baseA + t0 * twist, a1 = baseA + t1 * twist;
+        const alpha = Math.sin(t1 * Math.PI) * 0.42;
+        g.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+        g.lineWidth = isOuter ? 3.5 : 3.0;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0);
+        g.lineTo(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1);
+        g.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   // 発光ネオン方眼テクスチャ（メイン線＋サブ線＋光る交差点ノード）
   function makeNeonGridTexture() {
     const c = document.createElement("canvas");
