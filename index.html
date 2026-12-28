@@ -296,6 +296,17 @@
     }
     .hud-card.jp-card .hud-lbl { font-size: 0.72rem; letter-spacing: 0.1em; color: #ffe8a3; font-weight: 900; }
     .hud-card.jp-card .hud-val { font-size: 1.38rem; font-weight: 900; line-height: 1; }
+    .jp-lbl-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .jp-step-mini {
+      display: inline-flex; align-items: center; gap: 2px; width: fit-content;
+      font-size: 0.64rem; font-weight: 900; color: #ffe9a8;
+      background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(246, 196, 83, 0.42);
+      border-radius: 999px; padding: 1px 6px; line-height: 1.25; white-space: nowrap;
+    }
+    .jp-step-mini.jp-ready {
+      background: linear-gradient(90deg, #6e4a12, #b87b14);
+      border-color: #fffbe6; color: #fffbe6;
+    }
     .hud-card.jp-ready-box { animation: stepReadyGlow 1.3s ease-in-out infinite alternate; }
     .hud-card.pair-card {
       flex-direction: row; align-items: baseline; justify-content: space-between; padding: 5px 11px;
