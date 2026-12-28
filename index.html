@@ -1140,9 +1140,9 @@
         delete pendingBucketRolls[key];
         const n = Math.max(0, Math.floor(Number(item.val) || 0));
         if (rollCur[key] === undefined) {
-          rollCur[key] = n; rollFloat[key] = n; rollTarget[key] = n; rollPendingVal[key] = n;
-          document.querySelectorAll(`[data-roll="${key}"]`).forEach((el) => { el.textContent = n.toLocaleString(); });
-        } else if (item.delayMs > 0 && n > (rollTarget[key] ?? 0)) {
+          rollCur[key] = 0; rollFloat[key] = 0; rollTarget[key] = 0; rollPendingVal[key] = 0;
+        }
+        if (item.delayMs > 0 && n > (rollTarget[key] ?? 0)) {
           if (rollPendingVal[key] === n) continue;
           rollPendingVal[key] = n;
           clearTimeout(rollDelayTimers[key]);
