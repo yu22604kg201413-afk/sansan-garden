@@ -1638,12 +1638,21 @@
     }
     function buildBingoOddsHtml(curLines, betAmt, mult, gType, isSample) {
       const start = Math.min(8, Math.max(1, curLines)), rows = [];
-      for (let ln = start; ln <= Math.min(12, start + 4); ln++) rows.push(`<div class="odds-row ${ln === curLines ? "current" : ""}"><span>${ln} LINE</span><span class="odds-medals num-3d">${Math.floor(betAmt * calcBingoLineRate(ln, gType) * mult).toLocaleString()}</span></div>`);
+      for (let ln = start; ln <= Math.min(12, start + 4); ln++) {
+        const key = `bodds_${gType}_${ln}`;
+        setRollTarget(key, Math.floor(betAmt * calcBingoLineRate(ln, gType) * mult), 0);
+        rows.push(`<div class="odds-row ${ln === curLines ? "current" : ""}"><span>${ln} LINE</span><span class="odds-medals num-3d"><span data-roll="${key}"></span></span></div>`);
+      }
       return `<div class="odds-panel"><div class="odds-title font-casino">ODDS${isSample ? "<br><small>(100)</small>" : ""}</div>${rows.join("")}</div>`;
     }
+
     function buildTowerOddsHtml(curSteps, isPair, betAmt, mult, isSample, boosted) {
       const start = Math.max(1, curSteps), rows = [];
-      for (let stp = start; stp <= start + 4; stp++) rows.push(`<div class="odds-row ${stp === curSteps ? "current" : ""}"><span>${stp}F</span><span class="odds-medals num-3d">${Math.floor(betAmt * (isPair ? calcTowerPairRate(stp) : calcTowerSingleRate(stp)) * mult).toLocaleString()}</span></div>`);
+      for (let stp = start; stp <= start + 4; stp++) {
+        const key = `todds_${isPair ? "p" : "s"}_${stp}`;
+        setRollTarget(key, Math.floor(betAmt * (isPair ? calcTowerPairRate(stp) : calcTowerSingleRate(stp)) * mult), 0);
+        rows.push(`<div class="odds-row ${stp === curSteps ? "current" : ""}"><span>${stp}F</span><span class="odds-medals num-3d"><span data-roll="${key}"></span></span></div>`);
+      }
       return `<div class="odds-panel"><div class="odds-title font-casino">ODDS${boosted ? "<br><small>BOOST</small>" : ""}${isSample ? "<br><small>(100)</small>" : ""}</div>${rows.join("")}</div>`;
     }
     function renderAddBetBarHtml(gKey, canBet, curBet) {
