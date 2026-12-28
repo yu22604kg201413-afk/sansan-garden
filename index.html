@@ -1638,17 +1638,19 @@
       const jp = st.jpc, isPrep = st.phase === "JPC_PREP", isResult = st.phase === "JPC_RESULT", mb = mySummary.myMiniBet, mr = mySummary.myMiniResult;
       const isMyJpWin = isResult && jp.winnerStation === me.stationNo, curMiniBet = mb ? mb.bet : 0, atMiniMax = curMiniBet >= 1000;
       const isMeEligible = (me.jpSteps || 0) >= 5, jpcDisplayJp = isMeEligible ? (me.jpValue || 0) : 0;
+      setRollTarget("jpc_disp_jp", jpcDisplayJp, 0);
+      if (mr && mr.won) setRollTarget("jpc_mini_win", mr.win, 0);
       const bottomHtml = isPrep ? `
         ${mb ? `<div class="mini-status-box" style="margin-bottom:5px;">ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
         <div class="bet-bar-new"><div class="bet-cur-badge num-3d">ST.${selectedMiniStation} <span>${curMiniBet.toLocaleString()}</span></div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="10" ${atMiniMax ? "disabled" : ""}>+10</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="100" ${atMiniMax ? "disabled" : ""}>+100</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="1000" ${atMiniMax ? "disabled" : ""}>+1000</button><button class="cancel-btn" data-action="cancelMiniBet" ${mb ? "" : "disabled"}>取消</button></div></div>
-      ` : isResult ? `<div class="mini-status-box">${mr && mr.won ? `WIN +${mr.win.toLocaleString()}` : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)}`}</div>` : `<div class="mini-status-box">DRAWING…</div>`;
+      ` : isResult ? `<div class="mini-status-box">${mr && mr.won ? `WIN +<span class="num-3d" data-roll="jpc_mini_win"></span>` : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)}`}</div>` : `<div class="mini-status-box">DRAWING…</div>`;
       return `
-        <div class="pane-head"><span class="font-casino">JACKPOT CHANCE · JP ${jpcDisplayJp.toLocaleString()}</span><span>${isResult && isMyJpWin ? "WIN!" : "STEP 5+"}</span></div>
+        <div class="pane-head"><span class="font-casino">JACKPOT CHANCE · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${isResult && isMyJpWin ? "WIN!" : "STEP 5+"}</span></div>
         <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:4px 10px;margin-bottom:6px;text-align:center;font-size:0.76rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">JPステップを5つ集めているプレイヤーが参加できます（5つ未満は0枚表示）</span></div>
         <div class="jpc-grid">${jp.stations.map((s) => {
           const cls = s.num === jp.winnerStation ? "winner" : s.num === jp.challengerNum ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "";
           const isMine = s.num === me.stationNo && s.seated, isMyMini = mb && Number(mb.station) === s.num;
-          const statusLine = !s.seated ? `<div style="font-size:0.7rem;color:var(--muted);">未着席</div>` : isMine ? `<div style="font-size:0.74rem;color:${s.eligible ? "var(--neon)" : "#ffb8a8"};font-weight:900;">JP ${s.eligible ? (me.jpValue || 0).toLocaleString() : 0}</div>` : `<div style="font-size:0.7rem;color:${s.eligible ? "var(--neon)" : "var(--muted)"};">${s.eligible ? "ENTRY" : "STEP<5"}</div>`;
+          const statusLine = !s.seated ? `<div style="font-size:0.7rem;color:var(--muted);">未着席</div>` : isMine ? `<div style="font-size:0.74rem;color:${s.eligible ? "var(--neon)" : "#ffb8a8"};font-weight:900;">JP <span class="num-3d" data-roll="jpc_disp_jp"></span></div>` : `<div style="font-size:0.7rem;color:${s.eligible ? "var(--neon)" : "var(--muted)"};">${s.eligible ? "ENTRY" : "STEP<5"}</div>`;
           return `<div class="jpc-st ${cls}" data-action="selectMiniSt" data-val="${s.num}"><div class="num-3d" style="font-size:0.96rem;font-weight:900;color:var(--accent);">ST.${s.num}${isMyMini ? " ◆" : ""}</div><div style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.ownerName)}</div>${statusLine}<div style="font-size:0.96rem;color:#ffe066;">${"★".repeat(s.count)}${"☆".repeat(3 - s.count)}</div></div>`;
         }).join("")}</div>
         ${bottomHtml}
