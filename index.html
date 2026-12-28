@@ -2011,7 +2011,10 @@
 
     // 既存の bgmPlayer を17曲事前待機プール（ゼロ遅延版）に一括差し替え
     bgmPlayer.stop();
-    bgmPlayer.needsUnlock = false;
+    bgmPlayer.needsUnlock = true;
+    bgmPlayer.setVolume = (v) => {
+      setBgmPoolVolume(v);
+    };
     bgmPlayer.stop = () => {
       if (currentBgmKey && bgmPool[currentBgmKey]) {
         bgmPool[currentBgmKey].pause();
@@ -2025,7 +2028,7 @@
         bgmPlayer.stop();
         return;
       }
-      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch) return;
+      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch && !bgmPool[scene].paused) return;
       if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== scene) {
         bgmPool[currentBgmKey].pause();
         bgmPool[currentBgmKey].currentTime = 0;
@@ -2040,7 +2043,11 @@
       } else {
         next.currentTime = 0;
       }
-      next.play().catch(() => {});
+      next.play().then(() => {
+        bgmPlayer.needsUnlock = false;
+      }).catch(() => {
+        bgmPlayer.needsUnlock = true;
+      });
     };
 
     requestAnimationFrame(drawWheel);
