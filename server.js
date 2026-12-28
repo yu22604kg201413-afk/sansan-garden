@@ -590,7 +590,7 @@ function finalizeSansanJpWinner(nowMs) {
   syncAllPlayers(); scheduleSaveAll();
 }
 function stepSansanJp() {
-  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - 1.3);
+  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - 1.2);
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
   if (sj.subPhase === "WINNER_DELAY") { if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
   if (sj.subPhase === "WINNER") { if (nowMs >= sj.winnerEndAt) { sj.active = false; nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000; resetForNextRound(); } return; }
