@@ -345,6 +345,46 @@
 
     .game-pane { flex: 1 1 auto; min-height: 0; min-width: 0; background: radial-gradient(circle at top,rgba(22,42,44,0.72),rgba(7,13,16,0.95)); border: 1px solid rgba(216,178,94,0.28); border-radius: 14px; padding: 9px 10px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
     @media (max-width: 920px), (orientation: portrait) { .game-pane { overflow-y: auto; } }
+    /* 各ゲーム専用・動く背景演出 */
+    .game-pane { position: relative; isolation: isolate; }
+    .game-pane > * { position: relative; z-index: 2; }
+    .game-pane::before {
+      content: ""; position: absolute; inset: -30%; pointer-events: none; z-index: 0; opacity: 0.32;
+    }
+    @keyframes bgDriftUp { 0%{transform:translateY(0) scale(1)} 100%{transform:translateY(-14%) scale(1.06)} }
+    @keyframes bgGridPan { 0%{background-position:0 0} 100%{background-position:44px 44px} }
+    @keyframes bgTowerScan { 0%{background-position:0 100%} 100%{background-position:0 0} }
+    @keyframes bgVelvetGlow { 0%{transform:rotate(0deg) scale(1)} 50%{transform:rotate(6deg) scale(1.06)} 100%{transform:rotate(0deg) scale(1)} }
+    .game-pane.bg-balloon::before {
+      background:
+        radial-gradient(circle at 18% 82%, rgba(243,156,18,0.45) 0%, transparent 26%),
+        radial-gradient(circle at 78% 72%, rgba(232,67,147,0.40) 0%, transparent 28%),
+        radial-gradient(circle at 48% 36%, rgba(52,152,219,0.36) 0%, transparent 30%),
+        radial-gradient(circle at 86% 24%, rgba(46,204,113,0.36) 0%, transparent 24%);
+      animation: bgDriftUp 9s ease-in-out infinite alternate;
+    }
+    .game-pane.bg-bingo::before {
+      background-image:
+        linear-gradient(to right, rgba(57,217,163,0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(246,196,83,0.16) 1px, transparent 1px);
+      background-size: 44px 44px;
+      animation: bgGridPan 5.5s linear infinite;
+    }
+    .game-pane.bg-tower::before {
+      background: repeating-linear-gradient(0deg, rgba(246,196,83,0.12) 0px, rgba(246,196,83,0.12) 2px, transparent 2px, transparent 22px);
+      background-size: 100% 110px;
+      animation: bgTowerScan 3.8s linear infinite;
+    }
+    .game-pane.bg-baccarat::before {
+      background:
+        radial-gradient(circle at 22% 45%, rgba(56,189,248,0.32) 0%, transparent 40%),
+        radial-gradient(circle at 78% 45%, rgba(251,113,133,0.32) 0%, transparent 40%);
+      animation: bgVelvetGlow 8s ease-in-out infinite;
+    }
+    .game-pane.bg-jpc::before {
+      background: conic-gradient(from 0deg at 50% 50%, rgba(192,132,252,0.22), rgba(255,224,102,0.22), rgba(56,189,248,0.22), rgba(192,132,252,0.22));
+      animation: bgVelvetGlow 10s linear infinite;
+    }
     .pane-head { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; font-size: 0.96rem; font-weight: 900; color: var(--accent); margin-bottom: 4px; flex-wrap: wrap; gap: 6px; }
     .step-paths { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-bottom: 5px; }
     @media (max-width: 640px) { .step-paths { grid-template-columns: 1fr; } }
