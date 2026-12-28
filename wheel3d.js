@@ -994,6 +994,14 @@
     innerShutter.material.opacity += (targetShutter - innerShutter.material.opacity) * 0.12;
     innerShutter.visible = innerShutter.material.opacity > 0.02;
 
+    // 内周抽選中は内周以外をゆっくり暗転させる
+    const targetOuterDim = isInnerActive ? 0.78 : 0.0;
+    outerDimLevel += (targetOuterDim - outerDimLevel) * 0.045;
+    if (outerDimMat && outerDimMesh) {
+      outerDimMat.opacity = outerDimLevel;
+      outerDimMesh.visible = outerDimLevel > 0.01;
+    }
+
     const jpcReachNums = new Set();
     if (st && st.outerMode === "jpc" && st.jpc && st.jpc.stations) for (const s of st.jpc.stations) if (s.count === 2) jpcReachNums.add(s.num);
 
