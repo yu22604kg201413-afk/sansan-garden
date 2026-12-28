@@ -609,6 +609,19 @@
       outerTrackMat = new THREE.MeshPhysicalMaterial({ color: 0x154032, map: trackTex, metalness: 0.38, roughness: 0.32, clearcoat: 0.70, clearcoatRoughness: 0.14, envMapIntensity: 1.45 });
       const outerTrack = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL - 0.02, R_OUTER_WALL + 0.02, 72, 1), outerTrackMat);
       outerTrack.rotation.x = -Math.PI / 2; outerTrack.receiveShadow = true; scene.add(outerTrack);
+      outerFlowMatA = new THREE.MeshBasicMaterial({
+        map: makeTrackNeonFlowTexture(true, false), color: 0x2ee6a6,
+        transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      outerFlowMeshA = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL + 0.02, R_OUTER_WALL - 0.02, 72), outerFlowMatA);
+      outerFlowMeshA.rotation.x = -Math.PI / 2; outerFlowMeshA.position.y = 0.007; scene.add(outerFlowMeshA);
+
+      outerFlowMatB = new THREE.MeshBasicMaterial({
+        map: makeTrackNeonFlowTexture(true, true), color: 0xffe066,
+        transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      outerFlowMeshB = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL + 0.02, R_OUTER_WALL - 0.02, 72), outerFlowMatB);
+      outerFlowMeshB.rotation.x = -Math.PI / 2; outerFlowMeshB.position.y = 0.009; scene.add(outerFlowMeshB);
 
       const outerGutterWall = new THREE.Mesh(
         new THREE.CylinderGeometry(R_OUTER_WALL, R_OUTER_WALL, 0.68, 72, 1, true),
