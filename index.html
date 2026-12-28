@@ -1702,7 +1702,7 @@
       if (isJpc) {
         topRow.style.display = "none";
         const html = buildJpcPaneHtml(st);
-        if (html !== lastPaneHtml) { const pane = document.getElementById("gamePane"); pane.innerHTML = html; lastPaneHtml = html; refreshMarquees(pane); }
+        if (html !== lastPaneHtml) { const pane = document.getElementById("gamePane"); pane.innerHTML = html; lastPaneHtml = html; syncRollDomValues(); refreshMarquees(pane); }
         return;
       }
       topRow.style.display = "flex";
