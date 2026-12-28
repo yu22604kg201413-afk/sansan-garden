@@ -568,7 +568,7 @@ function applySansanJpMedalStep(reelIdx) {
   if (anyPaid) { sendSfx("hit"); syncAllPlayers(); scheduleSaveAll(); }
 }
 function stepSansanJp() {
-  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = (nowMs - sj.startedAt) / 1000 - 1.8;
+  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = (nowMs - sj.startedAt) / 1000 - 1.6;
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
   if (sj.subPhase === "WINNER") { if (nowMs >= sj.winnerEndAt) { sj.active = false; nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000; resetForNextRound(); } return; }
   const tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
