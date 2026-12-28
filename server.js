@@ -568,41 +568,40 @@ function startSansanJackpotGame() {
 }
 function prepareSansanJpSpin() {
   const sj = game.sansanJp; sj.spinCount += 1; sj.stoppedCount = 0; sj.payoutReelIdx = -1; sj.paidReels = [false,false,false,false,false];
+  const nextDrops = {};
   for (const ps of Object.values(sj.playersState)) {
-    const spinRes = [], drops = [], sched = (ps.schedule && ps.schedule[sj.spinCount]) || [];
-    for (let i = 0; i < SANSAN_JP_REELS; i++) { if (ps.locked[i]) { spinRes.push("locked"); drops.push(rollSansanJpMedal(ps.tier)); } else { drops.push(0); spinRes.push(sched.includes(i) ? "jp" : "blank"); } }
-    ps.spinResults = spinRes; ps.medalDrops = drops;
+    const spinRes = [], drops = [], sched = (ps.schedule && ps.schedule[sj.spinCount]) || [], prevDrops = (sj.pendingSpinDrops && sj.pendingSpinDrops[ps.id]) || [0,0,0,0,0];
+    for (let i = 0; i < SANSAN_JP_REELS; i++) { if (ps.locked[i]) { spinRes.push("locked"); drops.push(prevDrops[i] > 0 ? prevDrops[i] : rollSansanJpMedal(ps.tier)); } else { drops.push(0); spinRes.push(sched.includes(i) ? "jp" : "blank"); } }
+    ps.spinResults = spinRes; ps.medalDrops = [0,0,0,0,0]; nextDrops[ps.id] = drops;
   }
-  sj.subPhase = "SPINNING"; sendSfx("launch");
+  sj.pendingSpinDrops = nextDrops; sj.subPhase = "SPINNING"; sendSfx("launch");
 }
-function applySansanJpMedalStep(reelIdx) {
+function applySansanJpReelStopMedal(reelIdx) {
   const sj = game.sansanJp; let anyPaid = false;
-  for (const ps of Object.values(sj.playersState)) { if (ps.locked[reelIdx] && ps.medalDrops[reelIdx] > 0) { const m = ps.medalDrops[reelIdx]; ps.totalMedals += m; const pl = players.get(ps.id); if (pl) pl.medals += m; anyPaid = true; } }
-  if (anyPaid) { sendSfx("hit"); syncAllPlayers(); scheduleSaveAll(); }
+  for (const ps of Object.values(sj.playersState)) { const reserved = sj.pendingSpinDrops && sj.pendingSpinDrops[ps.id] ? sj.pendingSpinDrops[ps.id][reelIdx] : 0; if (ps.locked[reelIdx] && reserved > 0) { ps.medalDrops[reelIdx] = reserved; ps.totalMedals += reserved; const pl = players.get(ps.id); if (pl) pl.medals += reserved; anyPaid = true; } }
+  if (anyPaid) { sj.payoutReelIdx = reelIdx; sendSfx("hit"); syncAllPlayers(); scheduleSaveAll(); }
+}
+function finalizeSansanJpWinner(nowMs) {
+  const sj = game.sansanJp, winPid = sj.predeterminedWinnerId || Object.keys(sj.playersState)[0], winPs = sj.playersState[winPid], winPl = players.get(winPid), prize = serverStats.sansanJpPool;
+  if (winPl) winPl.medals += prize; serverStats.sansanJpPool = SANSAN_JP_START; serverStats.sansanJpCarry = 0;
+  sj.winnerId = winPid; sj.winnerName = winPs ? winPs.name : "プレイヤー"; sj.winnerStation = winPs ? winPs.stationNo : 1; sj.winnerPrize = prize; sj.subPhase = "WINNER"; sj.winnerEndAt = nowMs + SANSAN_JP_WINNER_HOLD_SEC * 1000;
+  sendSfx("special"); sendBanner("SANSAN JACKPOT!!", `ST.${sj.winnerStation} ${sj.winnerName} が ${prize.toLocaleString()}枚 獲得！！`, "jpc", 6000);
+  pushSystemChat(`👑 【SANSAN JACKPOT】 ST.${sj.winnerStation} ${sj.winnerName} さんが ${prize.toLocaleString()}枚 を獲得しました！！`);
+  syncAllPlayers(); scheduleSaveAll();
 }
 function stepSansanJp() {
-  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = (nowMs - sj.startedAt) / 1000 - 1.6;
+  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - 1.4);
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
+  if (sj.subPhase === "WINNER_DELAY") { if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
   if (sj.subPhase === "WINNER") { if (nowMs >= sj.winnerEndAt) { sj.active = false; nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000; resetForNextRound(); } return; }
   const tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
-  if (sj.subPhase === "SPINNING") {
-    const spinElapsed = Math.max(0, elapsedSec - tl.start), targetIdx = Math.floor(spinElapsed / 0.25);
-    if (targetIdx >= 0 && targetIdx < SANSAN_JP_REELS && !sj.paidReels[targetIdx]) { sj.paidReels[targetIdx] = true; if (Object.values(sj.playersState).some((ps) => ps.locked[targetIdx])) { sj.payoutReelIdx = targetIdx; applySansanJpMedalStep(targetIdx); } }
-    if (elapsedSec >= tl.stops[0]) { for (let i = 0; i < SANSAN_JP_REELS; i++) if (!sj.paidReels[i]) { sj.paidReels[i] = true; applySansanJpMedalStep(i); } sj.payoutReelIdx = -1; sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); }
-    return;
-  }
+  if (sj.subPhase === "SPINNING") { if (elapsedSec >= tl.stops[0]) { sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(0); } return; }
   if (sj.subPhase === "STOPPING") {
-    while (sj.stoppedCount < SANSAN_JP_REELS && elapsedSec >= tl.stops[sj.stoppedCount]) { sj.stoppedCount += 1; sendSfx("pocket_lock"); }
+    while (sj.stoppedCount < SANSAN_JP_REELS && elapsedSec >= tl.stops[sj.stoppedCount]) { const idx = sj.stoppedCount; sj.stoppedCount += 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(idx); }
     if (sj.stoppedCount >= SANSAN_JP_REELS) {
       for (const ps of Object.values(sj.playersState)) for (let i = 0; i < SANSAN_JP_REELS; i++) if (!ps.locked[i] && ps.spinResults[i] === "jp") ps.locked[i] = true;
-      if (sj.spinCount >= SANSAN_JP_TOTAL_SPINS) {
-        const winPid = sj.predeterminedWinnerId || Object.keys(sj.playersState)[0], winPs = sj.playersState[winPid], winPl = players.get(winPid), prize = serverStats.sansanJpPool;
-        if (winPl) winPl.medals += prize; serverStats.sansanJpPool = SANSAN_JP_START; serverStats.sansanJpCarry = 0;
-        sj.winnerId = winPid; sj.winnerName = winPs ? winPs.name : "プレイヤー"; sj.winnerStation = winPs ? winPs.stationNo : 1; sj.winnerPrize = prize; sj.subPhase = "WINNER"; sj.winnerEndAt = nowMs + SANSAN_JP_WINNER_HOLD_SEC * 1000;
-        sendSfx("special"); sendBanner("SANSAN JACKPOT!!", `ST.${sj.winnerStation} ${sj.winnerName} が ${prize.toLocaleString()}枚 獲得！！`, "jpc", 6000);
-        pushSystemChat(`👑 【SANSAN JACKPOT】 ST.${sj.winnerStation} ${sj.winnerName} さんが ${prize.toLocaleString()}枚 を獲得しました！！`);
-        syncAllPlayers(); scheduleSaveAll();
-      } else { sj.subPhase = "SPIN_RESULT"; syncAllPlayers(); scheduleSaveAll(); }
+      if (sj.spinCount >= SANSAN_JP_TOTAL_SPINS) { sj.subPhase = "WINNER_DELAY"; sj.winnerReadyAt = nowMs + 7000; syncAllPlayers(); scheduleSaveAll(); }
+      else { sj.subPhase = "SPIN_RESULT"; syncAllPlayers(); scheduleSaveAll(); }
     }
     return;
   }
