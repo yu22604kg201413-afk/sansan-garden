@@ -1704,7 +1704,8 @@
         setRollTarget("tower_pay", curMedals, delayMs);
         const spTw = allProg.tower || {}, streaks = st.towerSuitStreaks || {}, oddsUpCount = st.towerOddsUpSeq || 0;
         const blockColor = isPair ? `linear-gradient(90deg, ${PAIR_MAP[activeCh].c1} 50%, ${PAIR_MAP[activeCh].c2} 50%)` : (SUIT_COLOR[activeCh] || "#f39c12");
-        const blocksHtml = Array.from({ length: Math.min(12, curSteps) }, (_, idx) => `<div class="tower-block" style="width:${Math.max(58, 140 - idx * 6)}px;background:${blockColor};">${curSteps > 12 ? curSteps - 12 + idx + 1 : idx + 1}F</div>`).join("");
+        const blocksHtml = Array.from({ length: Math.min(8, curSteps) }, (_, idx) => `<div class="tower-block" style="width:${Math.max(108, 210 - idx * 10)}px;background:${blockColor};">${curSteps > 8 ? curSteps - 8 + idx + 1 : idx + 1}F</div>`).join("");
+        const targetNameMap = { sun: "太陽", drop: "しずく", leaf: "わかば", flower: "はなびら", sun_drop: "太陽×しずく", sun_leaf: "太陽×わかば", sun_flower: "太陽×はなびら", drop_leaf: "しずく×わかば", drop_flower: "しずく×はなびら", leaf_flower: "わかば×はなびら" };
         html = `
           <div class="pane-head"><span class="font-casino">TOWER · ${getTowerChoiceLabel(activeCh)}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="tower_pay"></span></span></div>
           ${renderStepPathsHtml(details.tower, Boolean(spTw.method1Done), `${curSteps}F`, Boolean(spTw.method2Done), "3x")}
