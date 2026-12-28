@@ -584,10 +584,13 @@
         <div class="hud-row-hero">
           <div class="hud-card ball-card">
             <span class="hud-lbl font-casino">BALL</span>
-            <span class="hud-val num-3d"><span id="ballCountNum">0</span><small style="opacity:0.65;font-size:0.72em;">/50</small></span>
+            <span class="hud-val num-3d"><span id="ballCountNum">0</span></span>
           </div>
           <div class="hud-card jp-card" id="jpValBox">
-            <span class="hud-lbl font-casino">MY JP</span>
+            <div class="jp-lbl-group">
+              <span class="hud-lbl font-casino">MY JP</span>
+              <span class="jp-step-mini" id="stepBadge">⭐ STEP <span class="num-3d" id="stepText">0</span>/10</span>
+            </div>
             <span class="hud-val num-3d text-3d-gold"><span data-roll="me_jp_value">0</span></span>
           </div>
         </div>
