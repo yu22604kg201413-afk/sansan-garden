@@ -103,27 +103,70 @@
     if (spec.kind === "split") {
       const s1 = SUIT_INFO[spec.suits[0]] || SUIT_INFO.sun;
       const s2 = SUIT_INFO[spec.suits[1]] || SUIT_INFO.drop;
-      return makeDiscTexture(`split:${spec.suits[0]}_${spec.suits[1]}`, (g, S) => {
+      return makeDiscTexture(`split2:${spec.suits[0]}_${spec.suits[1]}`, (g, S) => {
         g.fillStyle = s1.color; g.fillRect(0, 0, S / 2, S);
         g.fillStyle = s2.color; g.fillRect(S / 2, 0, S / 2, S);
-        g.strokeStyle = "rgba(255,255,255,0.92)"; g.lineWidth = 4;
+        const vig = g.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S * 0.54);
+        vig.addColorStop(0, "rgba(0,0,0,0.0)");
+        vig.addColorStop(1, "rgba(0,0,0,0.34)");
+        g.fillStyle = vig; g.fillRect(0, 0, S, S);
+        g.strokeStyle = "rgba(10,14,18,0.85)"; g.lineWidth = 7;
         g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.stroke();
-        g.font = '46px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
-        g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+        g.strokeStyle = "#fff6cc"; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.stroke();
+        g.font = '44px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.shadowColor = "rgba(0,0,0,0.85)"; g.shadowBlur = 7;
         g.fillText(s1.emoji, S * 0.27, S * 0.52);
         g.fillText(s2.emoji, S * 0.73, S * 0.52);
       });
     }
-    const sig = `solid:${spec.bg}:${spec.label}:${spec.fg || "#fff"}:${spec.isNum ? 1 : 0}:${spec.noGloss ? 1 : 0}`;
+    const label = String(spec.label || "");
+    const isTextPocket = !spec.isNum && /[A-Za-z0-9+%×終了継続]/.test(label);
+    const sig = `solid2:${spec.bg}:${label}:${spec.fg || "#fff"}:${spec.isNum ? 1 : 0}:${spec.noGloss ? 1 : 0}`;
     return makeDiscTexture(sig, (g, S) => {
-      if (spec.bg && spec.bg !== "rgba(0,0,0,0)") { g.fillStyle = spec.bg; g.fillRect(0, 0, S, S); }
+      if (spec.bg && spec.bg !== "rgba(0,0,0,0)") {
+        g.fillStyle = spec.bg; g.fillRect(0, 0, S, S);
+        // 内側ダークビネットで縁と中央のコントラストを強調
+        const rad = g.createRadialGradient(S / 2, S / 2, S * 0.08, S / 2, S / 2, S * 0.54);
+        rad.addColorStop(0, "rgba(255,255,255,0.14)");
+        rad.addColorStop(0.65, "rgba(0,0,0,0.14)");
+        rad.addColorStop(1, "rgba(0,0,0,0.48)");
+        g.fillStyle = rad; g.fillRect(0, 0, S, S);
+      }
+
+      // 文字系ポケット（JPC / +50% / +10% / SS / MISS / ×2.0 等）は濃色プレート＋太枠で視認性を確保
+      if (isTextPocket && !spec.noGloss) {
+        g.fillStyle = "rgba(8, 10, 14, 0.76)";
+        g.beginPath(); g.arc(S / 2, S / 2, S * 0.41, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(255, 240, 180, 0.78)";
+        g.lineWidth = 3;
+        g.beginPath(); g.arc(S / 2, S / 2, S * 0.41, 0, Math.PI * 2); g.stroke();
+      }
+
       g.textAlign = "center"; g.textBaseline = "middle";
-      g.shadowColor = "rgba(0,0,0,0.65)"; g.shadowBlur = 6;
-      const len = (spec.label || "").length;
-      const px = spec.isNum ? 66 : len <= 2 ? 58 : len <= 3 ? 42 : len <= 4 ? 33 : 27;
-      g.font = `${spec.isNum || len >= 3 ? "900 " : ""}${px}px "Segoe UI","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
-      g.fillStyle = spec.fg || "#ffffff";
-      g.fillText(spec.label || "", S / 2, S * 0.52);
+      const len = label.length;
+      let fillCol = spec.fg || "#ffffff";
+      if (label.includes("JPC") || label.includes("JP")) fillCol = "#ffe066";
+      else if (label.includes("+100") || label.includes("×2.0")) fillCol = "#ffe066";
+      else if (label.includes("+50") || label.includes("SS") || label.includes("継続")) fillCol = "#ffd166";
+      else if (label.includes("+10") || label.includes("×1.0")) fillCol = "#66ffd6";
+      else if (label.includes("×0.5")) fillCol = "#7dd3fc";
+      else if (label.includes("MISS") || label.includes("終了")) fillCol = "#e2e8f0";
+
+      const px = spec.isNum ? 64 : isTextPocket ? (len <= 3 ? 38 : len <= 4 ? 31 : 24) : (len <= 2 ? 58 : 42);
+      g.font = `${spec.isNum || isTextPocket ? "900 " : ""}${px}px "Arial Black","Segoe UI","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+
+      if (spec.isNum || isTextPocket) {
+        g.lineJoin = "round";
+        g.lineWidth = spec.isNum ? 9 : 7;
+        g.strokeStyle = "#08090c";
+        g.strokeText(label, S / 2, S * 0.53);
+      } else {
+        g.shadowColor = "rgba(0,0,0,0.75)"; g.shadowBlur = 7;
+      }
+      g.fillStyle = fillCol;
+      g.fillText(label, S / 2, S * 0.53);
     }, Boolean(spec.noGloss));
   }
 
