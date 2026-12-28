@@ -1168,13 +1168,9 @@
         const fCur = rollFloat[key] ?? cur;
         const diff = tgt - fCur, absDiff = Math.abs(diff);
         // 目標に近づくほど指数的に減速（多いときは高速、残りわずかでゆっくり着地）
-        const easeRate = absDiff > 250
-          ? 1 - Math.exp(-4.2 * dt)
-          : absDiff > 60
-            ? 1 - Math.exp(-2.1 * dt)
-            : 1 - Math.exp(-0.95 * dt);
-        const minSpeed = absDiff > 60 ? 18 : 2.2;
-        const step = Math.max(absDiff * easeRate, minSpeed * dt);
+        const norm = Math.min(1, absDiff / 600);
+        const curve = Math.pow(norm, 2);
+        const step = Math.min(absDiff, Math.max(0.8 * dt, (4 + curve * 1400) * dt));
         const nextFloat = absDiff <= step ? tgt : fCur + Math.sign(diff) * step;
         rollFloat[key] = nextFloat;
         const nextInt = Math.round(nextFloat);
