@@ -383,7 +383,20 @@ const getDynamicRevivalTriggerRate = () => Math.min(0.32, Math.max(0.05, 0.18 + 
 function rollDynamicSpVariant() { const b = serverStats.ballsSinceLastJpc; if (b >= 180) return "jpc"; const [ssP, jpcP, m50P] = b < 30 ? [0.06,0.05,0.34] : b < 70 ? [0.08,0.24,0.28] : b < 120 ? [0.08,0.46,0.24] : [0.10,0.68,0.12]; const r = Math.random(); return r < ssP ? "sansan" : r < ssP + jpcP ? "jpc" : r < ssP + jpcP + m50P ? "mult50" : "mult10"; }
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)], generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
-function createSansanOuterPockets() { const pairs16 = shuffleArray([...PAIR_IDS, ...PAIR_IDS, ...shuffleArray(PAIR_IDS).slice(0, 4)]); const pockets = []; let pIdx = 0; for (let i = 0; i < 20; i++) pockets.push((i === 4 || i === 9 || i === 14 || i === 19) ? "special" : pairs16[pIdx++]); return pockets; }
+function createSansanOuterPockets() {
+  const pairs12 = shuffleArray([...PAIR_IDS, ...PAIR_IDS]);
+  const pool16 = shuffleArray([
+    ...pairs12,
+    "ss_p10", "ss_p10", "ss_p10",
+    "ss_p50",
+  ]);
+  const pockets = [];
+  let pIdx = 0;
+  for (let i = 0; i < 20; i++) {
+    pockets.push((i === 4 || i === 9 || i === 14 || i === 19) ? "special" : pool16[pIdx++]);
+  }
+  return pockets;
+}
 function evaluatePokerHand(cards) { const counts = {}; for (const c of cards) counts[c] = (counts[c] || 0) + 1; const f = Object.values(counts).sort((a, b) => b - a); return f[0] === 5 ? { rank: 6, name: "ファイブカード", add: 1.0 } : f[0] === 4 ? { rank: 5, name: "フォーカード", add: 0.5 } : f[0] === 3 && f[1] === 2 ? { rank: 4, name: "フルハウス", add: 0.4 } : f[0] === 3 ? { rank: 3, name: "スリーカード", add: 0.3 } : f[0] === 2 && f[1] === 2 ? { rank: 2, name: "ツーペア", add: 0.2 } : { rank: 1, name: "ワンペア", add: 0.1 }; }
 function calcBalloonSlotValues(role, initHp, stage, levelUps) {
   const stageMult = 1 + (stage - 1) * 0.06, lvMultA = 1 + levelUps * 0.28 + levelUps * levelUps * 0.015, lvMultB = 1 + levelUps * 0.95 + levelUps * levelUps * 0.26;
