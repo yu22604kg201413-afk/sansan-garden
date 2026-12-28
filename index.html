@@ -700,6 +700,99 @@
   </main>
 
   <script>
+    const BGM_BASE = "/bgm/"; // フォルダが違う場合は "./" 等に変更
+    const BGM_LIST = [
+      "special", "revival_outer", "sansan", "revival_inner", "revival",
+      "result", "perfect", "jpc_outer", "jpc_inner", "jpc_start",
+      "betting", "jpc_win", "ball_5", "ball_4", "ball_3", "ball_2", "ball_1"
+    ];
+    const BGM_NO_LOOP = new Set(["jpc_start", "jpc_win", "perfect"]);
+
+    const bgmPool = {};
+    let currentBgmKey = null;
+    let currentBgmEpoch = 0;
+    let bgmVol = 0.55;
+    let bgmMuted = false;
+
+    // 起動時に17曲分のAudioを個別に生成して事前読み込み
+    for (const key of BGM_LIST) {
+      const a = new Audio(`${BGM_BASE}${key}.mp3`);
+      a.preload = "auto";
+      a.loop = !BGM_NO_LOOP.has(key);
+      a.volume = bgmMuted ? 0 : bgmVol;
+      a.load();
+      bgmPool[key] = a;
+    }
+
+    // 初回クリック・タップ時に全17曲を無音で一瞬だけ再生→停止してブラウザの再生ロックを解除
+    ["pointerdown", "keydown"].forEach((ev) => {
+      window.addEventListener(ev, () => {
+        for (const a of Object.values(bgmPool)) {
+          if (a === bgmPool[currentBgmKey] && !a.paused) continue;
+          const prevVol = a.volume;
+          a.volume = 0;
+          a.play().then(() => {
+            a.pause();
+            a.currentTime = 0;
+            a.volume = bgmMuted ? 0 : bgmVol;
+          }).catch(() => {
+            a.volume = prevVol;
+          });
+        }
+      }, { once: true });
+    });
+
+    // サーバーの state 受信時に呼ぶ関数
+    function playBgmPool(key, bgmEpoch, bgmServerNow) {
+      if (!key || !bgmPool[key]) {
+        if (currentBgmKey && bgmPool[currentBgmKey]) {
+          bgmPool[currentBgmKey].pause();
+          bgmPool[currentBgmKey].currentTime = 0;
+        }
+        currentBgmKey = null;
+        return;
+      }
+
+      // 同じ曲・同じ開始時刻なら何もしない（無駄なシークを防ぐ）
+      if (currentBgmKey === key && currentBgmEpoch === bgmEpoch) return;
+
+      // 前の曲を即停止して頭出ししておく
+      if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== key) {
+        const prev = bgmPool[currentBgmKey];
+        prev.pause();
+        prev.currentTime = 0;
+      }
+
+      currentBgmKey = key;
+      currentBgmEpoch = bgmEpoch || 0;
+
+      const next = bgmPool[key];
+      next.volume = bgmMuted ? 0 : bgmVol;
+
+      // 曲の途中から入った場合だけ再生位置を合わせる（通常切り替え時は0秒から即再生）
+      const elapsed = bgmEpoch ? Math.max(0, (bgmServerNow - bgmEpoch) / 1000) : 0;
+      if (elapsed > 0.5 && next.duration) {
+        next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
+      } else {
+        next.currentTime = 0;
+      }
+
+      next.play().catch(() => {});
+    }
+
+    // 音量・ミュート変更用
+    function setBgmPoolVolume(v) {
+      bgmVol = Math.max(0, Math.min(1, v));
+      for (const a of Object.values(bgmPool)) {
+        a.volume = bgmMuted ? 0 : bgmVol;
+      }
+    }
+    function setBgmPoolMuted(m) {
+      bgmMuted = !!m;
+      for (const a of Object.values(bgmPool)) {
+        a.volume = bgmMuted ? 0 : bgmVol;
+      }
+    }
     const urlParams = new URLSearchParams(location.search);
     const isDiscordActivity = urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
 
