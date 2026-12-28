@@ -1019,6 +1019,8 @@
       let isJpcReach = false, spec, isSelectedTower = false;
       if (PAIR_MAP[key]) { spec = { kind: "split", suits: PAIR_MAP[key].suits }; isSelectedTower = key === towerChoice; }
       else if (key === "rev_ok") spec = { bg: "#e67e22", label: "🔥" };
+      else if (key === "ss_p10") spec = { bg: "#15803d", label: "+10%" };
+      else if (key === "ss_p50") spec = { bg: "#b45309", label: "+50%" };
       else if (key === "rev_ng") spec = { bg: "#3d3533", label: "🍂" };
       else if (key.startsWith("st_")) { const num = parseInt(key.slice(3), 10); isJpcReach = jpcReachNums.has(num); spec = { bg: isJpcReach ? "#d97706" : (num % 2 === 0 ? "#3c40c6" : "#575fcf"), label: String(num), isNum: true }; }
       else { const info = SUIT_INFO[key] || SUIT_INFO.sun; const safeOut = key === "out" && st && !st.outActive; spec = { bg: safeOut ? "#2d4c3b" : info.color, label: safeOut ? "🌱" : info.emoji }; isSelectedTower = key === towerChoice; }
