@@ -664,6 +664,20 @@
       const innerFloor = new THREE.Mesh(new THREE.CircleGeometry(R_INNER_WALL + 0.02, 64), innerFloorMat);
       innerFloor.rotation.x = -Math.PI / 2; innerFloor.receiveShadow = true; scene.add(innerFloor);
 
+      innerFlowMatA = new THREE.MeshBasicMaterial({
+        map: makeTrackNeonFlowTexture(false, false), color: 0x66ffd6,
+        transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      innerFlowMeshA = new THREE.Mesh(new THREE.RingGeometry(R_HUB * 1.04, R_INNER_WALL - 0.02, 64), innerFlowMatA);
+      innerFlowMeshA.rotation.x = -Math.PI / 2; innerFlowMeshA.position.y = 0.007; scene.add(innerFlowMeshA);
+
+      innerFlowMatB = new THREE.MeshBasicMaterial({
+        map: makeTrackNeonFlowTexture(false, true), color: 0xd980fa,
+        transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      innerFlowMeshB = new THREE.Mesh(new THREE.RingGeometry(R_HUB * 1.04, R_INNER_WALL - 0.02, 64), innerFlowMatB);
+      innerFlowMeshB.rotation.x = -Math.PI / 2; innerFlowMeshB.position.y = 0.009; scene.add(innerFlowMeshB);
+
       innerShutter = new THREE.Mesh(
         new THREE.CircleGeometry(R_INNER_WALL - 0.02, 64),
         new THREE.MeshPhysicalMaterial({ color: 0x050d0b, transparent: true, opacity: 0.52, roughness: 0.10, metalness: 0.22, clearcoat: 0.9, depthWrite: false })
