@@ -1148,10 +1148,10 @@
         if (cur === tgt) continue;
         const fCur = rollFloat[key] ?? cur;
         const diff = tgt - fCur, absDiff = Math.abs(diff);
-        // 少ない変動はゆっくり(約10枚/秒)、大きい変動ほど高速で駆け上がる
-        const speedPerSec = absDiff <= 15 ? 10 : absDiff <= 80 ? 10 + (absDiff - 15) * 1.4 : Math.max(120, absDiff * 4.5);
-        const delta = speedPerSec * dt;
-        const nextFloat = absDiff <= delta ? tgt : fCur + Math.sign(diff) * delta;
+        // 目標に近づくほど指数的に減速（多いときは高速、残りわずかでゆっくり着地）
+        const easeRate = 1 - Math.exp(-3.6 * dt);
+        const step = Math.max(absDiff * easeRate, 4.5 * dt);
+        const nextFloat = absDiff <= step ? tgt : fCur + Math.sign(diff) * step;
         rollFloat[key] = nextFloat;
         const nextInt = Math.round(nextFloat);
         if (nextInt !== cur) {
