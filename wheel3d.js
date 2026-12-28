@@ -728,6 +728,16 @@
       );
       innerShutter.rotation.x = -Math.PI / 2; innerShutter.position.y = 0.44; scene.add(innerShutter);
 
+      // 内周抽選中に外周〜背景をゆっくり暗転させるリングシェード
+      outerDimMat = new THREE.MeshBasicMaterial({
+        color: 0x020406, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false,
+      });
+      outerDimMesh = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL - 0.05, 36, 72), outerDimMat);
+      outerDimMesh.rotation.x = -Math.PI / 2;
+      outerDimMesh.position.y = 0.86;
+      outerDimMesh.visible = false;
+      scene.add(outerDimMesh);
+
       const hubBase = new THREE.Mesh(new THREE.CylinderGeometry(R_HUB, R_HUB * 1.16, 0.34, 28), bezelMat);
       hubBase.position.y = 0.17; hubBase.castShadow = true; hubBase.receiveShadow = true; scene.add(hubBase);
 
