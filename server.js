@@ -831,11 +831,11 @@ wss.on("connection", (ws, req) => {
   ws.on("message", (raw) => {
     let msg; try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (msg.type === "join") {
-      const pid = ws.netPlayerId; ws.playerId = pid; const stNo = assignStationToPlayer(pid);
       const rawCid = String(msg.clientId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
       const pid = rawCid ? `cid_${rawCid}` : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       ws.playerId = pid; const stNo = assignStationToPlayer(pid);
-      if (!players.has(pid)) { players.set(pid, { id: pid, name: discordName || String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`, medals: INITIAL_MEDALS, isDiscord: Boolean(discordName), jpSteps: 0, jpValue: 0, pendingCompensation: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false }); scheduleSaveAll(); }
+      let discordName = null; if (msg.authToken && pendingAuth.has(msg.authToken)) { const auth = pendingAuth.get(msg.authToken); pendingAuth.delete(msg.authToken); if (auth && auth.expiresAt > Date.now()) discordName = auth.name; }
+    if (!players.has(pid)) { players.set(pid, { id: pid, name: discordName || String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`, medals: INITIAL_MEDALS, isDiscord: Boolean(discordName), jpSteps: 0, jpValue: 0, pendingCompensation: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false }); scheduleSaveAll(); }
       else { const p = players.get(pid); p.stationNo = stNo; if (discordName) { p.name = discordName; p.isDiscord = true; scheduleSaveAll(); } }
       const p = players.get(pid); sendPlayerUpdate(ws, p); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws); ws.send(JSON.stringify({ type: "chatHistory", messages: chatHistory }));
       if (p.pendingCompensation > 0) { const comp = p.pendingCompensation; p.pendingCompensation = 0; scheduleSaveAll(); ws.send(JSON.stringify({ type: "compensationNotice", amount: comp })); }
