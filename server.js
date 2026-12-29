@@ -1317,9 +1317,16 @@ wss.on("connection", (ws, req) => {
 });
 
 const TICK_DT = 1 / 60; let tickCount = 0;
-setInterval(() => {
-  if (game.phase === "SANSAN_JP") { stepSansanJp(); tickCount += 1; if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot()); return; }
-  if (["BETTING","OUTER_DELAY","INNER_DELAY","ZOOM_OUT_DELAY","LAUNCH_PAUSE","REVIVAL_SILENCE","JPC_PREP","JPC_RESULT","PERFECT_HOLD","RESULT"].includes(game.phase)) {
+
+                                                                                                                                                                  setInterval(() => {
+  const loopNow = Date.now();
+  if (game.phase !== "SANSAN_JP") {
+    if (tickCount % 60 === 0 || !serverStats.sansanJpDayKey) ensureDailySansanJpSchedule(loopNow);
+    if (serverStats.sansanJpDoneDay !== serverStats.sansanJpDayKey && serverStats.sansanJpTriggerAt > 0 && loopNow >= serverStats.sansanJpTriggerAt && wss.clients.size > 0) {
+      startSansanJackpotGame(loopNow);
+    }
+  }
+  if (game.phase === "SANSAN_JP") { stepSansanJp(); tickCount += 1; if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot()); return; }if (["BETTING","OUTER_DELAY","INNER_DELAY","ZOOM_OUT_DELAY","LAUNCH_PAUSE","REVIVAL_SILENCE","JPC_PREP","JPC_RESULT","PERFECT_HOLD","RESULT"].includes(game.phase)) {
     game.countdown -= TICK_DT;
     if (game.phase === "INNER_DELAY" && game.nextAction === "special") {
       if (!game.spTeasing && !game.spRevealed && game.countdown <= 3.0 && game.countdown > 2.0) { game.spTeasing = true; sendSfx("sp_tease"); }
