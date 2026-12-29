@@ -150,7 +150,7 @@ app.use("/.proxy/bgm", express.static(BGM_DIR));
 app.get(["/api/shop/packs", "/.proxy/api/shop/packs"], (req, res) => {
   res.json({
     enabled: Boolean(stripeConfig.secretKey && stripeConfig.webhookSecret),
-    packs: MEDAL_SHOP_PACKS,
+    packs: TICKET_SHOP_PACKS,
   });
 });
 
@@ -160,7 +160,7 @@ app.post(["/api/shop/checkout", "/.proxy/api/shop/checkout"], async (req, res) =
   }
   const packId = String((req.body && req.body.packId) || "");
   const userId = String((req.body && req.body.userId) || "");
-  const pack = MEDAL_SHOP_PACKS.find((pk) => pk.id === packId);
+  const pack = TICKET_SHOP_PACKS.find((pk) => pk.id === packId);
   const pl = findPlayerByUserId(userId);
   if (!pack) return res.status(400).json({ error: "無効なパックです" });
   if (!pl) return res.status(404).json({ error: "ユーザーIDが見つかりません" });
@@ -172,7 +172,7 @@ app.post(["/api/shop/checkout", "/.proxy/api/shop/checkout"], async (req, res) =
       mode: "payment",
       "line_items[0][price_data][currency]": "jpy",
       "line_items[0][price_data][unit_amount]": String(pack.priceYen),
-      "line_items[0][price_data][product_data][name]": `さんさんガーデン ${pack.medals.toLocaleString()} (${pack.label})`,
+      "line_items[0][price_data][product_data][name]": `さんさんチケット ${pack.tickets.toLocaleString()} (${pack.label})`,
       "line_items[0][quantity]": "1",
       success_url: `${baseUrl}/?purchase=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/?purchase=cancel`,
