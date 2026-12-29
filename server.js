@@ -1350,5 +1350,5 @@ const TICK_DT = 1 / 60; let tickCount = 0;
 
 async function shutdown() { await saveAllDataNow(); process.exit(0); }
 process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);
-async function startServer() { await loadAllData(); resetForNextRound(); server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`)); }
-startServer();
+
+                                                                                                                                                                  async function startServer() { await loadAllData(); ensureDailySansanJpSchedule(Date.now()); resetForNextRound(); server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`)); }startServer();
