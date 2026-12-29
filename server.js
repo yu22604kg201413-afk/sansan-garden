@@ -590,6 +590,83 @@ function serializeActiveRound() {
     roundMiniTotalBets: miniTotalObj,
   };
 }
+function restoreActiveRound(saved) {
+  if (!saved || !saved.bets || typeof saved.bets !== "object") return false;
+  game.betsLocked = true;
+  game.ballCount = Math.max(0, Math.floor(Number(saved.ballCount) || 0));
+  game.firstThreeOuts = Math.max(0, Math.floor(Number(saved.firstThreeOuts) || 0));
+  game.patternIndex = Number.isInteger(saved.patternIndex) ? saved.patternIndex : 0;
+  game.outerMode = saved.outerMode || "normal";
+  game.innerMode = saved.innerMode || "special";
+  game.sansanActive = Boolean(saved.sansanActive);
+  game.sansanOuterPockets = Array.isArray(saved.sansanOuterPockets) ? saved.sansanOuterPockets : [];
+  game.sansanInnerSlots = Array.isArray(saved.sansanInnerSlots) ? saved.sansanInnerSlots : [];
+  game.revivalContPatternIdx = Number.isInteger(saved.revivalContPatternIdx) ? saved.revivalContPatternIdx : 0;
+  game.revivalRetPatternIdx = Number.isInteger(saved.revivalRetPatternIdx) ? saved.revivalRetPatternIdx : 0;
+  game.spVariant = saved.spVariant || "hidden";
+  game.spRevealed = Boolean(saved.spRevealed);
+  game.spTeasing = false;
+  game.revivalUsed = Boolean(saved.revivalUsed);
+  game.bonusMult = Number(saved.bonusMult) || 1.0;
+  game.towerOddsMult = Number(saved.towerOddsMult) || 1.0;
+  game.towerOddsUpSeq = Number(saved.towerOddsUpSeq) || 0;
+  game.lastTowerOddsUp = saved.lastTowerOddsUp || null;
+  game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.suitHits || {}) };
+  game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.suitCombos || {}) };
+  game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.towerSuitStreaks || {}) };
+  game.pairHits = Object.fromEntries(PAIR_IDS.map((id) => [id, 0]));
+  Object.assign(game.pairHits, saved.pairHits || {});
+  if (saved.balloon) game.balloon = { ...game.balloon, ...saved.balloon, lastPopEvents: [] };
+  game.bingoCalled = Array.isArray(saved.bingoCalled) ? saved.bingoCalled.slice() : [];
+  game.bingoNextNums = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNums || {}) };
+  initBingoNextNums();
+  if (saved.baccarat) game.baccarat = { ...game.baccarat, ...saved.baccarat };
+  updateBaccaratWinner();
+  game.history = Array.isArray(saved.history) ? saved.history.slice(-60) : [];
+  game.roundJpcLogs = Array.isArray(saved.roundJpcLogs) ? saved.roundJpcLogs.slice() : [];
+
+  game.bets.clear();
+  for (const [pid, rec] of Object.entries(saved.bets)) game.bets.set(pid, rec);
+  game.bingoCards.clear();
+  for (const [pid, card] of Object.entries(saved.bingoCards || {})) game.bingoCards.set(pid, card);
+  game.roundStepTrack.clear();
+  for (const [pid, tr] of Object.entries(saved.roundStepTrack || {})) game.roundStepTrack.set(pid, tr);
+  game.roundMiniTotalBets.clear();
+  for (const [pid, amt] of Object.entries(saved.roundMiniTotalBets || {})) game.roundMiniTotalBets.set(pid, Number(amt) || 0);
+
+  const savedJpc = saved.jpc || {};
+  const miniBetsMap = new Map();
+  for (const [pid, mb] of Object.entries(savedJpc.miniBets || {})) miniBetsMap.set(pid, mb);
+  game.jpc = {
+    active: Boolean(savedJpc.active),
+    stations: Array.isArray(savedJpc.stations) ? savedJpc.stations : [],
+    challengerNum: savedJpc.challengerNum ?? null,
+    miniBets: miniBetsMap,
+    miniWinners: Array.isArray(savedJpc.miniWinners) ? savedJpc.miniWinners : [],
+    winnerStation: savedJpc.winnerStation ?? null,
+    winnerName: savedJpc.winnerName || "",
+    winnerJpMult: Number(savedJpc.winnerJpMult) || 1,
+  };
+
+  ball.active = false;
+  ball.lockedIndex = null;
+  game.pendingHit = null;
+  if (game.jpc.active && game.jpc.winnerStation === null) {
+    game.phase = "JPC_PREP";
+    game.countdown = JPC_PREP_SEC;
+    game.nextAction = "jpc_outer";
+  } else if (game.ballCount >= MAX_BALLS) {
+    game.phase = "PERFECT_HOLD";
+    game.countdown = PERFECT_HOLD_SEC;
+    game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+  } else {
+    game.phase = "OUTER_DELAY";
+    game.countdown = OUTER_DELAY_SEC;
+    game.nextAction = "outer";
+  }
+  game.statusMessage = `♻️ サーバー復帰：第 ${game.ballCount} 球の状態を復元しました`;
+  return true;
+}
 async function persistActiveRound(snapshotObj) {
   if (useUpstash) { try { if (snapshotObj) await upstashCommand(["SET", UPSTASH_ACTIVE_ROUND_KEY, JSON.stringify(snapshotObj)]); else await upstashCommand(["DEL", UPSTASH_ACTIVE_ROUND_KEY]); } catch (e) {} }
   else { try { if (snapshotObj) fs.writeFileSync(ACTIVE_ROUND_PATH, JSON.stringify(snapshotObj), "utf8"); else if (fs.existsSync(ACTIVE_ROUND_PATH)) fs.unlinkSync(ACTIVE_ROUND_PATH); } catch (e) {} }
