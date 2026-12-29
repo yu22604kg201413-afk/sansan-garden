@@ -859,8 +859,28 @@ function stepSansanJp() {
   const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - 1.2);
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
   if (sj.subPhase === "WINNER_DELAY") { if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
-  if (sj.subPhase === "WINNER") { if (nowMs >= sj.winnerEndAt) { sj.active = false; nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000; resetForNextRound(); } return; }
-  const tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
+  if (sj.subPhase === "WINNER") {
+    if (nowMs >= sj.winnerEndAt) {
+      const prev = sj.prevState;
+      sj.active = false; sj.prevState = null;
+      ensureDailySansanJpSchedule(nowMs);
+      if (prev && prev.phase && prev.phase !== "SANSAN_JP" && prev.phase !== "RESULT") {
+        const pausedDelta = Math.max(0, nowMs - (prev.pausedAt || nowMs));
+        sceneStartedAtMap.clear();
+        for (const [k, v] of (prev.prevSceneMap || [])) sceneStartedAtMap.set(k, v + pausedDelta);
+        game.phase = prev.phase; game.countdown = prev.countdown; game.nextAction = prev.nextAction;
+        game.statusMessage = prev.statusMessage; game.outerMode = prev.outerMode; game.innerMode = prev.innerMode;
+        game.pendingHit = prev.pendingHit; game.pendingEndText = prev.pendingEndText; game.pendingReturnMult = prev.pendingReturnMult;
+        Object.assign(ball, prev.ball); ball.lastRimSound = 0;
+        activeBgmScene = "";
+        syncAllPlayers();
+      } else {
+        resetForNextRound();
+      }
+    }
+    return;
+  }
+  onst tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
   if (sj.subPhase === "SPINNING") { if (elapsedSec >= tl.stops[0]) { sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(0); } return; }
   if (sj.subPhase === "STOPPING") {
     while (sj.stoppedCount < SANSAN_JP_REELS && elapsedSec >= tl.stops[sj.stoppedCount]) { const idx = sj.stoppedCount; sj.stoppedCount += 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(idx); }
