@@ -348,8 +348,13 @@ const BINGO_LINES = [[0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[
 const CX = 240, CY = 240, R_OUTER_WALL = 224, R_OUTER_POCKET_RING = 152, OUTER_POCKET_R = 16.5, R_MID_WALL = 114, R_INNER_WALL = 104, R_INNER_POCKET_RING = 58, INNER_POCKET_R = 15.0, R_HUB = 22, BALL_R = 9;
 const OUTER_OMEGA = 0.013, INNER_OMEGA = -0.020, COLLECTION_ANGLE = Math.PI / 2;
 
-function pickBallStickDuration() { const r = Math.random(); return r < 0.28 ? 5.0 + Math.random() * 4.5 : r < 0.68 ? 9.5 + Math.random() * 6.0 : r < 0.88 ? 15.5 + Math.random() * 7.5 : 23.0 + Math.random() * 7.0; }
-
+function pickBallStickDuration() {
+  const r = Math.random();
+  return r < 0.30 ? 4.0 + Math.random() * 4.5   // 4.0〜8.5秒（平均 6.25秒 × 30%）
+       : r < 0.72 ? 8.5 + Math.random() * 6.0   // 8.5〜14.5秒（平均 11.5秒 × 42%）
+       : r < 0.92 ? 14.5 + Math.random() * 5.0  // 14.5〜19.5秒（平均 17.0秒 × 20%）
+       :            19.5 + Math.random() * 4.5; // 19.5〜24.0秒（平均 21.75秒 × 8%）
+}
 const players = new Map(), stationSeats = new Map(), chatHistory = [];
 const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, sansanJpDayKey: "", sansanJpTriggerAt: 0, sansanJpDoneDay: "", processedPayments: [] };
 
