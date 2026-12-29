@@ -2395,11 +2395,23 @@
 
     // ランキング・統計モーダル
     let rankingSort = "medals", rankingQuery = "", rankingSearchTimer = null, statsOpenedFromRanking = false;
+    let rankingTimeoutTimer = null, statsTimeoutTimer = null;
     const RANK_SORT_LABELS = { medals: "メダル", totalWin: "総獲得", maxRoundWin: "最高獲得", roundsPlayed: "参加数", jpcTotalWin: "JP獲得" };
 
     function requestRanking() {
-      if (ws.readyState !== 1) return;
+      const sumEl = document.getElementById("rankingSummary");
+      clearTimeout(rankingTimeoutTimer);
+      if (ws.readyState !== 1) {
+        if (sumEl) sumEl.innerHTML = `<span style="color:#ff8e88;">サーバー未接続のためランキングを取得できません</span>`;
+        return;
+      }
+      if (sumEl) sumEl.innerHTML = `<span>読み込み中…</span>`;
       ws.send(JSON.stringify({ type: "getRanking", sortBy: rankingSort, query: rankingQuery }));
+      rankingTimeoutTimer = setTimeout(() => {
+        if (sumEl && sumEl.textContent.includes("読み込み中")) {
+          sumEl.innerHTML = `<span style="color:#ff8e88;">サーバー応答なし（server.js の更新・再起動を確認してください）</span>`;
+        }
+      }, 4000);
     }
     function openRankingModal() {
       document.getElementById("rankingModal").classList.add("show");
@@ -2408,14 +2420,26 @@
     }
     function openStatsModal(publicId = "", fromRanking = false) {
       statsOpenedFromRanking = Boolean(fromRanking);
+      clearTimeout(statsTimeoutTimer);
       document.getElementById("rankingModal").classList.remove("show");
       document.getElementById("accountModal").classList.remove("show");
       document.getElementById("statsBackBtn").style.display = statsOpenedFromRanking ? "inline-flex" : "none";
-      document.getElementById("statsBody").innerHTML = `<div style="color:var(--muted);text-align:center;padding:18px;">読み込み中…</div>`;
+      const body = document.getElementById("statsBody");
       document.getElementById("statsModal").classList.add("show");
-      if (ws.readyState === 1) ws.send(JSON.stringify({ type: "getPlayerStats", publicId: publicId || "" }));
+      if (ws.readyState !== 1) {
+        body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">サーバー未接続のため統計を取得できません</div>`;
+        return;
+      }
+      body.innerHTML = `<div style="color:var(--muted);text-align:center;padding:18px;">読み込み中…</div>`;
+      ws.send(JSON.stringify({ type: "getPlayerStats", publicId: publicId || "" }));
+      statsTimeoutTimer = setTimeout(() => {
+        if (body.textContent.includes("読み込み中")) {
+          body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">サーバー応答なし（server.js の更新・再起動を確認してください）</div>`;
+        }
+      }, 4000);
     }
     function renderRankingData(data) {
+      clearTimeout(rankingTimeoutTimer);
       const sumEl = document.getElementById("rankingSummary");
       const listEl = document.getElementById("rankingList");
       const unitLabel = RANK_SORT_LABELS[data.sortBy] || "";
