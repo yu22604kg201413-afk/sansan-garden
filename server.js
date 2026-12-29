@@ -1234,6 +1234,7 @@ wss.on("connection", (ws, req) => {
       player.nameChangedAt = now;
       if (game.bets.has(player.id)) game.bets.get(player.id).name = cleanName;
       for (const st of game.jpc.stations) if (st.ownerId === player.id) st.ownerName = cleanName;
+      if (game.sansanJp.active && game.sansanJp.playersState && game.sansanJp.playersState[player.id]) game.sansanJp.playersState[player.id].name = cleanName;
       const nextDate = new Date(now + NAME_CHANGE_COOLDOWN_MS).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
       scheduleSaveAll();
       syncPlayerClients(player.id);
