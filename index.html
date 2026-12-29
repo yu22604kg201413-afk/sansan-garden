@@ -1836,7 +1836,7 @@
       ` : isResult ? `<div class="mini-status-box">${mr && mr.won ? `WIN +<span class="num-3d" data-roll="jpc_mini_win"></span>` : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)}`}</div>` : `<div class="mini-status-box">DRAWING…</div>`;
       return `
         <div class="pane-head"><span class="font-casino">JACKPOT CHANCE · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${isResult && isMyJpWin ? "WIN!" : "STEP 5+"}</span></div>
-        <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:4px 10px;margin-bottom:6px;text-align:center;font-size:0.76rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">JPステップを5つ集めているプレイヤーが参加できます（5つ未満は0枚表示）</span></div>
+        <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:4px 10px;margin-bottom:6px;text-align:center;font-size:0.76rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">JPステップを5つ集めているプレイヤーが参加できます（5つ未満は0表示）</span></div>
         <div class="jpc-grid">${jp.stations.map((s) => {
           const cls = s.num === jp.winnerStation ? "winner" : s.num === jp.challengerNum ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "";
           const isMine = s.num === me.stationNo && s.seated, isMyMini = mb && Number(mb.station) === s.num;
