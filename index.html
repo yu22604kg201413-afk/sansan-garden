@@ -582,6 +582,37 @@
     </div>
   </div>
 
+  <div class="comp-modal" id="shopModal">
+    <div class="comp-box">
+      <div class="comp-title font-casino text-3d-gold">MEDAL SHOP</div>
+      <div class="comp-msg" style="margin-bottom:8px;">購入するパックを選んでください</div>
+      <div class="shop-pack-list" id="shopPackList"></div>
+      <div class="uid-msg err" id="shopMsg"></div>
+      <div class="modal-subnote">※決済完了後（Stripe）、反映まで数秒かかる場合があります。</div>
+      <div style="margin-top:14px;"><button class="btn-small" id="closeShopBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button></div>
+    </div>
+  </div>
+
+  <div class="comp-modal" id="accountModal">
+    <div class="comp-box">
+      <div class="comp-title font-casino text-3d-gold">USER ID / 端末共有</div>
+      <div style="font-size:0.8rem;color:var(--muted);font-weight:700;">あなたのユーザーID</div>
+      <div class="uid-box">
+        <span class="uid-code num-3d" id="myUserIdText">—</span>
+        <button type="button" class="btn-small" id="copyUserIdBtn">コピー</button>
+      </div>
+      <div style="font-size:0.8rem;color:#d6ece5;font-weight:700;text-align:left;">別端末のデータを共有（ID入力）</div>
+      <form class="uid-form" id="uidSwitchForm" autocomplete="off">
+        <input class="uid-input" id="uidInput" type="text" maxlength="20" placeholder="例: SS-ABCD-1234" />
+        <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">切替</button>
+      </form>
+      <div class="uid-msg" id="uidMsg"></div>
+      <div class="name-lock-note" id="nameLockNote">名前変更：変更可能（変更後90日間は変更不可）</div>
+      <div class="modal-subnote">※ユーザーIDを知っている端末から同じデータにアクセスできるため、他人に共有しないよう管理してください。</div>
+      <div style="margin-top:14px;"><button class="btn-small" id="closeAccountBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button></div>
+    </div>
+  </div>
+
   <div class="result-showcase" id="resultShowcase"><div class="result-frame" id="resultFrame"></div></div>
 
   <div class="players-panel" id="playersPanel">
