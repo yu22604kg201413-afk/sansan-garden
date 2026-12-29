@@ -827,7 +827,7 @@ function resetForNextRound() {
   game.baccarat = { playerCards: pC, bankerCards: bC, playerHand: evaluatePokerHand(pC), bankerHand: evaluatePokerHand(bC), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" };
   updateBaccaratWinner(); game.jpc = { active: false, stations: [], challengerNum: null, miniBets: new Map(), miniWinners: [], winnerStation: null, winnerName: "", winnerJpMult: 1 };
   game.history = []; game.bets.clear(); game.roundStepTrack.clear(); game.roundMiniTotalBets.clear(); game.roundJpcLogs = []; game.lastReturnMult = 0; game.lastResults = []; game.pendingHit = null; game.nextAction = null; ball.active = false; ball.lockedIndex = null;
-  game.statusMessage = "ベット受付中（10 / 100 / 1000 加算式・最大1,000枚）"; persistActiveRound(null); syncAllPlayers();
+  game.statusMessage = "ベット受付中（10 / 100 / 1000 加算式・最大1,000）"; persistActiveRound(null); syncAllPlayers();
 }
 function lockBetsForRoundStart() {
   if (game.betsLocked) return; game.betsLocked = true; let totalIn = 0;
