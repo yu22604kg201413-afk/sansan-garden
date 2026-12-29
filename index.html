@@ -1493,15 +1493,19 @@
     function tryJoin() {
       if (hasJoined || !wsOpened || !authDone) return;
       hasJoined = true;
-      let myClientId = "";
+      let myClientId = "", myUserId = "";
       try {
         myClientId = localStorage.getItem("sansan_client_id") || "";
         if (!myClientId) {
           myClientId = "u_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
           localStorage.setItem("sansan_client_id", myClientId);
         }
+        myUserId = localStorage.getItem("sansan_user_id") || "";
       } catch (e) {}
-      ws.send(JSON.stringify(discordAuthToken ? { type: "join", clientId: myClientId, authToken: discordAuthToken } : { type: "join", clientId: myClientId }));
+      const payload = { type: "join", clientId: myClientId };
+      if (myUserId) payload.userId = myUserId;
+      if (discordAuthToken) payload.authToken = discordAuthToken;
+      ws.send(JSON.stringify(payload));
     }
     async function initDiscordAuth() {
       const badge = document.getElementById("modeBadge");
