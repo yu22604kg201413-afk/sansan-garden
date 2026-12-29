@@ -343,28 +343,14 @@
         flex: 1 1 auto;
       }
     }
-    .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 16px; padding: clamp(6px, 1vw, 11px); box-shadow: 0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,242,198,0.20); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+    .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 18px; padding: 11px; box-shadow: 0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,242,198,0.20); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
     .wheel-wrap { position: relative; padding: 0; background: #05090d; min-height: 0; height: 100%; }
-    .game-pane { overflow-y: auto; }
-    .split-with-odds { min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(132px, 16vw, 176px); }
-    .odds-panel { min-height: 0; overflow: hidden; padding: 5px; gap: 3px; }
-    .odds-row { padding: 3px 6px; font-size: clamp(0.74rem, 1.25dvh, 0.88rem); }
-    .odds-medals { font-size: clamp(0.82rem, 1.4dvh, 0.98rem); }
-    .tower-main-col { min-height: 0; overflow: hidden; gap: 3px; }
-    .tower-visual-box { min-height: 0; overflow: hidden; padding: 4px 6px; justify-content: flex-end; }
-    .tower-info-top { top: 4px; left: 6px; right: 6px; font-size: clamp(0.82rem, 1.5dvh, 1.05rem); }
-    .tower-target-pill { font-size: clamp(0.66rem, 1.2dvh, 0.78rem); padding: 1px 7px; }
-    .tower-stack { gap: 2px; padding-top: 22px; max-width: 190px; }
-    .tower-block { height: clamp(10px, 1.7dvh, 18px); font-size: 0.66rem; border-radius: 5px; }
-    .tower-base { width: 170px; height: 8px; margin-top: 2px; }
     @media (max-width: 920px), (orientation: portrait) {
       .layout { grid-template-rows: minmax(150px, 34dvh) minmax(0, 1fr); }
       .step-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-bottom: 3px; }
       .step-chip { padding: 2px 5px; font-size: 0.62rem; }
       .tower-streak-strip { padding: 3px 6px; margin-bottom: 3px; font-size: 0.64rem; }
       .split-with-odds { grid-template-columns: minmax(0, 1fr) clamp(96px, 26vw, 136px); gap: 5px; }
-      .odds-panel { padding: 4px; gap: 2px; }
-      .odds-row { padding: 2px 4px; font-size: 0.68rem; }
       .bingo-stage { height: auto; min-height: 0; aspect-ratio: 1 / 1; max-height: 34dvh; }
       .bingo-board-wrap { width: 100%; height: 100%; }
       .tower-main-col { gap: 4px; }
@@ -383,23 +369,6 @@
       .suit-board, .pair-board { gap: 3px; }
       .tower-item { padding: 2px; }
     }
-    .game-pane { overflow-y: auto; gap: 4px; }
-    .balloon-wrap { min-height: 0; gap: 4px; }
-    .balloon-arena-5 { flex: 1 1 auto; min-height: 120px; }
-    .balloon-next-layer {
-      position: relative; z-index: 4; flex: 0 0 auto;
-      background: rgba(9, 18, 22, 0.96); border: 1px solid rgba(216, 178, 94, 0.55);
-    }
-    .bingo-stage { min-height: 150px; overflow: hidden; }
-    .bingo-board-wrap { width: auto; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1 / 1; }
-    .bingo-grid { gap: clamp(2px, 0.4dvh, 4px); }
-    .bingo-cell { font-size: clamp(0.78rem, 1.8dvh, 1.32rem); border-radius: 7px; }
-    .tower-visual-box { min-height: 120px; }
-    .bac-arena { min-height: 120px; margin-bottom: 4px; }
-    .bac-side { justify-content: space-between; padding: 6px; gap: 3px; }
-    .bac-pay { font-size: clamp(1rem, 2.2dvh, 1.44rem); line-height: 1.05; }
-    .add-bet-btn, .cancel-btn { padding: clamp(5px, 0.9dvh, 8px) clamp(8px, 1.2vw, 13px); font-size: clamp(0.82rem, 1.5dvh, 1rem); }
-    .add-bet-btn, .cancel-btn { padding: clamp(5px, 0.9dvh, 8px) clamp(8px, 1.2vw, 13px); font-size: clamp(0.82rem, 1.5dvh, 1rem); }
     .wheel-wrap::before, .wheel-wrap::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; z-index: 3; }
     .wheel-wrap::before { top: 0; height: 112px; background: linear-gradient(180deg, rgba(4,7,10,0.82) 0%, transparent 100%); }
     .wheel-wrap::after { bottom: 0; height: 78px; background: linear-gradient(0deg, rgba(4,7,10,0.84) 0%, transparent 100%); }
