@@ -78,9 +78,120 @@ function getJstTimeString() {
 }
 
 const app = express();
+
+function verifyStripeSignature(rawBuf, sigHeader, secret, toleranceSec = 300) {
+  if (!rawBuf || !sigHeader || !secret) return false;
+  let timestamp = "";
+  const v1Sigs = [];
+  for (const part of String(sigHeader).split(",")) {
+    const eq = part.indexOf("=");
+    if (eq < 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    if (k === "t") timestamp = v;
+    else if (k === "v1" && v) v1Sigs.push(v);
+  }
+  if (!timestamp || v1Sigs.length === 0) return false;
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum) || Math.abs(Math.floor(Date.now() / 1000) - tsNum) > toleranceSec) return false;
+  const payload = Buffer.concat([Buffer.from(`${timestamp}.`, "utf8"), rawBuf]);
+  const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  for (const sig of v1Sigs) {
+    const sigBuf = Buffer.from(sig, "utf8");
+    if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) return true;
+  }
+  return false;
+}
+
+app.post(["/api/stripe/webhook", "/.proxy/api/stripe/webhook"], express.raw({ type: "application/json", limit: "1mb" }), (req, res) => {
+  if (!stripeConfig.webhookSecret) return res.status(503).send("Webhook not configured");
+  if (!Buffer.isBuffer(req.body)) return res.status(400).send("Expected raw body");
+  if (!verifyStripeSignature(req.body, req.headers["stripe-signature"], stripeConfig.webhookSecret)) {
+    return res.status(400).send("Invalid signature");
+  }
+  let ev;
+  try { ev = JSON.parse(req.body.toString("utf8")); } catch (e) { return res.status(400).send("Invalid JSON"); }
+  if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
+    const session = ev.data && ev.data.object;
+    const isPaid = ev.type === "checkout.session.async_payment_succeeded" || (session && session.payment_status === "paid");
+    if (session && isPaid && session.id) {
+      if (!Array.isArray(serverStats.processedPayments)) serverStats.processedPayments = [];
+      if (!serverStats.processedPayments.includes(session.id)) {
+        const meta = session.metadata || {};
+        const pack = MEDAL_SHOP_PACKS.find((pk) => pk.id === meta.packId);
+        const pl = players.get(meta.playerId) || findPlayerByUserId(meta.userId);
+        if (pack && pl) {
+          pl.medals += pack.medals;
+          serverStats.processedPayments.push(session.id);
+          if (serverStats.processedPayments.length > 2000) serverStats.processedPayments.splice(0, serverStats.processedPayments.length - 2000);
+          scheduleSaveAll();
+          syncPlayerClients(pl.id);
+          for (const c of wss.clients) {
+            if (c.readyState === 1 && c.playerId === pl.id) {
+              c.send(JSON.stringify({ type: "notice", text: `購入完了：+${pack.medals.toLocaleString()} を追加しました！` }));
+              c.send(JSON.stringify({ type: "sfx", name: "special" }));
+            }
+          }
+        }
+      }
+    }
+  }
+  res.json({ received: true });
+});
+
 app.use(express.json());
 app.use("/bgm", express.static(BGM_DIR));
 app.use("/.proxy/bgm", express.static(BGM_DIR));
+
+app.get(["/api/shop/packs", "/.proxy/api/shop/packs"], (req, res) => {
+  res.json({
+    enabled: Boolean(stripeConfig.secretKey && stripeConfig.webhookSecret),
+    packs: MEDAL_SHOP_PACKS,
+  });
+});
+
+app.post(["/api/shop/checkout", "/.proxy/api/shop/checkout"], async (req, res) => {
+  if (!stripeConfig.secretKey || !stripeConfig.webhookSecret) {
+    return res.status(503).json({ error: "決済設定が未完了です（STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET を設定してください）" });
+  }
+  const packId = String((req.body && req.body.packId) || "");
+  const userId = String((req.body && req.body.userId) || "");
+  const pack = MEDAL_SHOP_PACKS.find((pk) => pk.id === packId);
+  const pl = findPlayerByUserId(userId);
+  if (!pack) return res.status(400).json({ error: "無効なパックです" });
+  if (!pl) return res.status(404).json({ error: "ユーザーIDが見つかりません" });
+  const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+  const host = String(req.headers["x-forwarded-host"] || req.get("host") || "").split(",")[0].trim();
+  const baseUrl = stripeConfig.publicBaseUrl || `${proto}://${host}`;
+  try {
+    const params = new URLSearchParams({
+      mode: "payment",
+      "line_items[0][price_data][currency]": "jpy",
+      "line_items[0][price_data][unit_amount]": String(pack.priceYen),
+      "line_items[0][price_data][product_data][name]": `さんさんガーデン ${pack.medals.toLocaleString()} (${pack.label})`,
+      "line_items[0][quantity]": "1",
+      success_url: `${baseUrl}/?purchase=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/?purchase=cancel`,
+      "metadata[playerId]": pl.id,
+      "metadata[userId]": pl.userId,
+      "metadata[packId]": pack.id,
+    });
+    const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${stripeConfig.secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params,
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.url) return res.status(502).json({ error: (data.error && data.error.message) || "決済ページの作成に失敗しました" });
+    res.json({ url: data.url });
+  } catch (e) {
+    res.status(500).json({ error: "決済サーバーとの通信に失敗しました" });
+  }
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
