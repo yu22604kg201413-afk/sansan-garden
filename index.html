@@ -335,10 +335,19 @@
     }
     .card { background: var(--panel); border: 1.5px solid var(--border); border-radius: 16px; padding: clamp(6px, 1vw, 11px); box-shadow: 0 14px 36px rgba(0,0,0,0.52), inset 0 1px 0 rgba(255,242,198,0.20); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
     .wheel-wrap { position: relative; padding: 0; background: #05090d; min-height: 0; height: 100%; }
-    .game-pane { container-type: size; }
-    .tower-visual-box { min-height: 0; }
-    .bingo-stage { min-height: 0; }
-    .bingo-board-wrap { width: min(100%, 100cqh); height: auto; aspect-ratio: 1 / 1; }
+    .game-pane { overflow-y: auto; }
+    .split-with-odds { min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(132px, 16vw, 176px); }
+    .odds-panel { min-height: 0; overflow: hidden; padding: 5px; gap: 3px; }
+    .odds-row { padding: 3px 6px; font-size: clamp(0.74rem, 1.25dvh, 0.88rem); }
+    .odds-medals { font-size: clamp(0.82rem, 1.4dvh, 0.98rem); }
+    .tower-main-col { min-height: 0; overflow: hidden; }
+    .tower-visual-box { min-height: 0; overflow: hidden; padding: 6px; }
+    .tower-stack { gap: 2px; padding-top: 28px; }
+    .tower-block { height: clamp(14px, 2.4dvh, 22px); font-size: 0.72rem; }
+    .bingo-stage { min-height: 0; overflow: hidden; }
+    .bingo-board-wrap { width: auto; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1 / 1; }
+    .bingo-grid { gap: clamp(2px, 0.4dvh, 4px); }
+    .bingo-cell { font-size: clamp(0.78rem, 1.8dvh, 1.32rem); border-radius: 7px; }
     .add-bet-btn, .cancel-btn { padding: clamp(5px, 0.9dvh, 8px) clamp(8px, 1.2vw, 13px); font-size: clamp(0.82rem, 1.5dvh, 1rem); }
     .wheel-wrap::before, .wheel-wrap::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; z-index: 3; }
     .wheel-wrap::before { top: 0; height: 112px; background: linear-gradient(180deg, rgba(4,7,10,0.82) 0%, transparent 100%); }
