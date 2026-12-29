@@ -1160,9 +1160,9 @@ wss.on("connection", (ws, req) => {
         players.set(pid, { ...oldP, id: pid, userId: oldP.userId || generateUniqueUserId(), nameChangedAt: oldP.nameChangedAt || 0, stationNo: stNo });
         scheduleSaveAll();
       }
-      if (!players.has(pid)) { players.set(pid, { id: pid, userId: generateUniqueUserId(), nameChangedAt: 0, name: discordName || String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`, medals: INITIAL_MEDALS, isDiscord: Boolean(discordName), jpSteps: 0, jpValue: 0, pendingCompensation: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false }); scheduleSaveAll(); }
-      else { const p = players.get(pid); p.stationNo = stNo; if (!p.userId) { p.userId = generateUniqueUserId(); scheduleSaveAll(); } if (discordName) { p.name = discordName; p.isDiscord = true; scheduleSaveAll(); } }
-    const p = players.get(pid); sendPlayerUpdate(ws, p); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws); ws.send(JSON.stringify({ type: "chatHistory", messages: chatHistory }));
+      for (const st of game.jpc.stations) if (st.ownerId === player.id) st.ownerName = cleanName;
+      const nextDate = new Date(now + NAME_CHANGE_COOLDOWN_MS).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
+      const p = players.get(pid); sendPlayerUpdate(ws, p); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws); ws.send(JSON.stringify({ type: "chatHistory", messages: chatHistory }));
       if (p.pendingCompensation > 0) { const comp = p.pendingCompensation; p.pendingCompensation = 0; scheduleSaveAll(); ws.send(JSON.stringify({ type: "compensationNotice", amount: comp })); }
       return;
     }
