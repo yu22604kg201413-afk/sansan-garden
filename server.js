@@ -880,7 +880,7 @@ function stepSansanJp() {
     }
     return;
   }
-  onst tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
+  const tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
   if (sj.subPhase === "SPINNING") { if (elapsedSec >= tl.stops[0]) { sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(0); } return; }
   if (sj.subPhase === "STOPPING") {
     while (sj.stoppedCount < SANSAN_JP_REELS && elapsedSec >= tl.stops[sj.stoppedCount]) { const idx = sj.stoppedCount; sj.stoppedCount += 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(idx); }
