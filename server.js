@@ -426,8 +426,6 @@ function restorePlayersFromObject(raw) {
   if (needSave) scheduleSaveAll();
   guestCounter = count + 1; return count;
 }
-  guestCounter = count + 1; return count;
-}
 function restoreStatsFromObject(raw) {
   if (!raw || typeof raw !== "object") return;
   if (typeof raw.recentIn === "number") serverStats.recentIn = Math.max(0, Math.min(PO_WINDOW_CAP, raw.recentIn));
