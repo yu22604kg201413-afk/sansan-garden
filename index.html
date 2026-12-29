@@ -584,8 +584,8 @@
     .tower-item { background: rgba(15,28,32,0.92); border: 1.5px solid rgba(216,178,94,0.26); border-radius: 9px; padding: 4px; text-align: center; cursor: pointer; }
     .tower-item.selected { animation: breatheGlow 1.9s ease-in-out infinite alternate; }
 
-    .bac-arena { flex: 1 1 auto; min-height: 0; width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 7px; }
-    .bac-side { background: radial-gradient(circle at top,rgba(20,48,40,0.9),rgba(9,18,20,0.96)); border: 2px solid rgba(216,178,94,0.3); border-radius: 14px; padding: 8px; text-align: center; cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; overflow: hidden; }
+    .bac-arena { flex: 1 1 auto; min-height: 175px; width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 14px; }
+    .bac-side { background: radial-gradient(circle at top,rgba(20,48,40,0.9),rgba(9,18,20,0.96)); border: 2px solid rgba(216,178,94,0.3); border-radius: 14px; padding: 8px 8px 12px; text-align: center; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; overflow: hidden; }
     .bac-side.selected { border-color: var(--brass-hi); }
     .bac-side.winning-player { animation: winAuraBlue 1.25s ease-in-out infinite alternate; }
     .bac-side.winning-banker { animation: winAuraRed 1.25s ease-in-out infinite alternate; }
