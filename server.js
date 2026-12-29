@@ -350,10 +350,10 @@ const OUTER_OMEGA = 0.013, INNER_OMEGA = -0.020, COLLECTION_ANGLE = Math.PI / 2;
 
 function pickBallStickDuration() {
   const r = Math.random();
-  return r < 0.30 ? 4.0 + Math.random() * 4.5   // 4.0〜8.5秒（平均 6.25秒 × 30%）
-       : r < 0.72 ? 8.5 + Math.random() * 6.0   // 8.5〜14.5秒（平均 11.5秒 × 42%）
-       : r < 0.92 ? 14.5 + Math.random() * 5.0  // 14.5〜19.5秒（平均 17.0秒 × 20%）
-       :            19.5 + Math.random() * 4.5; // 19.5〜24.0秒（平均 21.75秒 × 8%）
+  return r < 0.58 ? 6.0 + Math.random() * 2.5    // 6.0〜8.5秒（平均 7.25秒 × 58%）
+       : r < 0.86 ? 8.5 + Math.random() * 4.5    // 8.5〜13.0秒（平均 10.75秒 × 28%）
+       : r < 0.96 ? 13.0 + Math.random() * 7.0   // 13.0〜20.0秒（平均 16.5秒 × 10%）
+       :            20.0 + Math.random() * 10.0; // 20.0〜30.0秒（平均 25.0秒 × 4%）
 }
 const players = new Map(), stationSeats = new Map(), chatHistory = [];
 const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, sansanJpDayKey: "", sansanJpTriggerAt: 0, sansanJpDoneDay: "", processedPayments: [] };
