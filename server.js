@@ -485,21 +485,27 @@ function isNormalRoundBgmScene(scene) {
   return Boolean(scene) && scene !== "silence" && scene !== "betting" && scene !== "result" && scene !== "perfect" && scene !== "sansan_jp" && !JPC_BGM_SCENES.has(scene);
 }
 
-function advanceActiveBgmClock(nowMs = Date.now()) {
+function advanceActiveBgmClock(nowMs = Date.now(), nextScene = activeBgmScene) {
   const dt = Math.max(0, nowMs - lastBgmTickMs);
   lastBgmTickMs = nowMs;
-  if (!activeBgmScene || activeBgmScene === "silence" || wss.clients.size === 0 || dt <= 0) return;
+  const hasActiveListener = Array.from(wss.clients).some((c) => c.readyState === 1 && c.playerId);
+  if (!activeBgmScene || activeBgmScene === "silence" || !hasActiveListener || dt <= 0) return;
+  if (nextScene && nextScene !== activeBgmScene) return;
   const cur = sceneElapsedMsMap.get(activeBgmScene) || 0;
   sceneElapsedMsMap.set(activeBgmScene, cur + dt);
 }
 
 function syncServerBgmScene(scene, nowMs = Date.now()) {
-  advanceActiveBgmClock(nowMs);
+  advanceActiveBgmClock(nowMs, scene);
   if (!scene) return;
   const isJpcNow = JPC_BGM_SCENES.has(scene);
   if (scene !== activeBgmScene) {
-    if (wasInJpcBgm && !isJpcNow && isNormalRoundBgmScene(scene)) {
-      // JPC終了後、通常ゲームに戻ったときのみ保存済み経過時間から再開
+    if (scene === "jpc_inner") {
+      // JPCの内周に入ったら必ずサーバー再生時間0秒から再生
+      sceneElapsedMsMap.set("jpc_inner", 0);
+      sceneStartedAtMap.set("jpc_inner", nowMs);
+    } else if (isNormalRoundBgmScene(scene)) {
+      // 通常ゲームの外周へ戻ったとき（内周・JPCからの復帰含む）は一時停止していた経過時間から再開
       const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
       sceneStartedAtMap.set(scene, nowMs - savedElapsed);
     } else if (!sceneStartedAtMap.has(scene)) {
