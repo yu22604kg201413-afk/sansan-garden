@@ -1440,7 +1440,15 @@
     function tryJoin() {
       if (hasJoined || !wsOpened || !authDone) return;
       hasJoined = true;
-      ws.send(JSON.stringify(discordAuthToken ? { type: "join", authToken: discordAuthToken } : { type: "join" }));
+      let myClientId = "";
+      try {
+        myClientId = localStorage.getItem("sansan_client_id") || "";
+        if (!myClientId) {
+          myClientId = "u_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem("sansan_client_id", myClientId);
+        }
+      } catch (e) {}
+      ws.send(JSON.stringify(discordAuthToken ? { type: "join", clientId: myClientId, authToken: discordAuthToken } : { type: "join", clientId: myClientId }));
     }
     async function initDiscordAuth() {
       const badge = document.getElementById("modeBadge");
