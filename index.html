@@ -2048,7 +2048,7 @@
         _origSyncToServer(scene, startedAt, serverNow, epoch, force);
         return;
       }
-      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch && !bgmPool[scene].paused) return;
+      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch && (!bgmPool[scene].paused || bgmPool[scene].ended)) return;
       _origStop();
       if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== scene) {
         bgmPool[currentBgmKey].pause();
@@ -2061,8 +2061,9 @@
       const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
       const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
       next.volume = Math.max(0, Math.min(1, baseVol * ratio));
+      const isJpcBgm = scene.startsWith("jpc_");
       const elapsed = startedAt ? Math.max(0, (serverNow - startedAt) / 1000) : 0;
-      if (elapsed > 0.5 && next.duration) {
+      if (!isJpcBgm && elapsed > 0.5 && next.duration) {
         next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
       } else {
         next.currentTime = 0;
