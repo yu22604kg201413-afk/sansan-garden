@@ -2238,41 +2238,14 @@
       if (el.classList.contains("add-bet-btn")) { el.classList.remove("rippling"); void el.offsetWidth; el.classList.add("rippling"); }
       const act = el.dataset.action;
       if (act === "setType") {
-        ws.send(JSON.stringify({ type: "setGameType", game: el.dataset.game, variant: el.dataset.val }));
-      } else if (act === "selectTower") {
-        if (serverState && serverState.phase !== "BETTING") return;
-        selectedTowerChoice = el.dataset.val;
-        if (mySummary.tower.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "tower", choice: selectedTowerChoice }));
-        lastPaneHtml = ""; updateGamePane();
-      } else if (act === "selectBac") {
-        if (serverState && serverState.phase !== "BETTING") return;
-        selectedBaccaratChoice = el.dataset.val;
-        if (mySummary.baccarat.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "baccarat", choice: selectedBaccaratChoice }));
-        lastPaneHtml = ""; updateGamePane();
-      } else if (act === "addBet") {
-        const now = Date.now(); if (now < betLockUntil) return; betLockUntil = now + 80;
-        ensureAudio();
-        const gKey = el.dataset.game, payload = { type: "addBet", game: gKey, addAmount: parseInt(el.dataset.amt, 10) };
-        if (gKey === "tower") payload.choice = selectedTowerChoice;
-        if (gKey === "baccarat") payload.choice = selectedBaccaratChoice;
-        if (gKey === "bingo") payload.variant = (myBingoCard && myBingoCard.type) || me.bingoType || "A";
-        if (gKey === "balloon") payload.variant = me.balloonType || "A";
-        ws.send(JSON.stringify(payload));
-      } else if (act === "cancelBet") {
-        ws.send(JSON.stringify({ type: "cancelBet", game: el.dataset.game }));
-      } else if (act === "selectMiniSt") {
-        if (serverState && serverState.phase !== "JPC_PREP") return;
-        selectedMiniStation = parseInt(el.dataset.val, 10);
-        if (mySummary.myMiniBet) ws.send(JSON.stringify({ type: "changeMiniJpStation", station: selectedMiniStation }));
-        lastPaneHtml = ""; updateGamePane();
-      } else if (act === "addMiniBet") {
-        const now = Date.now(); if (now < betLockUntil) return; betLockUntil = now + 80;
-        ensureAudio();
-        ws.send(JSON.stringify({ type: "addMiniJpBet", station: selectedMiniStation, addAmount: parseInt(el.dataset.amt, 10) }));
-      } else if (act === "cancelMiniBet") {
-        ws.send(JSON.stringify({ type: "cancelMiniJpBet" }));
-      }
-    });
+  if (el.dataset.game === "bingo") {
+    bingoOddsSwapping = true;
+    clearTimeout(bingoOddsSwapTimer);
+    bingoOddsSwapTimer = setTimeout(() => { bingoOddsSwapping = false; lastPaneHtml = ""; updateGamePane(); }, 380);
+  }
+  ws.send(JSON.stringify({ type: "setGameType", game: el.dataset.game, variant: el.dataset.val }));
+  lastPaneHtml = ""; updateGamePane();
+}
     document.getElementById("bgmBtn").addEventListener("click", (e) => {
       bgmOn = !bgmOn;
       e.target.textContent = bgmOn ? "🎵 BGM:ON" : "🔇 BGM:OFF";
