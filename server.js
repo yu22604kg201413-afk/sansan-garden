@@ -348,7 +348,26 @@ const OUTER_OMEGA = 0.013, INNER_OMEGA = -0.020, COLLECTION_ANGLE = Math.PI / 2;
 function pickBallStickDuration() { const r = Math.random(); return r < 0.28 ? 5.0 + Math.random() * 4.5 : r < 0.68 ? 9.5 + Math.random() * 6.0 : r < 0.88 ? 15.5 + Math.random() * 7.5 : 23.0 + Math.random() * 7.0; }
 
 const players = new Map(), stationSeats = new Map(), chatHistory = [];
-const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0 };
+const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, processedPayments: [] };
+const UID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function generateUniqueUserId() {
+  for (let tries = 0; tries < 60; tries++) {
+    const bytes = crypto.randomBytes(8);
+    let code = "";
+    for (let i = 0; i < 8; i++) code += UID_CHARS[bytes[i] % UID_CHARS.length];
+    const uid = `SS-${code.slice(0, 4)}-${code.slice(4, 8)}`;
+    let dup = false;
+    for (const p of players.values()) { if (p.userId === uid) { dup = true; break; } }
+    if (!dup) return uid;
+  }
+  return `SS-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+}
+function findPlayerByUserId(rawUid) {
+  const norm = String(rawUid || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!norm) return null;
+  for (const p of players.values()) if (String(p.userId || "").toUpperCase() === norm) return p;
+  return null;
+}
 let nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000, guestCounter = 1, saveTimer = null, isSaving = false, savePending = false;
 
 // サーバー全体BGM再生位置管理（同一ラウンド内は外周BGM等の基準時刻を保持、新ラウンドでクリア）
