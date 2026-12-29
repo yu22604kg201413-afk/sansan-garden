@@ -2261,10 +2261,10 @@
         if (!data.enabled) {
           msgEl.textContent = "決済機能は準備中です（サーバー側のStripe設定が未完了です）";
         }
-        listEl.innerHTML = packs.map((pk) => `
-          <button type="button" class="shop-pack-btn" data-pack-id="${escapeHtml(pk.id)}" ${data.enabled ? "" : "disabled"}>
+        listEl.innerHTML = packs.map((pk, idx) => `
+          <button type="button" class="shop-pack-btn ${idx === packs.length - 1 ? "featured" : ""}" data-pack-id="${escapeHtml(pk.id)}" ${data.enabled ? "" : "disabled"}>
             <span class="shop-pack-label">${escapeHtml(pk.label || "")}</span>
-            <span class="shop-pack-amount num-3d">🪙 ${Number(pk.medals).toLocaleString()}</span>
+            <span class="shop-pack-amount num-3d">🎫 ${Number(pk.tickets).toLocaleString()}</span>
             <span class="shop-pack-price">¥${Number(pk.priceYen).toLocaleString()}</span>
           </button>
         `).join("");
