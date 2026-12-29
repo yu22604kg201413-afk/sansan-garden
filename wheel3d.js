@@ -332,13 +332,13 @@
     c.width = 512; c.height = 256;
     const g = c.getContext("2d");
     const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, "#05090e");
-    grad.addColorStop(0.55, "#102822");
-    grad.addColorStop(1, "#04070a");
+    grad.addColorStop(0, "#1c0e1c");
+    grad.addColorStop(0.52, "#3a1d32");
+    grad.addColorStop(1, "#140913");
     g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 110; i++) {
-      const x = (i * 73) % 512, y = (i * 41) % 210, r = 0.8 + (i % 3) * 0.7;
-      g.fillStyle = i % 4 === 0 ? "rgba(255,224,130,0.52)" : "rgba(180,245,220,0.28)";
+    for (let i = 0; i < 120; i++) {
+      const x = (i * 73) % 512, y = (i * 41) % 210, r = 1.0 + (i % 3) * 0.85;
+      g.fillStyle = i % 3 === 0 ? "rgba(255,235,175,0.62)" : i % 3 === 1 ? "rgba(255,175,215,0.42)" : "rgba(195,245,225,0.34)";
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
     const tex = new THREE.CanvasTexture(c);
