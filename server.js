@@ -1089,7 +1089,25 @@ function finishRound(reasonText, returnMult = 0) {
   const participantIds = new Set([...game.bets.keys(), ...game.roundMiniTotalBets.keys()]);
   for (const l of game.roundJpcLogs) { if (l.winnerId) participantIds.add(l.winnerId); if (l.miniWins) for (const pid of Object.keys(l.miniWins)) participantIds.add(pid); }
   const results = []; let roundOut = 0;
-  for (const pid of participantIds) { const rec = game.bets.get(pid), sum = calcPlayerBetsSummary(pid), grandBet = sum.totalBet + sum.miniJpTotalBet, jpcAndMiniWin = sum.jpcPayout + sum.miniJpPayout; if (grandBet <= 0 && jpcAndMiniWin <= 0) continue; const pl = players.get(pid); const pay = sum.totalPayout + sum.returnBonus; if (pl && pay > 0) pl.medals += pay; roundOut += pay; results.push({ id: pid, name: (pl && pl.name) || (rec && rec.name) || "プレイヤー", totalBet: grandBet, payout: pay + jpcAndMiniWin, returnBonus: sum.returnBonus, jpcPayout: jpcAndMiniWin }); }
+  for (const pid of participantIds) {
+    const rec = game.bets.get(pid), sum = calcPlayerBetsSummary(pid), grandBet = sum.totalBet + sum.miniJpTotalBet, jpcAndMiniWin = sum.jpcPayout + sum.miniJpPayout;
+    if (grandBet <= 0 && jpcAndMiniWin <= 0) continue;
+    const pl = players.get(pid); const pay = sum.totalPayout + sum.returnBonus;
+    if (pl) {
+      if (pay > 0) pl.medals += pay;
+      const st = ensurePlayerStats(pl);
+      st.totalWin += pay;
+      st.maxRoundWin = Math.max(st.maxRoundWin, pay + jpcAndMiniWin);
+      if (sum.balloon.bet > 0) { st.gameWins.balloon += sum.balloon.payout; st.maxBalloonStage = Math.max(st.maxBalloonStage, game.balloon.stage || 1); }
+      if (sum.bingo.bet > 0) { st.gameWins.bingo += sum.bingo.payout; st.maxBingoLines = Math.max(st.maxBingoLines, sum.bingo.lines || 0); }
+      if (sum.tower.bet > 0) { st.gameWins.tower += sum.tower.payout; st.maxTowerSteps = Math.max(st.maxTowerSteps, sum.tower.steps || 0); }
+      if (sum.baccarat.bet > 0) st.gameWins.baccarat += sum.baccarat.payout;
+      if (game.ballCount >= MAX_BALLS && sum.totalBet > 0) st.perfectGames += 1;
+      st.lastActiveAt = Date.now();
+    }
+    roundOut += pay;
+    results.push({ id: pid, name: (pl && pl.name) || (rec && rec.name) || "プレイヤー", totalBet: grandBet, payout: pay + jpcAndMiniWin, returnBonus: sum.returnBonus, jpcPayout: jpcAndMiniWin });
+  }
   recordPoStat(0, roundOut); results.sort((a, b) => b.payout - a.payout); game.lastResults = results; game.phase = "RESULT"; game.countdown = RESULT_SEC; game.statusMessage = reasonText; persistActiveRound(null); sendSfx("finish"); syncAllPlayers(); scheduleSaveAll();
 }
 function stepPhysics(dt) {
