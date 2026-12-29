@@ -412,16 +412,20 @@ function releaseStationIfDisconnected(playerId) {
   for (const [stNo, pid] of stationSeats.entries()) if (pid === playerId) stationSeats.delete(stNo);
 }
 function restorePlayersFromObject(raw) {
-  let count = 0;
+  let count = 0, needSave = false;
   if (raw && typeof raw === "object") {
     for (const [id, d] of Object.entries(raw)) {
       if (d && typeof d.medals === "number") {
         const steps = Math.max(0, Math.min(MAX_JP_STEPS, Math.floor(Number(d.jpSteps) || 0)));
-        players.set(id, { id, name: String(d.name || "プレイヤー").slice(0, 12), medals: Math.max(0, Math.floor(d.medals)), isDiscord: Boolean(d.isDiscord), jpSteps: steps, jpValue: steps > 0 ? Math.max(0, Math.floor(Number(d.jpValue) || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(Number(d.pendingCompensation) || 0)), stationNo: null, bingoType: d.bingoType === "B" ? "B" : "A", balloonType: d.balloonType === "B" ? "B" : "A", lastRoundBets: d.lastRoundBets && typeof d.lastRoundBets === "object" ? d.lastRoundBets : null, jpcEnteredThisRound: false });
+        const uid = (typeof d.userId === "string" && d.userId.trim()) ? d.userId.trim().toUpperCase() : (needSave = true, generateUniqueUserId());
+        players.set(id, { id, userId: uid, nameChangedAt: Math.max(0, Math.floor(Number(d.nameChangedAt) || 0)), name: String(d.name || "プレイヤー").slice(0, 12), medals: Math.max(0, Math.floor(d.medals)), isDiscord: Boolean(d.isDiscord), jpSteps: steps, jpValue: steps > 0 ? Math.max(0, Math.floor(Number(d.jpValue) || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(Number(d.pendingCompensation) || 0)), stationNo: null, bingoType: d.bingoType === "B" ? "B" : "A", balloonType: d.balloonType === "B" ? "B" : "A", lastRoundBets: d.lastRoundBets && typeof d.lastRoundBets === "object" ? d.lastRoundBets : null, jpcEnteredThisRound: false });
         count++;
       }
     }
   }
+  if (needSave) scheduleSaveAll();
+  guestCounter = count + 1; return count;
+}
   guestCounter = count + 1; return count;
 }
 function restoreStatsFromObject(raw) {
