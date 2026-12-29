@@ -649,7 +649,20 @@ async function loadAllData() {
     if (fs.existsSync(STATS_PATH)) try { restoreStatsFromObject(JSON.parse(fs.readFileSync(STATS_PATH, "utf8"))); } catch (e) {}
     if (fs.existsSync(ACTIVE_ROUND_PATH)) try { savedRound = JSON.parse(fs.readFileSync(ACTIVE_ROUND_PATH, "utf8")); } catch (e) {}
   }
-  if (savedRound) { const cnt = simulateInterruptedRound(savedRound); await persistActiveRound(null); await saveAllDataNow(); console.log(`🛠️ 補填完了（${cnt}名）`); }
+  const MAX_RESUME_AGE_MS = 5 * 60 * 1000;
+  if (savedRound) {
+    const savedAt = Number(savedRound.savedAt) || 0;
+    const elapsedMs = savedAt > 0 ? Math.max(0, Date.now() - savedAt) : MAX_RESUME_AGE_MS + 1;
+    const isAlreadyFinishedPhase = savedRound.phase === "RESULT" || savedRound.phase === "PERFECT_HOLD";
+    if (!isAlreadyFinishedPhase && elapsedMs <= MAX_RESUME_AGE_MS && restoreActiveRound(savedRound)) {
+      console.log(`♻️ ゲーム中状態を復元（第 ${game.ballCount} 球 / 経過 ${Math.round(elapsedMs / 1000)}秒）`);
+    } else {
+      const cnt = simulateInterruptedRound(savedRound);
+      await persistActiveRound(null);
+      await saveAllDataNow();
+      console.log(`🛠️ 終了後判定のため補填完了（${cnt}名）`);
+    }
+  }
 }
 async function saveAllDataNow() {
   if (isSaving) { savePending = true; return; }
