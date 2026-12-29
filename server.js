@@ -1020,7 +1020,7 @@ function startJpcPrep() {
   ["jpc_start", "jpc_outer", "jpc_inner", "jpc_win"].forEach((s) => sceneStartedAtMap.delete(s));
   game.jpc.active = true; game.jpc.challengerNum = null; game.jpc.winnerStation = null; game.jpc.winnerName = ""; game.jpc.winnerJpMult = 1; game.jpc.miniBets.clear(); game.jpc.miniWinners = [];
   const seatedMap = new Map();
-  for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId) continue; const p = players.get(c.playerId); if (p && p.stationNo && !seatedMap.has(p.stationNo)) { seatedMap.set(p.stationNo, p); if (p.jpSteps >= JPC_ENTRY_STEPS) p.jpcEnteredThisRound = true; } }
+  for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId) continue; const p = players.get(c.playerId); if (p && p.stationNo && !seatedMap.has(p.stationNo)) { seatedMap.set(p.stationNo, p); if (p.jpSteps >= JPC_ENTRY_STEPS) { p.jpcEnteredThisRound = true; ensurePlayerStats(p).jpcEntries += 1; } } }
   const stations = []; for (let i = 1; i <= 10; i++) { const p = seatedMap.get(i) || null, eligible = Boolean(p && p.jpSteps >= JPC_ENTRY_STEPS); stations.push({ num: i, ownerId: eligible ? p.id : null, ownerName: p ? p.name : "未着席", seated: Boolean(p), eligible, count: 0 }); }
   game.jpc.stations = stations; game.outerMode = "jpc"; game.innerMode = "jpc"; game.phase = "JPC_PREP"; game.countdown = JPC_PREP_SEC; game.statusMessage = "🌟 JACKPOT CHANCE 開幕！"; syncAllPlayers();
 }
