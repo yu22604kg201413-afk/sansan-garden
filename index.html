@@ -621,9 +621,9 @@
   </div>
 
   <div class="comp-modal" id="shopModal">
-    <div class="comp-box">
-      <div class="comp-title font-casino text-3d-gold">MEDAL SHOP</div>
-      <div class="comp-msg" style="margin-bottom:8px;">購入するパックを選んでください</div>
+    <div class="comp-box shop-box">
+      <div class="comp-title font-casino text-3d-gold">SANSAN TICKET SHOP</div>
+      <div class="comp-msg" style="margin-bottom:8px;font-size:0.88rem;">購入するさんさんチケットのパックを選んでください<br><small style="color:var(--muted);">（今後使用できるゲーム内クレジット・7段階）</small></div>
       <div class="shop-pack-list" id="shopPackList"></div>
       <div class="uid-msg err" id="shopMsg"></div>
       <div class="modal-subnote">※決済完了後（Stripe）、反映まで数秒かかる場合があります。</div>
@@ -633,21 +633,68 @@
 
   <div class="comp-modal" id="accountModal">
     <div class="comp-box">
-      <div class="comp-title font-casino text-3d-gold">USER ID / 端末共有</div>
-      <div style="font-size:0.8rem;color:var(--muted);font-weight:700;">あなたのユーザーID</div>
-      <div class="uid-box">
-        <span class="uid-code num-3d" id="myUserIdText">—</span>
-        <button type="button" class="btn-small" id="copyUserIdBtn">コピー</button>
+      <div class="comp-title font-casino text-3d-gold">設定</div>
+      <div class="settings-sec">
+        <div class="settings-sec-title">プレイヤー名変更</div>
+        <form class="uid-form" id="nameChangeForm" autocomplete="off">
+          <input class="uid-input" id="settingsNameInput" type="text" maxlength="12" style="text-transform:none;letter-spacing:0;" placeholder="新しい名前（12文字以内）" />
+          <button type="submit" class="comp-ok-btn" id="saveNameBtn" style="padding:8px 16px;font-size:0.85rem;">変更</button>
+        </form>
+        <div class="name-lock-note" id="nameLockNote">名前変更：変更可能（変更後90日間は変更不可）</div>
       </div>
-      <div style="font-size:0.8rem;color:#d6ece5;font-weight:700;text-align:left;">別端末のデータを共有（ID入力）</div>
-      <form class="uid-form" id="uidSwitchForm" autocomplete="off">
-        <input class="uid-input" id="uidInput" type="text" maxlength="20" placeholder="例: SS-ABCD-1234" />
-        <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">切替</button>
+      <div class="settings-sec">
+        <div class="settings-sec-title">ユーザーID / 端末共有</div>
+        <div class="uid-box">
+          <span class="uid-code num-3d" id="myUserIdText">—</span>
+          <button type="button" class="btn-small" id="copyUserIdBtn">コピー</button>
+        </div>
+        <div style="font-size:0.78rem;color:#d6ece5;font-weight:700;">別端末のデータを共有（ID入力）</div>
+        <form class="uid-form" id="uidSwitchForm" autocomplete="off">
+          <input class="uid-input" id="uidInput" type="text" maxlength="20" placeholder="例: SS-ABCD-1234" />
+          <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">切替</button>
+        </form>
+        <div class="uid-msg" id="uidMsg"></div>
+        <div class="modal-subnote">※ユーザーIDを知っている端末から同じデータにアクセスできるため、他人に共有しないよう管理してください。</div>
+      </div>
+      <div style="margin-top:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <button class="btn-small" id="openMyStatsBtn" style="padding:7px 18px;font-size:0.84rem;">📊 自分の統計を見る</button>
+        <button class="btn-small" id="closeAccountBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="comp-modal" id="rankingModal">
+    <div class="comp-box ranking-box">
+      <div class="comp-title font-casino text-3d-gold" style="text-align:center;">RANKING</div>
+      <form class="rank-search-row" id="rankingSearchForm" autocomplete="off">
+        <input class="uid-input" id="rankingSearchInput" type="text" maxlength="20" style="text-transform:none;letter-spacing:0;" placeholder="プレーヤー名で検索…" />
+        <button type="submit" class="btn-small" style="padding:6px 14px;">検索</button>
+        <button type="button" class="btn-small" id="rankingClearBtn" style="padding:6px 12px;">クリア</button>
       </form>
-      <div class="uid-msg" id="uidMsg"></div>
-      <div class="name-lock-note" id="nameLockNote">名前変更：変更可能（変更後90日間は変更不可）</div>
-      <div class="modal-subnote">※ユーザーIDを知っている端末から同じデータにアクセスできるため、他人に共有しないよう管理してください。</div>
-      <div style="margin-top:14px;"><button class="btn-small" id="closeAccountBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button></div>
+      <div class="rank-sort-bar" id="rankingSortBar">
+        <button type="button" class="rank-sort-btn active" data-sort="medals">メダル</button>
+        <button type="button" class="rank-sort-btn" data-sort="totalWin">総獲得</button>
+        <button type="button" class="rank-sort-btn" data-sort="maxRoundWin">最高獲得</button>
+        <button type="button" class="rank-sort-btn" data-sort="roundsPlayed">参加数</button>
+        <button type="button" class="rank-sort-btn" data-sort="jpcTotalWin">JP獲得</button>
+      </div>
+      <div class="rank-summary" id="rankingSummary"><span>読み込み中…</span></div>
+      <div class="rank-list" id="rankingList"></div>
+      <div style="margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-small" id="rankingMyStatsBtn" style="padding:7px 18px;font-size:0.84rem;">📊 自分の統計</button>
+        <button type="button" class="btn-small" id="closeRankingBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="comp-modal" id="statsModal">
+    <div class="comp-box stats-box">
+      <div class="comp-title font-casino text-3d-gold" style="text-align:center;">PLAYER STATS</div>
+      <div id="statsBody"><div style="color:var(--muted);text-align:center;padding:18px;">読み込み中…</div></div>
+      <div style="margin-top:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-small" id="statsBackBtn" style="padding:7px 18px;font-size:0.84rem;display:none;">← ランキングに戻る</button>
+        <button type="button" class="btn-small" id="closeStatsBtn" style="padding:7px 22px;font-size:0.86rem;">閉じる</button>
+      </div>
     </div>
   </div>
 
