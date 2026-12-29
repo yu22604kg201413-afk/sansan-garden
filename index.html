@@ -2074,9 +2074,147 @@
       if (soundOn) ensureAudio();
       e.target.textContent = soundOn ? "🔊 SE:ON" : "🔇 SE:OFF";
     });
+    function updateNameLockUI() {
+      const nameEl = document.getElementById("nameInput");
+      const lockNote = document.getElementById("nameLockNote");
+      const now = Date.now();
+      const nextAt = Number(me.nextNameChangeAt) || 0;
+      const locked = nextAt > now;
+      nameEl.readOnly = Boolean(me.isDiscord) || locked;
+      if (document.activeElement !== nameEl) nameEl.value = me.name;
+      if (me.isDiscord) {
+        nameEl.title = "Discord連携中は名前を変更できません";
+        if (lockNote) lockNote.textContent = "名前変更：Discord連携中のため変更不可";
+      } else if (locked) {
+        const remainDays = Math.ceil((nextAt - now) / (24 * 60 * 60 * 1000));
+        const dateStr = new Date(nextAt).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
+        nameEl.title = `あと${remainDays}日間変更できません（${dateStr}以降）`;
+        if (lockNote) lockNote.textContent = `名前変更：あと${remainDays}日間変更不可（${dateStr}以降）`;
+      } else {
+        nameEl.title = "名前を変更（変更後90日間は再変更不可）";
+        if (lockNote) lockNote.textContent = "名前変更：変更可能（変更後90日間は変更不可）";
+      }
+    }
+
     document.getElementById("nameInput").addEventListener("change", (e) => {
-      if (!me.isDiscord) ws.send(JSON.stringify({ type: "setName", name: e.target.value }));
+      if (me.isDiscord) { e.target.value = me.name; return; }
+      const nextAt = Number(me.nextNameChangeAt) || 0;
+      if (nextAt > Date.now()) {
+        const remainDays = Math.ceil((nextAt - Date.now()) / (24 * 60 * 60 * 1000));
+        showNotice(`名前はあと${remainDays}日間変更できません（90日制限）`);
+        e.target.value = me.name;
+        return;
+      }
+      const nextName = String(e.target.value || "").trim().slice(0, 12);
+      if (!nextName || nextName === me.name) { e.target.value = me.name; return; }
+      if (!window.confirm(`名前を「${nextName}」に変更しますか？\n変更すると90日間は再変更できません。`)) {
+        e.target.value = me.name;
+        return;
+      }
+      ws.send(JSON.stringify({ type: "setName", name: nextName }));
     });
+
+    // ユーザーID管理モーダル
+    document.getElementById("accountBtn").addEventListener("click", () => {
+      updateNameLockUI();
+      document.getElementById("myUserIdText").textContent = me.userId || "—";
+      document.getElementById("uidMsg").textContent = "";
+      document.getElementById("accountModal").classList.add("show");
+    });
+    document.getElementById("closeAccountBtn").addEventListener("click", () => {
+      document.getElementById("accountModal").classList.remove("show");
+    });
+    document.getElementById("copyUserIdBtn").addEventListener("click", async () => {
+      const msgEl = document.getElementById("uidMsg");
+      if (!me.userId) return;
+      try {
+        await navigator.clipboard.writeText(me.userId);
+        msgEl.className = "uid-msg ok"; msgEl.textContent = "ユーザーIDをコピーしました";
+      } catch (e) {
+        msgEl.className = "uid-msg err"; msgEl.textContent = "コピーに失敗しました。手動で選択してください";
+      }
+    });
+    document.getElementById("uidSwitchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = document.getElementById("uidInput").value.trim();
+      if (!val) return;
+      ws.send(JSON.stringify({ type: "switchUserId", userId: val }));
+    });
+
+    // メダルショップモーダル（Stripe Checkout）
+    const apiPrefix = isDiscordActivity ? "/.proxy" : "";
+    async function openShopModal() {
+      const listEl = document.getElementById("shopPackList");
+      const msgEl = document.getElementById("shopMsg");
+      msgEl.className = "uid-msg err";
+      msgEl.textContent = "";
+      listEl.innerHTML = `<div style="grid-column:1/-1;color:var(--muted);font-size:0.85rem;">読み込み中…</div>`;
+      document.getElementById("shopModal").classList.add("show");
+      try {
+        const resp = await fetch(`${apiPrefix}/api/shop/packs`);
+        const data = await resp.json();
+        const packs = Array.isArray(data.packs) ? data.packs : [];
+        if (!data.enabled) {
+          msgEl.textContent = "決済機能は準備中です（サーバー側のStripe設定が未完了です）";
+        }
+        listEl.innerHTML = packs.map((pk) => `
+          <button type="button" class="shop-pack-btn" data-pack-id="${escapeHtml(pk.id)}" ${data.enabled ? "" : "disabled"}>
+            <span class="shop-pack-label">${escapeHtml(pk.label || "")}</span>
+            <span class="shop-pack-amount num-3d">🪙 ${Number(pk.medals).toLocaleString()}</span>
+            <span class="shop-pack-price">¥${Number(pk.priceYen).toLocaleString()}</span>
+          </button>
+        `).join("");
+      } catch (e) {
+        listEl.innerHTML = "";
+        msgEl.textContent = "パック一覧の取得に失敗しました";
+      }
+    }
+    document.getElementById("openShopBtn").addEventListener("click", openShopModal);
+    document.getElementById("closeShopBtn").addEventListener("click", () => {
+      document.getElementById("shopModal").classList.remove("show");
+    });
+    document.getElementById("shopPackList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-pack-id]");
+      if (!btn || btn.disabled) return;
+      const msgEl = document.getElementById("shopMsg");
+      if (!me.userId) {
+        msgEl.className = "uid-msg err"; msgEl.textContent = "ユーザーIDを取得中です。接続後にお試しください";
+        return;
+      }
+      msgEl.className = "uid-msg"; msgEl.textContent = "決済ページを作成中…";
+      btn.disabled = true;
+      try {
+        const resp = await fetch(`${apiPrefix}/api/shop/checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ packId: btn.dataset.packId, userId: me.userId }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.url) {
+          msgEl.className = "uid-msg err"; msgEl.textContent = data.error || "決済ページを開けませんでした";
+          btn.disabled = false; return;
+        }
+        if (isDiscordActivity) window.open(data.url, "_blank", "noopener");
+        else location.href = data.url;
+      } catch (err) {
+        msgEl.className = "uid-msg err"; msgEl.textContent = "通信エラーが発生しました";
+        btn.disabled = false;
+      }
+    });
+    (function checkPurchaseReturn() {
+      const p = urlParams.get("purchase");
+      if (p === "success") {
+        showNotice("決済が完了しました！反映まで数秒お待ちください");
+        urlParams.delete("purchase"); urlParams.delete("session_id");
+        const qs = urlParams.toString();
+        history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : ""));
+      } else if (p === "cancel") {
+        showNotice("決済をキャンセルしました");
+        urlParams.delete("purchase");
+        const qs = urlParams.toString();
+        history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : ""));
+      }
+    })();
     window.addEventListener("pointerdown", () => {
       ensureAudio(() => {
         if (bgmOn && serverState && bgmPlayer.needsUnlock) {
