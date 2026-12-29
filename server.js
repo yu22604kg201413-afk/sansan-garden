@@ -468,18 +468,46 @@ let nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000, guestCoun
 
 // サーバー全体BGM再生位置管理（同一ラウンド内は外周BGM等の基準時刻を保持、新ラウンドでクリア）
 const sceneStartedAtMap = new Map();
+const sceneElapsedMsMap = new Map();
+const JPC_BGM_SCENES = new Set(["jpc_start", "jpc_outer", "jpc_inner", "jpc_win"]);
 let activeBgmScene = "betting";
 let activeBgmStartedAt = Date.now();
 let activeBgmEpoch = 1;
+let lastBgmTickMs = Date.now();
+let wasInJpcBgm = false;
 
-function syncServerBgmScene(scene) {
+function isNormalRoundBgmScene(scene) {
+  return Boolean(scene) && scene !== "silence" && scene !== "betting" && scene !== "result" && scene !== "perfect" && scene !== "sansan_jp" && !JPC_BGM_SCENES.has(scene);
+}
+
+function advanceActiveBgmClock(nowMs = Date.now()) {
+  const dt = Math.max(0, nowMs - lastBgmTickMs);
+  lastBgmTickMs = nowMs;
+  if (!activeBgmScene || activeBgmScene === "silence" || wss.clients.size === 0 || dt <= 0) return;
+  const cur = sceneElapsedMsMap.get(activeBgmScene) || 0;
+  sceneElapsedMsMap.set(activeBgmScene, cur + dt);
+}
+
+function syncServerBgmScene(scene, nowMs = Date.now()) {
+  advanceActiveBgmClock(nowMs);
   if (!scene) return;
+  const isJpcNow = JPC_BGM_SCENES.has(scene);
   if (scene !== activeBgmScene) {
+    if (wasInJpcBgm && !isJpcNow && isNormalRoundBgmScene(scene)) {
+      // JPC終了後、通常ゲームに戻ったときのみ保存済み経過時間から再開
+      const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
+      sceneStartedAtMap.set(scene, nowMs - savedElapsed);
+    } else if (!sceneStartedAtMap.has(scene)) {
+      sceneStartedAtMap.set(scene, nowMs);
+    }
     activeBgmScene = scene;
-    if (!sceneStartedAtMap.has(scene)) sceneStartedAtMap.set(scene, Date.now());
     activeBgmStartedAt = sceneStartedAtMap.get(scene);
     activeBgmEpoch += 1;
+  } else {
+    const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
+    activeBgmStartedAt = nowMs - savedElapsed;
   }
+  wasInJpcBgm = isJpcNow;
 }
 
 function pushSystemChat(text) {
