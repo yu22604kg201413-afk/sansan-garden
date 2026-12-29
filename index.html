@@ -1723,7 +1723,7 @@
         const showNewJp = !isLocked && ((sj.subPhase === "STOPPING" && i < sj.stoppedCount) || sj.subPhase === "SPIN_RESULT" || sj.subPhase === "WINNER") && myPs.spinResults[i] === "jp";
         const showJp = isLocked || showNewJp;
         const inner = isSpinning ? `<div class="sjp-spin-blur">${crownSvg(true)}</div>` : showJp ? `<div class="sjp-jp-emblem">${crownSvg(true)}<span class="txt">JP</span></div>` : `<div class="sjp-blank-sym">—</div>`;
-        const medalPop = isPayoutNow && myPs.medalDrops[i] > 0 ? `<div class="sjp-medal-pop">+${myPs.medalDrops[i]}枚</div>` : "";
+        const medalPop = isPayoutNow && myPs.medalDrops[i] > 0 ? `<div class="sjp-medal-pop">+${myPs.medalDrops[i]}</div>` : "";
         return `<div class="sjp-reel-col"><div class="sjp-reel-drum c${i} ${showJp ? "locked-jp" : ""} ${isPayoutNow ? "payout-active" : ""} ${isJustStopped ? "just-stopped" : ""}">${medalPop}${inner}</div><div class="sjp-step-lamp ${i < lockedCount ? "lit" : ""}">${SJP_STEP_LABELS[i]}</div></div>`;
       }).join("");
 
