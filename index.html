@@ -2068,7 +2068,6 @@
         `;
       } else if (activeTab === "baccarat") {
         const bc = st.baccarat, hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
-        const bc = st.baccarat, hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
         const pPay = Math.floor(refBet * bc.playerMult * st.bonusMult), bPay = Math.floor(refBet * bc.bankerMult * st.bonusMult), dPay = Math.floor(refBet * bc.drawMult * st.bonusMult);
         setRollTarget("bac_p", pPay, delayMs); setRollTarget("bac_b", bPay, delayMs); setRollTarget("bac_d", dPay, delayMs);
         const betSide = mySummary.baccarat.choice, actSide = (!isBetting && betSide) ? betSide : selectedBaccaratChoice, spBc = allProg.baccarat || {};
