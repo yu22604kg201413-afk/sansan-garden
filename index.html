@@ -1901,6 +1901,12 @@
     ws.addEventListener("close", () => {
       bgmPlayer.stop(); setConfetti(false);
       setStatusMessage("接続が切れました（再読み込みしてください）");
+      showServerDownModal("サーバーとの接続が切れました。");
+    });
+    ws.addEventListener("error", () => {
+      if (ws.readyState !== WebSocket.OPEN) {
+        showServerDownModal("サーバーへ接続できません。");
+      }
     });
 
     // インフォメーション欄アニメーション＆自動スライド
