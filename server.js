@@ -351,7 +351,100 @@ const OUTER_OMEGA = 0.013, INNER_OMEGA = -0.020, COLLECTION_ANGLE = Math.PI / 2;
 function pickBallStickDuration() { const r = Math.random(); return r < 0.28 ? 5.0 + Math.random() * 4.5 : r < 0.68 ? 9.5 + Math.random() * 6.0 : r < 0.88 ? 15.5 + Math.random() * 7.5 : 23.0 + Math.random() * 7.0; }
 
 const players = new Map(), stationSeats = new Map(), chatHistory = [];
-const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, processedPayments: [] };
+const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, sansanJpDayKey: "", sansanJpTriggerAt: 0, sansanJpDoneDay: "", processedPayments: [] };
+
+function getJstDateString(ms = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date(ms));
+    const y = parts.find((p) => p.type === "year").value;
+    const m = parts.find((p) => p.type === "month").value;
+    const d = parts.find((p) => p.type === "day").value;
+    return `${y}-${m}-${d}`;
+  } catch (e) {
+    const d = new Date(ms + 9 * 3600 * 1000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  }
+}
+function getJstDayBoundsMs(dateStr) {
+  const startMs = Date.parse(`${dateStr}T00:00:00+09:00`);
+  return { startMs, endMs: startMs + 24 * 60 * 60 * 1000 - 1 };
+}
+function ensureDailySansanJpSchedule(nowMs = Date.now()) {
+  const today = getJstDateString(nowMs);
+  if (serverStats.sansanJpDayKey !== today) {
+    serverStats.sansanJpDayKey = today;
+    serverStats.sansanJpDoneDay = "";
+    const { startMs, endMs } = getJstDayBoundsMs(today);
+    const fromMs = Math.max(startMs, nowMs);
+    const toMs = Math.max(fromMs, endMs);
+    serverStats.sansanJpTriggerAt = fromMs + Math.floor(Math.random() * (toMs - fromMs + 1));
+    scheduleSaveAll();
+  } else if (!serverStats.sansanJpTriggerAt && serverStats.sansanJpDoneDay !== today) {
+    const { startMs, endMs } = getJstDayBoundsMs(today);
+    const fromMs = Math.max(startMs, nowMs);
+    const toMs = Math.max(fromMs, endMs);
+    serverStats.sansanJpTriggerAt = fromMs + Math.floor(Math.random() * (toMs - fromMs + 1));
+    scheduleSaveAll();
+  }
+}
+
+function createEmptyStats() {
+  return {
+    roundsPlayed: 0, totalBet: 0, totalWin: 0, maxRoundWin: 0,
+    jpcEntries: 0, jpcWins: 0, jpcTotalWin: 0,
+    sansanJpWins: 0, sansanJpTotalWin: 0, perfectGames: 0,
+    maxBalloonStage: 1, maxBingoLines: 0, maxTowerSteps: 0,
+    gameBets: { balloon: 0, bingo: 0, tower: 0, baccarat: 0 },
+    gameWins: { balloon: 0, bingo: 0, tower: 0, baccarat: 0 },
+    lastActiveAt: Date.now(),
+  };
+}
+function normalizePlayerStats(raw) {
+  const base = createEmptyStats();
+  if (!raw || typeof raw !== "object") return base;
+  const int0 = (v) => Math.max(0, Math.floor(Number(v) || 0));
+  base.roundsPlayed = int0(raw.roundsPlayed);
+  base.totalBet = int0(raw.totalBet);
+  base.totalWin = int0(raw.totalWin);
+  base.maxRoundWin = int0(raw.maxRoundWin);
+  base.jpcEntries = int0(raw.jpcEntries);
+  base.jpcWins = int0(raw.jpcWins);
+  base.jpcTotalWin = int0(raw.jpcTotalWin);
+  base.sansanJpWins = int0(raw.sansanJpWins);
+  base.sansanJpTotalWin = int0(raw.sansanJpTotalWin);
+  base.perfectGames = int0(raw.perfectGames);
+  base.maxBalloonStage = Math.max(1, int0(raw.maxBalloonStage));
+  base.maxBingoLines = int0(raw.maxBingoLines);
+  base.maxTowerSteps = int0(raw.maxTowerSteps);
+  for (const g of ["balloon", "bingo", "tower", "baccarat"]) {
+    base.gameBets[g] = int0(raw.gameBets && raw.gameBets[g]);
+    base.gameWins[g] = int0(raw.gameWins && raw.gameWins[g]);
+  }
+  base.lastActiveAt = int0(raw.lastActiveAt) || Date.now();
+  return base;
+}
+function ensurePlayerStats(p) {
+  if (!p.stats || typeof p.stats !== "object") p.stats = createEmptyStats();
+  return p.stats;
+}
+function getPublicPlayerId(pid) {
+  return crypto.createHash("sha256").update(`sansan_pub_v1:${pid}`).digest("hex").slice(0, 16);
+}
+function findPlayerByPublicId(pubId) {
+  const target = String(pubId || "").trim();
+  if (!target) return null;
+  for (const p of players.values()) {
+    if (getPublicPlayerId(p.id) === target) return p;
+  }
+  return null;
+}
+function getOnlinePlayerIdSet() {
+  const set = new Set();
+  for (const c of wss.clients) if (c.readyState === 1 && c.playerId) set.add(c.playerId);
+  return set;
+}
 const UID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function generateUniqueUserId() {
   for (let tries = 0; tries < 60; tries++) {
