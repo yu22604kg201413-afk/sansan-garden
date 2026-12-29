@@ -769,7 +769,15 @@ setInterval(() => {
 const getServerActualPo = () => (11520 + serverStats.recentOut) / (12000 + serverStats.recentIn);
 const getDynamicRevivalTriggerRate = () => Math.min(0.32, Math.max(0.05, 0.18 + (0.96 - getServerActualPo()) * 1.5));
 function rollDynamicSpVariant() {
-  return Math.random() < 0.5 ? "sansan" : "jpc";
+  const b = serverStats.ballsSinceLastJpc;
+  if (b >= 180) return "jpc";
+  const [ssP, jpcP, m50P] =
+    b < 30  ? [0.10, 0.05, 0.30] :
+    b < 70  ? [0.10, 0.24, 0.26] :
+    b < 120 ? [0.10, 0.46, 0.22] :
+              [0.10, 0.68, 0.12];
+  const r = Math.random();
+  return r < ssP ? "sansan" : r < ssP + jpcP ? "jpc" : r < ssP + jpcP + m50P ? "mult50" : "mult10";
 }
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)], generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
