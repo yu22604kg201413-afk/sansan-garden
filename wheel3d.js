@@ -412,9 +412,9 @@
     // 1. 発光ネオン方眼（状況で色変化＆フラッシュ）
     neonGridMat = new THREE.MeshBasicMaterial({
       map: makeNeonGridTexture(),
-      color: 0x2ee6a6,
+      color: 0xff9ec7,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -426,9 +426,9 @@
     // 2. 筐体周りの床面ネオングロウ
     neonGlowFloorMat = new THREE.MeshBasicMaterial({
       map: makeNeonFloorGlowTexture(),
-      color: 0x2ee6a6,
+      color: 0xffb3d9,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -439,7 +439,7 @@
 
     // 3. 筐体すぐ外の発光ベースリング
     baseNeonRingMat = new THREE.MeshBasicMaterial({
-      color: 0x2ee6a6,
+      color: 0xffb3d9,
       transparent: true,
       opacity: 0.85,
       blending: THREE.AdditiveBlending,
@@ -453,7 +453,7 @@
 
     // 4. 回転する2重ネオンアーク（方眼スペースのサイバー装飾）
     innerArcGroup = new THREE.Group();
-    innerArcMat = new THREE.MeshBasicMaterial({ color: 0x66ffd6, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    innerArcMat = new THREE.MeshBasicMaterial({ color: 0xffb3d9, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const innerArcGeo = new THREE.RingGeometry(7.25, 7.52, 24, 1, 0, Math.PI * 0.22);
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(innerArcGeo, innerArcMat);
@@ -465,7 +465,7 @@
     scene.add(innerArcGroup);
 
     outerArcGroup = new THREE.Group();
-    outerArcMat = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    outerArcMat = new THREE.MeshBasicMaterial({ color: 0xffe89e, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const outerArcGeo = new THREE.RingGeometry(8.55, 8.76, 20, 1, 0, Math.PI * 0.14);
     for (let i = 0; i < 8; i++) {
       const m = new THREE.Mesh(outerArcGeo, outerArcMat);
@@ -481,7 +481,7 @@
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x2ee6a6, transparent: true, opacity: 0.35,
+        color: 0xffb3d9, transparent: true, opacity: 0.35,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
       });
       const mesh = new THREE.Mesh(rayGeo, mat);
@@ -497,7 +497,7 @@
     const pulseGeo = new THREE.RingGeometry(0.95, 1.0, 64);
     for (let i = 0; i < 2; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x66ffd6, transparent: true, opacity: 0.0,
+        color: 0xfff0b8, transparent: true, opacity: 0.0,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false,
       });
       const mesh = new THREE.Mesh(pulseGeo, mat);
@@ -520,11 +520,11 @@
       const base = new THREE.Mesh(nodeBaseGeo, new THREE.MeshStandardMaterial({ color: 0x162226, metalness: 0.8, roughness: 0.25 }));
       base.position.y = 0.12; g.add(base);
 
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0x2ee6a6, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffb3d9, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
       const core = new THREE.Mesh(nodeCoreGeo, coreMat);
       core.position.y = 0.48; g.add(core);
 
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0x2ee6a6, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
       const beam = new THREE.Mesh(nodeBeamGeo, beamMat);
       beam.position.y = 2.05; beam.rotation.x = Math.PI; g.add(beam);
 
@@ -548,7 +548,7 @@
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     particleMat = new THREE.PointsMaterial({
-      color: 0x66ffd6, size: 0.19, transparent: true, opacity: 0.75,
+      color: 0xfff0b8, size: 0.19, transparent: true, opacity: 0.75,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
     particlePoints = new THREE.Points(pGeo, particleMat);
