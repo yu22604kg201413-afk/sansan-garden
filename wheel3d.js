@@ -33,19 +33,19 @@
   };
 
   const THEMES = {
-    normal:  { track: 0x154032, outerWall: 0x2e2117, bezel: 0xe2bc66, innerFloor: 0x0b1814, midCap: 0x1f332c, midNeon: 0x45d39d, led: 0xffe38a, light: 0x8ef5d0, pillar: 0x22c58b, bounce: 0x2a6652, neonA: 0x2ee6a6, neonB: 0xffe066 },
-    sansan:  { track: 0x63420b, outerWall: 0x3e2807, bezel: 0xffe680, innerFloor: 0x2b1b04, midCap: 0x4f3508, midNeon: 0xffe066, led: 0xfff5c0, light: 0xffd266, pillar: 0xf59e0b, bounce: 0x855914, neonA: 0xffc833, neonB: 0xfff3b0 },
-    revival: { track: 0x4a1813, outerWall: 0x2e0f0c, bezel: 0xffa666, innerFloor: 0x230d0a, midCap: 0x451e16, midNeon: 0xff6b35, led: 0xff9654, light: 0xff9966, pillar: 0xef4444, bounce: 0x75261d, neonA: 0xff4d2e, neonB: 0xffb347 },
-    jpc:     { track: 0x261c52, outerWall: 0x191238, bezel: 0xebc4ff, innerFloor: 0x1c0f33, midCap: 0x381b4a, midNeon: 0xd980fa, led: 0xecd0ff, light: 0xd0aaff, pillar: 0xa855f7, bounce: 0x523082, neonA: 0xc066ff, neonB: 0x66e8ff },
+    normal:  { track: 0x5e3446, outerWall: 0xfff1ea, bezel: 0xf5c469, innerFloor: 0x3c212c, midCap: 0xffe4ec, midNeon: 0xff9ec7, led: 0xfff7dc, light: 0xffd6e7, pillar: 0xf48fb1, bounce: 0x9c526e, neonA: 0xff8ec2, neonB: 0xffe89e },
+    sansan:  { track: 0x8a5318, outerWall: 0xfff6d6, bezel: 0xffe37a, innerFloor: 0x57320c, midCap: 0xffecb3, midNeon: 0xffd166, led: 0xfffbe0, light: 0xffe699, pillar: 0xffb703, bounce: 0xb87324, neonA: 0xffc845, neonB: 0xfff5c4 },
+    revival: { track: 0x7a263a, outerWall: 0xffe6ec, bezel: 0xffa3b5, innerFloor: 0x471422, midCap: 0xffccd6, midNeon: 0xff6b8b, led: 0xffd1dc, light: 0xff9eb3, pillar: 0xf43f5e, bounce: 0x9e354d, neonA: 0xff5c8a, neonB: 0xffd166 },
+    jpc:     { track: 0x4c2a6e, outerWall: 0xf7eaff, bezel: 0xf7d08a, innerFloor: 0x2f1847, midCap: 0xebd4ff, midNeon: 0xe89cff, led: 0xfff0ff, light: 0xe5beff, pillar: 0xc084fc, bounce: 0x7c45a8, neonA: 0xe599ff, neonB: 0x8ce8ff },
   };
 
-  // 通常時の球数進行に応じた周囲ネオン空間のヒートアップ色
+  // 通常時の球数進行に応じた甘い庭園ネオン色（シュガーピンク → ピーチ → キャラメル → ベリーゴールド）
   const STAGE_NEON_COLORS = [
-    { a: 0x2ee6a6, b: 0x66ffd6 }, // 1-10球: エメラルド
-    { a: 0x22d3ee, b: 0x7dd3fc }, // 11-20球: シアン
-    { a: 0x60a5fa, b: 0xa78bfa }, // 21-30球: サファイア
-    { a: 0xf59e0b, b: 0xf472b6 }, // 31-40球: アンバーピンク
-    { a: 0xffd700, b: 0xff5e57 }, // 41-50球: 灼熱ゴールド
+    { a: 0xff94c2, b: 0xfff0b8 }, // 1-10球: シュガーピンク＆クリーム
+    { a: 0xffb38a, b: 0xffe6a7 }, // 11-20球: ピーチタルト
+    { a: 0xc7f0bd, b: 0xffb3d9 }, // 21-30球: ピスタチオ＆マカロン
+    { a: 0xf48fb1, b: 0xffd166 }, // 31-40球: いちごミルフィーユ
+    { a: 0xffe066, b: 0xff6b9d }, // 41-50球: ロイヤルシュガー
   ];
 
   const to3dX = (x2d) => (x2d - CX) * SCALE;
