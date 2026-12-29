@@ -2141,7 +2141,10 @@
         if (isBetting) {
           html = `
             <div class="pane-head"><span class="font-casino">BINGO 55</span><div class="type-toggle"><button class="type-btn ${gType === "A" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="A">Type A</button><button class="type-btn ${gType === "B" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.bingo.bet.toLocaleString()}</span></div>
-            <div class="bet-mask-box"><div class="bet-mask-title font-casino">BINGO 55 · HIDDEN</div><div class="bet-mask-sub">ベットタイム中はカード・抽選予定数字を非表示です</div></div>
+            <div class="split-with-odds">
+              <div class="bet-mask-box"><div class="bet-mask-title font-casino">BINGO 55 · HIDDEN</div><div class="bet-mask-sub">ベットタイム中はカード・抽選予定数字を非表示です</div></div>
+              ${buildBingoOddsHtml(lines, refBet, st.bonusMult, gType, !hasBet)}
+            </div>
             ${renderAddBetBarHtml("bingo", isBetting, mySummary.bingo.bet)}
           `;
         } else {
