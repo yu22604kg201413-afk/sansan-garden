@@ -29,7 +29,7 @@
     body.mode-jpc { --bg-1: #180b30; --border: rgba(224,170,255,0.62); --neon: #d980fa; --neon-glow: rgba(217,128,250,0.58); }
 
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
+    html, body { height: 100%; height: 100dvh; margin: 0; }
     body {
       font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif;
       background:
@@ -38,7 +38,8 @@
         linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 78%);
       color: var(--text);
       display: flex; flex-direction: column; align-items: center;
-      padding: 8px 12px; overflow: hidden; position: relative; transition: background 0.6s ease;
+      padding: clamp(4px, 0.9dvh, 10px) clamp(6px, 1.2vw, 14px);
+      overflow: hidden; position: relative; transition: background 0.6s ease;
     }
     body::before {
       content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.24;
@@ -49,7 +50,6 @@
       mask-image: radial-gradient(circle at 50% 45%, #000 35%, transparent 92%);
     }
     body > * { position: relative; z-index: 1; }
-    @media (max-width: 920px), (orientation: portrait) { body { height: auto; min-height: 100vh; overflow-y: auto; } }
 
     .font-casino { font-family: "Cinzel","Playfair Display","Shippori Mincho","Yu Mincho",Georgia,serif; font-variant-numeric: tabular-nums; }
     .text-3d-gold {
