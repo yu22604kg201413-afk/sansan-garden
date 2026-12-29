@@ -667,8 +667,8 @@ function resetForNextRound() {
   sceneStartedAtMap.clear();
   activeBgmScene = "";
   game.phase = "BETTING"; game.countdown = BETTING_SEC; game.ballCount = 0; game.firstThreeOuts = 0; game.patternIndex = pickRandomPattern(-1); game.outerMode = "sansan"; game.innerMode = "sansan_continue";
-  game.sansanActive = true; game.sansanOuterPockets = createSansanOuterPockets(); game.sansanInnerSlots = ["jpc","keep","keep","keep","keep","keep","keep"]; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.revivalUsed = false; game.betsLocked = false; game.bonusMult = 1.0;
-  game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  game.phase = "BETTING"; game.countdown = BETTING_SEC; game.ballCount = 0; game.firstThreeOuts = 0; game.patternIndex = pickRandomPattern(-1); game.outerMode = "normal"; game.innerMode = "special";
+  game.sansanActive = false; game.sansanOuterPockets = []; game.sansanInnerSlots = []; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.revivalUsed = false; game.betsLocked = false; game.bonusMult = 1.0;
   game.towerOddsMult = 1.0; game.towerOddsUpSeq = 0; game.lastTowerOddsUp = null; game.pairHits = {}; for (const pid of PAIR_IDS) game.pairHits[pid] = 0;
   game.balloon = { stage: 1, levelUpSeq: 0, popSeq: 0, lastPopEvents: [], totalRateA: 0, totalRateB: 0, poppedCount: 0, current: createBalloonLayer(1), next: createBalloonLayer(2) };
   game.bingoCalled = []; initBingoNextNums(); game.bingoCards.clear(); for (const c of wss.clients) if (c.playerId) getOrCreateBingoCard(c.playerId);
