@@ -966,7 +966,20 @@ function resetForNextRound() {
 }
 function lockBetsForRoundStart() {
   if (game.betsLocked) return; game.betsLocked = true; let totalIn = 0;
-  for (const rec of game.bets.values()) { const sum = calcPlayerBetsSummary(rec.id); if (sum.totalBet > 0) { totalIn += sum.totalBet; const pl = players.get(rec.id); if (pl) pl.lastRoundBets = { balloon: rec.balloon ? { ...rec.balloon } : null, bingo: rec.bingo ? { ...rec.bingo } : null, tower: rec.tower ? { ...rec.tower } : null, baccarat: rec.baccarat ? { ...rec.baccarat } : null }; } }
+  for (const rec of game.bets.values()) {
+    const sum = calcPlayerBetsSummary(rec.id);
+    if (sum.totalBet > 0) {
+      totalIn += sum.totalBet;
+      const pl = players.get(rec.id);
+      if (pl) {
+        pl.lastRoundBets = { balloon: rec.balloon ? { ...rec.balloon } : null, bingo: rec.bingo ? { ...rec.bingo } : null, tower: rec.tower ? { ...rec.tower } : null, baccarat: rec.baccarat ? { ...rec.baccarat } : null };
+        const st = ensurePlayerStats(pl);
+        st.roundsPlayed += 1; st.totalBet += sum.totalBet;
+        for (const g of ["balloon", "bingo", "tower", "baccarat"]) if (rec[g]) st.gameBets[g] += rec[g].bet;
+        st.lastActiveAt = Date.now();
+      }
+    }
+  }
   if (totalIn > 0) { recordPoStat(totalIn, 0); addSansanJpContribution(totalIn); persistActiveRound(serializeActiveRound()); scheduleSaveAll(); }
 }
 function onPocketLanded(isOuter, idx) {
