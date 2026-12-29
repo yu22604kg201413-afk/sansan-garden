@@ -688,7 +688,9 @@ const sendSfx = (name) => broadcast({ type: "sfx", name });
 const sendBanner = (text, sub = "", theme = "gold", durationMs = 2800) => broadcast({ type: "banner", text, sub, theme, durationMs });
 
 function sendPlayerUpdate(ws, p) {
-  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "me", player: { id: p.id, name: p.name, medals: p.medals, isDiscord: p.isDiscord, jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, stationNo: p.stationNo || 1, bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", hasLastBets: Boolean(p.lastRoundBets) } }));
+  if (!p.userId) { p.userId = generateUniqueUserId(); scheduleSaveAll(); }
+  const nextNameChangeAt = (p.nameChangedAt || 0) > 0 ? (p.nameChangedAt + NAME_CHANGE_COOLDOWN_MS) : 0;
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: "me", player: { id: p.id, userId: p.userId, nameChangedAt: p.nameChangedAt || 0, nextNameChangeAt, name: p.name, medals: p.medals, isDiscord: p.isDiscord, jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, stationNo: p.stationNo || 1, bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", hasLastBets: Boolean(p.lastRoundBets) } }));
 }
 function sendMyRoundState(ws) { if (ws.readyState !== 1 || !ws.playerId) return; ws.send(JSON.stringify({ type: "myRound", bingoCard: getOrCreateBingoCard(ws.playerId), summary: calcPlayerBetsSummary(ws.playerId) })); }
 function syncPlayerClients(pid) { const p = players.get(pid); if (!p) return; for (const c of wss.clients) if (c.readyState === 1 && c.playerId === pid) { sendPlayerUpdate(c, p); sendMyRoundState(c); } }
