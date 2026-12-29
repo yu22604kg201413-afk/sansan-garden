@@ -435,6 +435,7 @@ function restoreStatsFromObject(raw) {
   if (typeof raw.ballsSinceLastJpc === "number") serverStats.ballsSinceLastJpc = Math.max(0, Math.floor(raw.ballsSinceLastJpc));
   if (typeof raw.sansanJpPool === "number") serverStats.sansanJpPool = Math.max(SANSAN_JP_START, Math.min(SANSAN_JP_MAX, Math.floor(raw.sansanJpPool)));
   if (typeof raw.sansanJpCarry === "number") serverStats.sansanJpCarry = Math.max(0, Math.floor(raw.sansanJpCarry) % 10);
+  if (Array.isArray(raw.processedPayments)) serverStats.processedPayments = raw.processedPayments.filter((x) => typeof x === "string").slice(-2000);
 }
 function serializeActiveRound() {
   if (!game.betsLocked || game.bets.size === 0 || game.phase === "BETTING" || game.phase === "RESULT") return null;
