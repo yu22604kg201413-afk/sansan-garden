@@ -2173,40 +2173,45 @@
       e.target.textContent = soundOn ? "🔊 SE:ON" : "🔇 SE:OFF";
     });
     function updateNameLockUI() {
-      const nameEl = document.getElementById("nameInput");
+      const chipEl = document.getElementById("myNameChip");
+      if (chipEl) chipEl.textContent = me.name || "—";
+      const nameEl = document.getElementById("settingsNameInput");
+      const saveBtn = document.getElementById("saveNameBtn");
       const lockNote = document.getElementById("nameLockNote");
       const now = Date.now();
       const nextAt = Number(me.nextNameChangeAt) || 0;
       const locked = nextAt > now;
-      nameEl.readOnly = Boolean(me.isDiscord) || locked;
-      if (document.activeElement !== nameEl) nameEl.value = me.name;
+      if (nameEl) {
+        nameEl.readOnly = Boolean(me.isDiscord) || locked;
+        if (document.activeElement !== nameEl) nameEl.value = me.name || "";
+      }
+      if (saveBtn) saveBtn.disabled = Boolean(me.isDiscord) || locked;
       if (me.isDiscord) {
-        nameEl.title = "Discord連携中は名前を変更できません";
         if (lockNote) lockNote.textContent = "名前変更：Discord連携中のため変更不可";
       } else if (locked) {
         const remainDays = Math.ceil((nextAt - now) / (24 * 60 * 60 * 1000));
         const dateStr = new Date(nextAt).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
-        nameEl.title = `あと${remainDays}日間変更できません（${dateStr}以降）`;
         if (lockNote) lockNote.textContent = `名前変更：あと${remainDays}日間変更不可（${dateStr}以降）`;
       } else {
-        nameEl.title = "名前を変更（変更後90日間は再変更不可）";
         if (lockNote) lockNote.textContent = "名前変更：変更可能（変更後90日間は変更不可）";
       }
     }
 
-    document.getElementById("nameInput").addEventListener("change", (e) => {
-      if (me.isDiscord) { e.target.value = me.name; return; }
+    document.getElementById("nameChangeForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameEl = document.getElementById("settingsNameInput");
+      if (me.isDiscord) { showNotice("Discord連携中は名前を変更できません"); return; }
       const nextAt = Number(me.nextNameChangeAt) || 0;
       if (nextAt > Date.now()) {
         const remainDays = Math.ceil((nextAt - Date.now()) / (24 * 60 * 60 * 1000));
         showNotice(`名前はあと${remainDays}日間変更できません（90日制限）`);
-        e.target.value = me.name;
+        if (nameEl) nameEl.value = me.name;
         return;
       }
-      const nextName = String(e.target.value || "").trim().slice(0, 12);
-      if (!nextName || nextName === me.name) { e.target.value = me.name; return; }
+      const nextName = String((nameEl && nameEl.value) || "").trim().slice(0, 12);
+      if (!nextName || nextName === me.name) { if (nameEl) nameEl.value = me.name; return; }
       if (!window.confirm(`名前を「${nextName}」に変更しますか？\n変更すると90日間は再変更できません。`)) {
-        e.target.value = me.name;
+        if (nameEl) nameEl.value = me.name;
         return;
       }
       ws.send(JSON.stringify({ type: "setName", name: nextName }));
