@@ -809,15 +809,27 @@ function buildSansanJpSchedule(isWinner) {
   }
   return schedule;
 }
-function startSansanJackpotGame() {
+function startSansanJackpotGame(nowMs = Date.now()) {
   const onlineIds = [];
   for (const c of wss.clients) if (c.readyState === 1 && c.playerId && players.has(c.playerId) && !onlineIds.includes(c.playerId)) onlineIds.push(c.playerId);
-  if (onlineIds.length === 0) { nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000; return false; }
+  if (onlineIds.length === 0) return false;
+  const prevState = game.phase !== "SANSAN_JP" ? {
+    phase: game.phase, countdown: game.countdown, nextAction: game.nextAction, statusMessage: game.statusMessage,
+    outerMode: game.outerMode, innerMode: game.innerMode,
+    pendingHit: game.pendingHit ? { ...game.pendingHit } : null,
+    pendingEndText: game.pendingEndText, pendingReturnMult: game.pendingReturnMult,
+    ball: { ...ball }, prevSceneMap: Array.from(sceneStartedAtMap.entries()), pausedAt: nowMs,
+  } : null;
+  serverStats.sansanJpDayKey = getJstDateString(nowMs);
+  serverStats.sansanJpDoneDay = serverStats.sansanJpDayKey;
+  sceneStartedAtMap.delete("sansan_jp");
   const chosenWinnerId = onlineIds[Math.floor(Math.random() * onlineIds.length)], pState = {};
   for (const pid of onlineIds) { const p = players.get(pid); pState[pid] = { id: pid, name: p.name, stationNo: p.stationNo || 1, tier: pickSansanJpTier(), schedule: buildSansanJpSchedule(pid === chosenWinnerId), locked: [false,false,false,false,false], spinResults: ["blank","blank","blank","blank","blank"], medalDrops: [0,0,0,0,0], totalMedals: 0 }; }
   game.phase = "SANSAN_JP";
-  game.sansanJp = { active: true, subPhase: "INTRO", startedAt: Date.now(), winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: serverStats.sansanJpPool, predeterminedWinnerId: chosenWinnerId, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, playersState: pState };
-  sendSfx("special"); game.statusMessage = `🌟 SANSAN JACKPOT 発動！！（賞金 ${serverStats.sansanJpPool.toLocaleString()}）`; return true;
+  game.sansanJp = { active: true, subPhase: "INTRO", startedAt: nowMs, winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: serverStats.sansanJpPool, predeterminedWinnerId: chosenWinnerId, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, playersState: pState, prevState };
+  sendSfx("special"); sendBanner("SANSAN JACKPOT!!", "突発発動！全プレイヤー参加！！", "jpc", 3200);
+  game.statusMessage = `🌟 SANSAN JACKPOT 発動！！（賞金 ${serverStats.sansanJpPool.toLocaleString()}）`;
+  scheduleSaveAll(); return true;
 }
 function prepareSansanJpSpin() {
   const sj = game.sansanJp; sj.spinCount += 1; sj.stoppedCount = 0; sj.payoutReelIdx = -1; sj.paidReels = [false,false,false,false,false];
