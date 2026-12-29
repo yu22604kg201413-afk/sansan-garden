@@ -724,23 +724,23 @@
       bgmPool[key] = a;
     }
 
-    // 初回クリック・タップ時に全17曲を無音で一瞬だけ再生→停止してブラウザの再生ロックを解除
-    ["pointerdown", "keydown"].forEach((ev) => {
-      window.addEventListener(ev, () => {
-        for (const a of Object.values(bgmPool)) {
-          if (a === bgmPool[currentBgmKey] && !a.paused) continue;
-          const prevVol = a.volume;
-          a.volume = 0;
-          a.play().then(() => {
-            a.pause();
-            a.currentTime = 0;
-            a.volume = bgmMuted ? 0 : bgmVol;
-          }).catch(() => {
-            a.volume = prevVol;
-          });
-        }
-      }, { once: true });
-    });
+    // 初回クリック・タップ時（1回限り）に再生ロックを解除（再生中の曲は絶対に止めない）
+    let bgmPoolUnlocked = false;
+    const unlockBgmPoolOnce = () => {
+      if (bgmPoolUnlocked) return;
+      bgmPoolUnlocked = true;
+      for (const [k, a] of Object.entries(bgmPool)) {
+        if (k === currentBgmKey) continue;
+        a.volume = 0;
+        a.play().then(() => {
+          if (k === currentBgmKey) return;
+          a.pause();
+          a.currentTime = 0;
+        }).catch(() => {});
+      }
+    };
+    window.addEventListener("pointerdown", unlockBgmPoolOnce, { once: true });
+    window.addEventListener("keydown", unlockBgmPoolOnce, { once: true });
 
     // サーバーの state 受信時に呼ぶ関数
     function playBgmPool(key, bgmEpoch, bgmServerNow) {
