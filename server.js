@@ -33,6 +33,19 @@ const upstashConfig = {
   token: cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN || localConfig.UPSTASH_REDIS_REST_TOKEN),
 };
 const useUpstash = Boolean(upstashConfig.url && upstashConfig.token);
+const NAME_CHANGE_COOLDOWN_MS = 90 * 24 * 60 * 60 * 1000;
+const stripeConfig = {
+  secretKey: cleanEnv(process.env.STRIPE_SECRET_KEY || localConfig.STRIPE_SECRET_KEY),
+  webhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET || localConfig.STRIPE_WEBHOOK_SECRET),
+  publicBaseUrl: cleanEnv(process.env.PUBLIC_BASE_URL || localConfig.PUBLIC_BASE_URL).replace(/\/+$/, ""),
+};
+// 金額（JPY・最小50円）と付与数は運用に合わせて編集してください
+const MEDAL_SHOP_PACKS = [
+  { id: "pack_500", medals: 500, priceYen: 120, label: "お試しパック" },
+  { id: "pack_2500", medals: 2500, priceYen: 500, label: "スタンダード" },
+  { id: "pack_6000", medals: 6000, priceYen: 1000, label: "お得パック" },
+  { id: "pack_20000", medals: 20000, priceYen: 3000, label: "メガパック" },
+];
 
 async function upstashCommand(cmd) {
   const resp = await fetch(upstashConfig.url, {
