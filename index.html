@@ -1734,7 +1734,24 @@
     }
     initDiscordAuth();
 
-    ws.addEventListener("open", () => { wsOpened = true; tryJoin(); });
+    const serverDownModal = document.getElementById("serverDownModal");
+    const reloadPageBtn = document.getElementById("reloadPageBtn");
+    function showServerDownModal(detailText = "") {
+      const msgEl = document.getElementById("serverDownMsg");
+      if (msgEl && detailText) msgEl.innerHTML = `${escapeHtml(detailText)}<br>再起動中またはメンテナンス中の可能性があります。`;
+      if (serverDownModal) serverDownModal.classList.add("show");
+    }
+    function hideServerDownModal() {
+      if (serverDownModal) serverDownModal.classList.remove("show");
+    }
+    if (reloadPageBtn) {
+      reloadPageBtn.addEventListener("click", () => {
+        reloadPageBtn.disabled = true;
+        reloadPageBtn.textContent = "再読み込み中…";
+        location.reload();
+      });
+    }
+    ws.addEventListener("open", () => { wsOpened = true; hideServerDownModal(); tryJoin(); });
     ws.addEventListener("message", (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === "me") {
