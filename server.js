@@ -848,7 +848,8 @@ function applySansanJpReelStopMedal(reelIdx) {
 }
 function finalizeSansanJpWinner(nowMs) {
   const sj = game.sansanJp, winPid = sj.predeterminedWinnerId || Object.keys(sj.playersState)[0], winPs = sj.playersState[winPid], winPl = players.get(winPid), prize = serverStats.sansanJpPool;
-  if (winPl) winPl.medals += prize; serverStats.sansanJpPool = SANSAN_JP_START; serverStats.sansanJpCarry = 0;
+  if (winPl) { winPl.medals += prize; const wst = ensurePlayerStats(winPl); wst.sansanJpWins += 1; wst.sansanJpTotalWin += prize; wst.totalWin += prize; wst.maxRoundWin = Math.max(wst.maxRoundWin, prize + (winPs ? winPs.totalMedals : 0)); wst.lastActiveAt = nowMs; }
+  serverStats.sansanJpPool = SANSAN_JP_START; serverStats.sansanJpCarry = 0;
   sj.winnerId = winPid; sj.winnerName = winPs ? winPs.name : "プレイヤー"; sj.winnerStation = winPs ? winPs.stationNo : 1; sj.winnerPrize = prize; sj.subPhase = "WINNER"; sj.winnerEndAt = nowMs + SANSAN_JP_WINNER_HOLD_SEC * 1000;
   sendSfx("special"); sendBanner("SANSAN JACKPOT!!", `ST.${sj.winnerStation} ${sj.winnerName} が ${prize.toLocaleString()} 獲得！！`, "jpc", 6000);
   pushSystemChat(`👑 【SANSAN JACKPOT】 ST.${sj.winnerStation} ${sj.winnerName} さんが ${prize.toLocaleString()} を獲得しました！！`);
