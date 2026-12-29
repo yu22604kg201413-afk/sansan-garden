@@ -1449,6 +1449,7 @@
     let prevBingoOpened = new Set(), newlyOpenedBingoCells = new Set(), bingoFlashTimer = null;
     let lastPlayerSlideSeq = 0, lastBankerSlideSeq = 0, playerSliding = false, bankerSliding = false, playerSlideTimer = null, bankerSlideTimer = null;
     let lastPaneHtml = "", lastResultHtml = "", lastSjpHtml = "", lastStatusMsg = "", betLockUntil = 0;
+    let bingoOddsSwapTimer = null, bingoOddsSwapping = false;
 
     // 動的スピード数値ロール（少ないとゆっくり・多いと高速）
     const rollCur = {}, rollFloat = {}, rollTarget = {}, rollPendingVal = {}, rollDelayTimers = {};
