@@ -511,8 +511,11 @@ async function saveAllDataNow() {
     do {
       savePending = false;
       const pObj = {};
-      for (const [id, p] of players.entries()) pObj[id] = { name: p.name, medals: p.medals, isDiscord: Boolean(p.isDiscord), jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(p.pendingCompensation || 0)), bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", lastRoundBets: p.lastRoundBets || null };
-      const pStr = JSON.stringify(pObj), sStr = JSON.stringify({ recentIn: serverStats.recentIn, recentOut: serverStats.recentOut, ballsSinceLastJpc: serverStats.ballsSinceLastJpc, sansanJpPool: serverStats.sansanJpPool, sansanJpCarry: serverStats.sansanJpCarry });
+      for (const [id, p] of players.entries()) {
+        if (!p.userId) p.userId = generateUniqueUserId();
+        pObj[id] = { userId: p.userId, nameChangedAt: p.nameChangedAt || 0, name: p.name, medals: p.medals, isDiscord: Boolean(p.isDiscord), jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(p.pendingCompensation || 0)), bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", lastRoundBets: p.lastRoundBets || null };
+      }
+      const pStr = JSON.stringify(pObj), sStr = JSON.stringify({ recentIn: serverStats.recentIn, recentOut: serverStats.recentOut, ballsSinceLastJpc: serverStats.ballsSinceLastJpc, sansanJpPool: serverStats.sansanJpPool, sansanJpCarry: serverStats.sansanJpCarry, processedPayments: (serverStats.processedPayments || []).slice(-2000) });
       if (useUpstash) { try { await upstashCommand(["SET", UPSTASH_PLAYERS_KEY, pStr]); await upstashCommand(["SET", UPSTASH_STATS_KEY, sStr]); } catch (e) {} }
       else { try { fs.writeFileSync(DATA_PATH, JSON.stringify(pObj, null, 2), "utf8"); fs.writeFileSync(STATS_PATH, sStr, "utf8"); } catch (e) {} }
     } while (savePending);
