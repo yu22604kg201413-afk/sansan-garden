@@ -2534,6 +2534,7 @@
     });
     document.getElementById("rankingSearchForm").addEventListener("submit", (e) => {
       e.preventDefault();
+      clearTimeout(rankingSearchTimer);
       rankingQuery = document.getElementById("rankingSearchInput").value.trim();
       requestRanking();
     });
