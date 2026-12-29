@@ -1135,6 +1135,8 @@ function buildSnapshot() {
 
 function resetForNextRound() {
   sceneStartedAtMap.clear();
+  sceneElapsedMsMap.clear();
+  wasInJpcBgm = false;
   activeBgmScene = "";
   game.phase = "BETTING"; game.countdown = BETTING_SEC; game.ballCount = 0; game.firstThreeOuts = 0; game.patternIndex = pickRandomPattern(-1); game.outerMode = "normal"; game.innerMode = "special";
   game.sansanActive = false; game.sansanOuterPockets = []; game.sansanInnerSlots = []; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.revivalUsed = false; game.betsLocked = false; game.bonusMult = 1.0;
