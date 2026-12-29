@@ -39,12 +39,15 @@ const stripeConfig = {
   webhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET || localConfig.STRIPE_WEBHOOK_SECRET),
   publicBaseUrl: cleanEnv(process.env.PUBLIC_BASE_URL || localConfig.PUBLIC_BASE_URL).replace(/\/+$/, ""),
 };
-// 金額（JPY・最小50円）と付与数は運用に合わせて編集してください
-const MEDAL_SHOP_PACKS = [
-  { id: "pack_500", medals: 500, priceYen: 120, label: "お試しパック" },
-  { id: "pack_2500", medals: 2500, priceYen: 500, label: "スタンダード" },
-  { id: "pack_6000", medals: 6000, priceYen: 1000, label: "お得パック" },
-  { id: "pack_20000", medals: 20000, priceYen: 3000, label: "メガパック" },
+// さんさんチケット販売パック（7段階：100円〜15,000円）
+const TICKET_SHOP_PACKS = [
+  { id: "ticket_100", tickets: 10, priceYen: 100, label: "ミニ" },
+  { id: "ticket_500", tickets: 60, priceYen: 500, label: "ライト" },
+  { id: "ticket_1000", tickets: 130, priceYen: 1000, label: "スタンダード" },
+  { id: "ticket_3000", tickets: 400, priceYen: 3000, label: "お得" },
+  { id: "ticket_5000", tickets: 700, priceYen: 5000, label: "バリュー" },
+  { id: "ticket_10000", tickets: 1500, priceYen: 10000, label: "プレミアム" },
+  { id: "ticket_15000", tickets: 2300, priceYen: 15000, label: "ロイヤル" },
 ];
 
 async function upstashCommand(cmd) {
