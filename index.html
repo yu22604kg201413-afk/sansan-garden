@@ -508,8 +508,8 @@
     .odds-medals { font-size: 0.98rem; font-weight: 900; color: var(--neon); }
 
     /* バルーン */
-    .balloon-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; position: relative; }
-    .balloon-arena-5 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; align-items: stretch; }
+    .balloon-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; position: relative; overflow: hidden; }
+    .balloon-arena-5 { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; align-items: stretch; overflow: hidden; }
     .balloon-arena-5.stage-rising .balloon-col { animation: layerRiseIn 0.85s cubic-bezier(0.2,0.9,0.25,1) both; }
     .balloon-col { background: linear-gradient(180deg,rgba(20,38,42,0.92),rgba(9,17,20,0.96)); border: 1.5px solid rgba(216,178,94,0.28); border-radius: 13px; padding: 7px 4px 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; position: relative; min-width: 0; }
     .balloon-col.next-col { border-color: #ffe066; animation: breatheGlow 1.9s ease-in-out infinite alternate; }
