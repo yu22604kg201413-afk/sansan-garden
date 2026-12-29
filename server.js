@@ -122,17 +122,17 @@ app.post(["/api/stripe/webhook", "/.proxy/api/stripe/webhook"], express.raw({ ty
       if (!Array.isArray(serverStats.processedPayments)) serverStats.processedPayments = [];
       if (!serverStats.processedPayments.includes(session.id)) {
         const meta = session.metadata || {};
-        const pack = MEDAL_SHOP_PACKS.find((pk) => pk.id === meta.packId);
+        const pack = TICKET_SHOP_PACKS.find((pk) => pk.id === meta.packId);
         const pl = players.get(meta.playerId) || findPlayerByUserId(meta.userId);
         if (pack && pl) {
-          pl.medals += pack.medals;
+          pl.tickets = Math.max(0, Math.floor(Number(pl.tickets) || 0)) + pack.tickets;
           serverStats.processedPayments.push(session.id);
           if (serverStats.processedPayments.length > 2000) serverStats.processedPayments.splice(0, serverStats.processedPayments.length - 2000);
           scheduleSaveAll();
           syncPlayerClients(pl.id);
           for (const c of wss.clients) {
             if (c.readyState === 1 && c.playerId === pl.id) {
-              c.send(JSON.stringify({ type: "notice", text: `購入完了：+${pack.medals.toLocaleString()} を追加しました！` }));
+              c.send(JSON.stringify({ type: "notice", text: `購入完了：さんさんチケット +${pack.tickets.toLocaleString()} を追加しました！` }));
               c.send(JSON.stringify({ type: "sfx", name: "special" }));
             }
           }
