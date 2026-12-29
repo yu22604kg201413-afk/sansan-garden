@@ -1986,7 +1986,8 @@
         setRollTarget(key, Math.floor(betAmt * calcBingoLineRate(ln, gType) * mult), 0);
         rows.push(`<div class="odds-row ${ln === curLines ? "current" : ""}"><span>${ln} LINE</span><span class="odds-medals num-3d"><span data-roll="${key}"></span></span></div>`);
       }
-      return `<div class="odds-panel"><div class="odds-title font-casino">ODDS${isSample ? "<br><small>(100)</small>" : ""}</div>${rows.join("")}</div>`;
+      return `<div class="odds-panel ${bingoOddsSwapping ? "odds-swap" : ""}"><div class="odds-title font-casino">ODDS${isSample ? "<br><small>(100)</small>" : ""}</div>${rows.join("")}</div>`;
+      
     }
 
     function buildTowerOddsHtml(curSteps, isPair, betAmt, mult, isSample, boosted) {
