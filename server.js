@@ -852,8 +852,17 @@ function upgradeBalloonNextLayer(layer) {
   recalcLayerMeta(layer);
 }
 function createBingoCard(type = "A") {
-  const freeSet = new Set([12]); if (type === "B") { const p = [[1,9,15,23],[3,5,19,21],[0,7,17,24],[2,5,19,22],[1,8,16,23]]; for (const idx of p[Math.floor(Math.random() * p.length)]) freeSet.add(idx); }
-  const nonFree = []; for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFree.push(i);
+  const freeSet = new Set([12]);
+  if (type === "B") {
+    const patterns = [
+      [6,7,8,11,13,16,17,18],         // 中央3x3の周囲8マス（計9個）
+      [0,6,12,18,24,4,8,16,20],       // 対角クロス＋四隅（計9個）
+      [1,2,3,7,11,13,17,22],          // 十字＋上寄りの開放（計9個）
+      [2,6,7,8,10,12,14,17],          // ライン達成しやすい中央集中（計9個）
+    ];
+    for (const idx of patterns[Math.floor(Math.random() * patterns.length)]) freeSet.add(idx);
+  }
+const nonFree = []; for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFree.push(i);
   const nums = shuffleArray(Array.from({ length: 55 }, (_, i) => i + 1)).slice(0, nonFree.length), stars = new Set(shuffleArray(nonFree).slice(0, 2)), cells = []; let nIdx = 0;
   for (let i = 0; i < 25; i++) { if (freeSet.has(i)) cells.push({ num: 0, suit: "free", star: false, opened: true }); else { const n = nums[nIdx++]; cells.push({ num: n, suit: getBingoNumSuit(n), star: stars.has(i), opened: false }); } }
   const winLines = getWinningBingoLines(cells); return { type, cells, lines: winLines.length, winningLines: winLines };
