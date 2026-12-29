@@ -1348,8 +1348,11 @@
         bgmPlayer.stop();
         return;
       }
-      if (serverNow && !bgmPlayer.needsUnlock) clockOffsetMs = serverNow - Date.now();
-        if (serverNow) clockOffsetMs = serverNow - Date.now();
+      const poolAudio = bgmPool[scene];
+      const isActuallyPlaying = Boolean(poolAudio && !poolAudio.paused && !poolAudio.ended);
+      if (serverNow && !bgmPlayer.needsUnlock && (isActuallyPlaying || !poolAudio)) {
+        clockOffsetMs = serverNow - Date.now();
+      }
         if (!bgmOn || !scene || scene === "silence") {
           this.reqId += 1; this.stopAll(); this.currentScene = null; this.needsUnlock = false; return;
         }
