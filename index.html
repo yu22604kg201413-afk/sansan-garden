@@ -2553,6 +2553,27 @@
       openStatsModal(row.dataset.pubId, true);
     });
 
+    // 全テキスト入力欄をEnterキーで送信・完了（日本語変換確定Enterは除外）
+    [
+      { inputId: "settingsNameInput", formId: "nameChangeForm", blurOnEnter: true, hint: "done" },
+      { inputId: "uidInput", formId: "uidSwitchForm", blurOnEnter: true, hint: "done" },
+      { inputId: "rankingSearchInput", formId: "rankingSearchForm", blurOnEnter: true, hint: "search" },
+      { inputId: "chatInput", formId: "chatForm", blurOnEnter: false, hint: "send" },
+    ].forEach(({ inputId, formId, blurOnEnter, hint }) => {
+      const inp = document.getElementById(inputId);
+      const form = document.getElementById(formId);
+      if (!inp || !form) return;
+      inp.setAttribute("enterkeyhint", hint);
+      inp.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+        if (inp.readOnly || inp.disabled) return;
+        e.preventDefault();
+        if (typeof form.requestSubmit === "function") form.requestSubmit();
+        else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        if (blurOnEnter) inp.blur();
+      });
+    });
+
     requestAnimationFrame(drawWheel);
   </script>
 </body>
