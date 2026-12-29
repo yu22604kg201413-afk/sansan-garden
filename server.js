@@ -541,7 +541,54 @@ function serializeActiveRound() {
   if (!game.betsLocked || game.bets.size === 0 || game.phase === "BETTING" || game.phase === "RESULT") return null;
   const betsObj = {}; for (const [pid, rec] of game.bets.entries()) betsObj[pid] = rec;
   const cardsObj = {}; for (const [pid, card] of game.bingoCards.entries()) cardsObj[pid] = card;
-  return { ballCount: game.ballCount, bonusMult: game.bonusMult, towerOddsMult: game.towerOddsMult, suitHits: game.suitHits, pairHits: game.pairHits, towerSuitStreaks: game.towerSuitStreaks, balloon: game.balloon, bingoCalled: game.bingoCalled, bingoNextNums: game.bingoNextNums, baccarat: game.baccarat, bets: betsObj, bingoCards: cardsObj };
+  const stepTrackObj = {}; for (const [pid, tr] of game.roundStepTrack.entries()) stepTrackObj[pid] = tr;
+  const miniTotalObj = {}; for (const [pid, amt] of game.roundMiniTotalBets.entries()) miniTotalObj[pid] = amt;
+  const miniBetsObj = {}; for (const [pid, mb] of game.jpc.miniBets.entries()) miniBetsObj[pid] = mb;
+  return {
+    savedAt: Date.now(),
+    phase: game.phase,
+    ballCount: game.ballCount,
+    firstThreeOuts: game.firstThreeOuts,
+    patternIndex: game.patternIndex,
+    outerMode: game.outerMode,
+    innerMode: game.innerMode,
+    sansanActive: game.sansanActive,
+    sansanOuterPockets: game.sansanOuterPockets,
+    sansanInnerSlots: game.sansanInnerSlots,
+    revivalContPatternIdx: game.revivalContPatternIdx,
+    revivalRetPatternIdx: game.revivalRetPatternIdx,
+    spVariant: game.spVariant,
+    spRevealed: game.spRevealed,
+    revivalUsed: game.revivalUsed,
+    bonusMult: game.bonusMult,
+    towerOddsMult: game.towerOddsMult,
+    towerOddsUpSeq: game.towerOddsUpSeq,
+    lastTowerOddsUp: game.lastTowerOddsUp,
+    suitHits: game.suitHits,
+    suitCombos: game.suitCombos,
+    towerSuitStreaks: game.towerSuitStreaks,
+    pairHits: game.pairHits,
+    balloon: game.balloon,
+    bingoCalled: game.bingoCalled,
+    bingoNextNums: game.bingoNextNums,
+    baccarat: game.baccarat,
+    history: game.history,
+    roundJpcLogs: game.roundJpcLogs,
+    jpc: {
+      active: game.jpc.active,
+      stations: game.jpc.stations,
+      challengerNum: game.jpc.challengerNum,
+      miniBets: miniBetsObj,
+      miniWinners: game.jpc.miniWinners,
+      winnerStation: game.jpc.winnerStation,
+      winnerName: game.jpc.winnerName,
+      winnerJpMult: game.jpc.winnerJpMult,
+    },
+    bets: betsObj,
+    bingoCards: cardsObj,
+    roundStepTrack: stepTrackObj,
+    roundMiniTotalBets: miniTotalObj,
+  };
 }
 async function persistActiveRound(snapshotObj) {
   if (useUpstash) { try { if (snapshotObj) await upstashCommand(["SET", UPSTASH_ACTIVE_ROUND_KEY, JSON.stringify(snapshotObj)]); else await upstashCommand(["DEL", UPSTASH_ACTIVE_ROUND_KEY]); } catch (e) {} }
