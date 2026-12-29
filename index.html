@@ -662,6 +662,66 @@
     .history-line { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 2px; font-size: 0.96rem; }
     .footer-part-btn { background: none; border: none; color: var(--muted); font-weight: 800; font-size: 0.8rem; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
     .footer-part-btn:hover { color: var(--brass-hi); background: rgba(255,255,255,0.06); }
+    /* PC横長（921px以上・横向き）での崩れを強制復元 */
+    @media (min-width: 921px) and (orientation: landscape) {
+      .game-pane {
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .split-with-odds {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 172px;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .tower-main-col {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .tower-visual-box {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        justify-content: flex-end;
+      }
+      .bac-arena {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .bac-side {
+        min-height: 0;
+        justify-content: space-between;
+      }
+      .jpc-grid {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        align-content: stretch;
+        gap: 6px;
+        overflow: hidden;
+      }
+      .jpc-st {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 0;
+      }
+    }
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
