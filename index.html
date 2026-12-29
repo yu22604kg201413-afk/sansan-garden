@@ -2085,6 +2085,14 @@
         btn.classList.toggle("active", g === activeTab);
       });
 
+      if (isBetting) {
+          html = `
+            <div class="pane-head"><span class="font-casino">STAGE ${b.stage}</span><div class="type-toggle"><button class="type-btn ${bType === "A" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="A">Type A</button><button class="type-btn ${bType === "B" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.balloon.bet.toLocaleString()}</span></div>
+            <div class="bet-mask-box"><div class="bet-mask-title font-casino">BALLOON · HIDDEN</div><div class="bet-mask-sub">ベットタイム中はバルーン配置・NEXT・配当を非表示です</div></div>
+            ${renderAddBetBarHtml("balloon", isBetting, mySummary.balloon.bet)}
+          `;
+        } else {
+
       let html = "";
       if (activeTab === "balloon") {
         const b = st.balloon, curLayer = b.current, nextLayer = displayedNextLayer || b.next;
