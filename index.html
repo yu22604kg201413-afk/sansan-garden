@@ -1538,12 +1538,22 @@
         const isReady = (me.jpSteps || 0) >= 5;
         document.getElementById("stepBadge").classList.toggle("jp-ready", isReady);
         document.getElementById("jpValBox").classList.toggle("jp-ready-box", isReady);
-        const nameEl = document.getElementById("nameInput");
-        nameEl.readOnly = Boolean(me.isDiscord);
-        if (document.activeElement !== nameEl) nameEl.value = me.name;
+        if (me.userId) { try { localStorage.setItem("sansan_user_id", me.userId); } catch (e) {} }
+        const uidText = document.getElementById("myUserIdText");
+        if (uidText) uidText.textContent = me.userId || "—";
+        updateNameLockUI();
         updateBulkBar();
+      } else if (msg.type === "userIdResult") {
+        const msgEl = document.getElementById("uidMsg");
+        if (msg.ok) {
+          try { localStorage.setItem("sansan_user_id", msg.userId); } catch (e) {}
+          if (msgEl) { msgEl.className = "uid-msg ok"; msgEl.textContent = msg.alreadySame ? "すでにこのユーザーIDを使用しています" : `共有完了：${msg.name}（${msg.userId}）`; }
+          const inp = document.getElementById("uidInput"); if (inp) inp.value = "";
+        } else if (msgEl) {
+          msgEl.className = "uid-msg err"; msgEl.textContent = msg.error || "切替に失敗しました";
+        }
       } else if (msg.type === "compensationNotice") {
-        document.getElementById("compMsg").innerHTML = `進行中にサーバーが停止したため、<br>当選したメダルを補填しました。<span class="comp-amount">+${Number(msg.amount || 0).toLocaleString()} 枚</span>`;
+        document.getElementById("compMsg").innerHTML = `進行中にサーバーが停止したため、<br>当選したメダルを補填しました。<span class="comp-amount">+${Number(msg.amount || 0).toLocaleString()}</span>`;
         document.getElementById("compModal").classList.add("show");
       } else if (msg.type === "chatHistory") {
         chatMessages = Array.isArray(msg.messages) ? msg.messages.slice(-50) : [];
