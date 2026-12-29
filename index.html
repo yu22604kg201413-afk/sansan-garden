@@ -1419,16 +1419,12 @@
       },
       syncToServer(scene, startedAt, serverNow, epoch = 0, forceResume = false) {
         if (!bgmOn || !scene || scene === "silence") {
-        bgmPlayer.stop();
-        return;
-      }
-      const poolAudio = bgmPool[scene];
-      const isActuallyPlaying = Boolean(poolAudio && !poolAudio.paused && !poolAudio.ended);
-      if (serverNow && !bgmPlayer.needsUnlock && (isActuallyPlaying || !poolAudio)) {
-        clockOffsetMs = serverNow - Date.now();
-      }
-        if (!bgmOn || !scene || scene === "silence") {
           this.reqId += 1; this.stopAll(); this.currentScene = null; this.needsUnlock = false; return;
+        }
+        const poolAudio = bgmPool[scene];
+        const isActuallyPlaying = Boolean(poolAudio && !poolAudio.paused && !poolAudio.ended);
+        if (serverNow && !bgmPlayer.needsUnlock && (isActuallyPlaying || !poolAudio)) {
+          clockOffsetMs = serverNow - Date.now();
         }
         const changed = this.currentScene !== scene || (epoch && this.currentEpoch !== epoch);
         if (!changed && !forceResume) {
