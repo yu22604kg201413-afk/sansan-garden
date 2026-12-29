@@ -341,10 +341,24 @@
     .odds-panel { min-height: 0; overflow: hidden; padding: 5px; gap: 3px; }
     .odds-row { padding: 3px 6px; font-size: clamp(0.74rem, 1.25dvh, 0.88rem); }
     .odds-medals { font-size: clamp(0.82rem, 1.4dvh, 0.98rem); }
-    .tower-main-col { min-height: 0; overflow: hidden; }
-    .tower-visual-box { min-height: 0; overflow: hidden; padding: 6px; }
-    .tower-stack { gap: 2px; padding-top: 28px; }
-    .tower-block { height: clamp(14px, 2.4dvh, 22px); font-size: 0.72rem; }
+    .tower-main-col { min-height: 0; overflow: hidden; gap: 3px; }
+    .tower-visual-box { min-height: 0; overflow: hidden; padding: 4px 6px; justify-content: flex-end; }
+    .tower-info-top { top: 4px; left: 6px; right: 6px; font-size: clamp(0.82rem, 1.5dvh, 1.05rem); }
+    .tower-target-pill { font-size: clamp(0.66rem, 1.2dvh, 0.78rem); padding: 1px 7px; }
+    .tower-stack { gap: 2px; padding-top: 22px; max-width: 190px; }
+    .tower-block { height: clamp(10px, 1.7dvh, 18px); font-size: 0.66rem; border-radius: 5px; }
+    .tower-base { width: 170px; height: 8px; margin-top: 2px; }
+    @media (max-width: 920px), (orientation: portrait) {
+      .layout { grid-template-rows: minmax(150px, 34dvh) minmax(0, 1fr); }
+      .step-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-bottom: 3px; }
+      .step-chip { padding: 2px 5px; font-size: 0.62rem; }
+      .tower-streak-strip { padding: 3px 6px; margin-bottom: 3px; font-size: 0.64rem; }
+      .split-with-odds { grid-template-columns: minmax(0, 1fr) clamp(96px, 26vw, 136px); gap: 5px; }
+      .odds-panel { padding: 4px; gap: 2px; }
+      .odds-row { padding: 2px 4px; font-size: 0.68rem; }
+      .suit-board, .pair-board { gap: 3px; }
+      .tower-item { padding: 2px; }
+    }
     .bingo-stage { min-height: 0; overflow: hidden; }
     .bingo-board-wrap { width: auto; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1 / 1; }
     .bingo-grid { gap: clamp(2px, 0.4dvh, 4px); }
