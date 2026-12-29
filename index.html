@@ -668,13 +668,17 @@
     <div class="brand">
       <span class="font-casino text-3d-gold brand-title">SANSAN GARDEN</span>
       <span class="station-badge num-3d">ST.<span id="stationText">-</span></span>
-      <span class="sjp-pool-badge">👑 JP <span class="num-3d" data-roll="sansan_jp_pool">1,000</span>枚</span>
+      <span class="sjp-pool-badge">👑 JP <span class="num-3d" data-roll="sansan_jp_pool">1,000</span></span>
       <small id="modeBadge">接続中…</small>
     </div>
     <div class="top-bar">
       <button type="button" class="badge clickable" id="playersBtn" title="参加プレイヤー一覧を表示">👥 <span class="num-3d" id="onlineText">0</span>人</button>
       <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="名前" />
-      <div class="badge medal-box">🪙 <span class="num-3d" data-roll="me_medals">1,000</span> 枚</div>
+      <button class="btn-small" id="accountBtn" title="ユーザーIDの確認・端末共有">🔑 ID</button>
+      <div class="badge medal-box">
+        <span>🪙 <span class="num-3d" data-roll="me_medals">1,000</span></span>
+        <button type="button" class="medal-plus-btn" id="openShopBtn" title="メダルを追加（購入）">＋</button>
+      </div>
       <button class="btn-small" id="chatBtn">💬 チャット<span class="unread-dot" id="chatUnread">0</span></button>
       <button class="btn-small" id="mixerBtn">🎚️ 音量</button>
       <button class="btn-small" id="bgmBtn">🎵 BGM:ON</button>
