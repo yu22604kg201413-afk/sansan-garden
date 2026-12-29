@@ -1248,9 +1248,70 @@ wss.on("connection", (ws, req) => {
     if (msg.type === "cancelAllBets") { if (game.phase === "BETTING" && refundAllCurrentBets(player) > 0) { scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
     if (msg.type === "allBet50") { if (game.phase !== "BETTING") return; const rec = ensureBetRecord(player), addPlan = {}; let totalNeeded = 0; for (const g of ["balloon","bingo","tower","baccarat"]) { const add = Math.min(50, MAX_BET - (rec[g] ? rec[g].bet : 0)); addPlan[g] = add; totalNeeded += add; } if (totalNeeded <= 0 || player.medals < totalNeeded) return; player.medals -= totalNeeded; if (addPlan.balloon > 0) rec.balloon = { bet: (rec.balloon ? rec.balloon.bet : 0) + addPlan.balloon, type: (rec.balloon && rec.balloon.type) || player.balloonType || "A" }; if (addPlan.bingo > 0) { const vt = (rec.bingo && rec.bingo.type) || player.bingoType || "A"; rec.bingo = { bet: (rec.bingo ? rec.bingo.bet : 0) + addPlan.bingo, type: vt }; getOrCreateBingoCard(player.id, vt); } if (addPlan.tower > 0) rec.tower = { bet: (rec.tower ? rec.tower.bet : 0) + addPlan.tower, choice: (rec.tower && rec.tower.choice) || "sun" }; if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, choice: (rec.baccarat && rec.baccarat.choice) || "player" }; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
     if (msg.type === "rebet") { if (game.phase !== "BETTING") return; const last = player.lastRoundBets; if (!last) return; const needed = (last.balloon?last.balloon.bet:0)+(last.bingo?last.bingo.bet:0)+(last.tower?last.tower.bet:0)+(last.baccarat?last.baccarat.bet:0); if (needed <= 0) return; refundAllCurrentBets(player); if (player.medals < needed) return; player.medals -= needed; game.bets.set(player.id, { id: player.id, name: player.name, balloon: last.balloon?{...last.balloon}:null, bingo: last.bingo?{...last.bingo}:null, tower: last.tower?{...last.tower}:null, baccarat: last.baccarat?{...last.baccarat}:null }); if (last.bingo) getOrCreateBingoCard(player.id, last.bingo.type || "A"); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "cancelMiniJpBet") { if (game.phase !== "JPC_PREP") return; const prev = game.jpc.miniBets.get(player.id); if (prev) { player.medals += prev.bet; game.jpc.miniBets.delete(player.id); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
+    if (msg.type === "getRanking") {
+      const now = Date.now();
+      if (ws.lastRankReqAt && now - ws.lastRankReqAt < 100) return;
+      ws.lastRankReqAt = now;
+      const sortBy = ["medals", "totalWin", "maxRoundWin", "roundsPlayed", "jpcTotalWin"].includes(msg.sortBy) ? msg.sortBy : "medals";
+      const q = String(msg.query || "").trim().toLowerCase().slice(0, 20);
+      const onlineIds = getOnlinePlayerIdSet();
+      const myPub = getPublicPlayerId(player.id);
+      const all = Array.from(players.values()).map((p) => {
+        const st = ensurePlayerStats(p);
+        return {
+          publicId: getPublicPlayerId(p.id),
+          name: p.name,
+          medals: p.medals,
+          totalWin: st.totalWin,
+          maxRoundWin: st.maxRoundWin,
+          roundsPlayed: st.roundsPlayed,
+          jpcTotalWin: st.jpcTotalWin,
+          sansanJpTotalWin: st.sansanJpTotalWin,
+          isOnline: onlineIds.has(p.id),
+          stationNo: onlineIds.has(p.id) ? (p.stationNo || null) : null,
+          isMe: p.id === player.id,
+        };
+      });
+      all.sort((a, b) => (b[sortBy] - a[sortBy]) || (b.medals - a.medals) || String(a.name).localeCompare(String(b.name), "ja"));
+      let myRank = null;
+      all.forEach((row, idx) => { row.rank = idx + 1; if (row.isMe) myRank = row.rank; });
+      const filtered = q ? all.filter((r) => String(r.name || "").toLowerCase().includes(q)) : all;
+      ws.send(JSON.stringify({
+        type: "rankingData", sortBy, query: String(msg.query || "").trim().slice(0, 20),
+        totalCount: all.length, matchCount: filtered.length, myRank, myPublicId: myPub,
+        rows: filtered.slice(0, 100),
+      }));
+      return;
+    }
+    if (msg.type === "getPlayerStats") {
+      const reqPub = String(msg.publicId || "").trim();
+      const target = reqPub ? findPlayerByPublicId(reqPub) : player;
+      if (!target) {
+        ws.send(JSON.stringify({ type: "playerStatsData", ok: false, error: "プレイヤーが見つかりません" }));
+        return;
+      }
+      const st = ensurePlayerStats(target);
+      const onlineIds = getOnlinePlayerIdSet();
+      const isOnline = onlineIds.has(target.id);
+      const netProfit = st.totalWin - st.totalBet;
+      const rtp = st.totalBet > 0 ? round1((st.totalWin / st.totalBet) * 100) : 0;
+      ws.send(JSON.stringify({
+        type: "playerStatsData", ok: true, isMe: target.id === player.id,
+        player: {
+          publicId: getPublicPlayerId(target.id),
+          name: target.name,
+          medals: target.medals,
+          jpSteps: target.jpSteps || 0,
+          isOnline,
+          stationNo: isOnline ? (target.stationNo || null) : null,
+          stats: st, netProfit, rtp,
+        },
+      }));
+      return;
+    }
+    if (msg.type === "cancelMiniJpBet") { if (game.phase !== "JPC_PREP") return; const prev = game.jpc.miniBets.get(player.id); if (prev) { player.medals += prev.bet; const mst = ensurePlayerStats(player); mst.totalBet = Math.max(0, mst.totalBet - prev.bet); game.roundMiniTotalBets.set(player.id, Math.max(0, (game.roundMiniTotalBets.get(player.id) || 0) - prev.bet)); game.jpc.miniBets.delete(player.id); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
     if (msg.type === "changeMiniJpStation") { if (game.phase !== "JPC_PREP") return; const st = Math.floor(Number(msg.station) || 0), prev = game.jpc.miniBets.get(player.id); if (prev && st >= 1 && st <= 10) { prev.station = st; syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "addMiniJpBet") { if (game.phase !== "JPC_PREP") return; const station = Math.floor(Number(msg.station) || 0), addAmt = Math.floor(Number(msg.addAmount) || 0); if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) return; const prev = game.jpc.miniBets.get(player.id), curBet = prev ? prev.bet : 0; if (curBet >= MAX_BET) return; const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10); if (actualAdd < MIN_BET) return; player.medals -= actualAdd; recordPoStat(actualAdd, 0); addSansanJpContribution(actualAdd); game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd); game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd }); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
+    if (msg.type === "addMiniJpBet") { if (game.phase !== "JPC_PREP") return; const station = Math.floor(Number(msg.station) || 0), addAmt = Math.floor(Number(msg.addAmount) || 0); if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) return; const prev = game.jpc.miniBets.get(player.id), curBet = prev ? prev.bet : 0; if (curBet >= MAX_BET) return; const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10); if (actualAdd < MIN_BET) return; player.medals -= actualAdd; recordPoStat(actualAdd, 0); addSansanJpContribution(actualAdd); const mst = ensurePlayerStats(player); mst.totalBet += actualAdd; mst.lastActiveAt = Date.now(); game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd); game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd }); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
     if (msg.type === "cancelBet") { if (game.phase !== "BETTING") return; const gKey = msg.game; const rec = game.bets.get(player.id); if (rec && rec[gKey]) { player.medals += rec[gKey].bet; rec[gKey] = null; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } }
   });
 });
