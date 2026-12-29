@@ -603,7 +603,7 @@ const game = {
 　sansanJp: { active: false, subPhase: "INTRO", startedAt: 0, winnerReadyAt: 0, winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: SANSAN_JP_START, predeterminedWinnerId: null, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, pendingSpinDrops: null, playersState: {} },
   history: [], bets: new Map(), roundStepTrack: new Map(), roundMiniTotalBets: new Map(), roundJpcLogs: [],
   lastReturnMult: 0, lastResults: [], pendingHit: null, nextAction: null, pendingEndText: "", pendingReturnMult: 0,
-  statusMessage: "ベット受付中（10 / 100 / 1000 加算式・最大1,000枚）",
+  statusMessage: "ベット受付中（10 / 100 / 1000 加算式・最大1,000）",
 };
 
 function getOrCreateStepTrack(pid) { if (!game.roundStepTrack.has(pid)) game.roundStepTrack.set(pid, { balloon: { method1: false, method2: false }, bingo: { method1: false, method2: false }, tower: { method1: false, method2: false }, baccarat: { method1: false, method2: false } }); return game.roundStepTrack.get(pid); }
