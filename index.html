@@ -1400,7 +1400,7 @@
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}${p.id === myId ? "（あなた）" : ""}</span>
           </div>
           <div style="flex:0 0 auto;font-size:0.76rem;color:${p.totalBet > 0 ? "var(--neon)" : "var(--muted)"};">
-            ${p.totalBet > 0 ? `${p.gamesText} ${p.totalBet.toLocaleString()}枚` : "観戦中"}
+            ${p.totalBet > 0 ? `${p.gamesText} ${p.totalBet.toLocaleString()}` : "観戦中"}
           </div>
         </div>
       `).join("");
