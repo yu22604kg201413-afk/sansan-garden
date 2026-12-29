@@ -1342,7 +1342,7 @@ const TICK_DT = 1 / 60; let tickCount = 0;
       else if (game.phase === "JPC_PREP") { const jpcIds = new Set(); for (const st of game.jpc.stations) if (st.ownerId) jpcIds.add(st.ownerId); for (const pid of game.jpc.miniBets.keys()) jpcIds.add(pid); sendBanner("START", `今回の参加人数：${jpcIds.size}人`, "jpc", 3000); game.nextAction = "jpc_outer"; game.phase = "OUTER_DELAY"; game.countdown = OUTER_DELAY_SEC; }
       else if (game.phase === "JPC_RESULT") resumeMainRoundAfterJpc();
       else if (game.phase === "PERFECT_HOLD") finishRound(game.pendingEndText, game.pendingReturnMult);
-      else if (game.phase === "RESULT") { if (Date.now() >= nextSansanJpAt && wss.clients.size > 0) { if (!startSansanJackpotGame()) resetForNextRound(); } else resetForNextRound(); }
+      else if (game.phase === "RESULT") { resetForNextRound(); }
     }
   }
   stepPhysics(TICK_DT); tickCount += 1; if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot());
