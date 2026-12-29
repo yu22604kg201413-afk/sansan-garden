@@ -2061,12 +2061,22 @@
       const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
       const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
       next.volume = Math.max(0, Math.min(1, baseVol * ratio));
-      const isJpcBgm = scene.startsWith("jpc_");
-      const elapsed = startedAt ? Math.max(0, (serverNow - startedAt) / 1000) : 0;
-      if (!isJpcBgm && elapsed > 0.5 && next.duration) {
-        next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
+      if (serverNow) clockOffsetMs = serverNow - Date.now();
+      const applyServerSeek = () => {
+        if (currentBgmKey !== scene) return;
+        const nowSrv = Date.now() + clockOffsetMs;
+        const elapsed = startedAt ? Math.max(0, (nowSrv - startedAt) / 1000) : 0;
+        const dur = Number.isFinite(next.duration) && next.duration > 0 ? next.duration : 0;
+        if (dur > 0 && elapsed > 0.3) {
+          next.currentTime = next.loop ? (elapsed % dur) : Math.min(elapsed, dur - 0.1);
+        } else if (elapsed <= 0.3) {
+          next.currentTime = 0;
+        }
+      };
+      if (Number.isFinite(next.duration) && next.duration > 0) {
+        applyServerSeek();
       } else {
-        next.currentTime = 0;
+        next.addEventListener("loadedmetadata", applyServerSeek, { once: true });
       }
       next.play().then(() => {
         bgmPlayer.needsUnlock = false;
