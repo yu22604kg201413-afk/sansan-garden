@@ -1601,10 +1601,10 @@
       } else if (msg.type === "jpGain") {
         setRollTarget("me_jp_value", msg.jpValue || 0, shouldDelayPayout() ? PAYOUT_DELAY_MS : 0);
         showJpGainToast(msg.addedSteps, msg.addedValue, msg.sourceLabel || "");
-      } else if (msg.type === "myJpWin") {
-        showCinemaBanner("JACKPOT WIN!!", `ST.${msg.station} +${msg.prize.toLocaleString()}枚`, "jpc", 5200); playSfx("special");
+      　} else if (msg.type === "myJpWin") {
+        showCinemaBanner("JACKPOT WIN!!", `ST.${msg.station} +${msg.prize.toLocaleString()}`, "jpc", 5200); playSfx("special");
       } else if (msg.type === "miniJpResult") {
-        if (msg.won) { showCinemaBanner("MINI JP WIN!!", `ST.${msg.winStation} +${msg.win.toLocaleString()}枚`, "jpc", 4800); playSfx("special"); }
+        if (msg.won) { showCinemaBanner("MINI JP WIN!!", `ST.${msg.winStation} +${msg.win.toLocaleString()}`, "jpc", 4800); playSfx("special"); }
         else showNotice(`ミニJP予想（ST.${msg.station}）ハズレ（当選：ST.${msg.winStation}）`);
       } else if (msg.type === "bingoEvent") {
         showCinemaBanner("BINGO!!", `${msg.lines} LINE`, "bingo", 5000); playSfx("special");
