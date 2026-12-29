@@ -2393,6 +2393,140 @@
       });
     };
 
+    // ランキング・統計モーダル
+    let rankingSort = "medals", rankingQuery = "", rankingSearchTimer = null, statsOpenedFromRanking = false;
+    const RANK_SORT_LABELS = { medals: "メダル", totalWin: "総獲得", maxRoundWin: "最高獲得", roundsPlayed: "参加数", jpcTotalWin: "JP獲得" };
+
+    function requestRanking() {
+      if (ws.readyState !== 1) return;
+      ws.send(JSON.stringify({ type: "getRanking", sortBy: rankingSort, query: rankingQuery }));
+    }
+    function openRankingModal() {
+      document.getElementById("rankingModal").classList.add("show");
+      document.getElementById("statsModal").classList.remove("show");
+      requestRanking();
+    }
+    function openStatsModal(publicId = "", fromRanking = false) {
+      statsOpenedFromRanking = Boolean(fromRanking);
+      document.getElementById("rankingModal").classList.remove("show");
+      document.getElementById("accountModal").classList.remove("show");
+      document.getElementById("statsBackBtn").style.display = statsOpenedFromRanking ? "inline-flex" : "none";
+      document.getElementById("statsBody").innerHTML = `<div style="color:var(--muted);text-align:center;padding:18px;">読み込み中…</div>`;
+      document.getElementById("statsModal").classList.add("show");
+      if (ws.readyState === 1) ws.send(JSON.stringify({ type: "getPlayerStats", publicId: publicId || "" }));
+    }
+    function renderRankingData(data) {
+      const sumEl = document.getElementById("rankingSummary");
+      const listEl = document.getElementById("rankingList");
+      const unitLabel = RANK_SORT_LABELS[data.sortBy] || "";
+      const myRankStr = data.myRank ? `${data.myRank}位` : "—";
+      const countStr = data.query ? `検索一致 ${data.matchCount}人 / 全${data.totalCount}人` : `全${data.totalCount}人`;
+      sumEl.innerHTML = `<span>${countStr}（行クリックで統計表示）</span><span style="color:var(--neon);">あなた：${myRankStr}</span>`;
+      const rows = Array.isArray(data.rows) ? data.rows : [];
+      if (!rows.length) {
+        listEl.innerHTML = `<div style="color:var(--muted);text-align:center;padding:24px;font-size:0.86rem;">該当するプレーヤーが見つかりませんでした。</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.map((r) => {
+        const medalRank = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : `${r.rank}`;
+        const val = Number(r[data.sortBy] || 0).toLocaleString();
+        const suffix = data.sortBy === "roundsPlayed" ? " R" : "";
+        return `
+          <div class="rank-row ${r.isMe ? "me" : ""}" data-pub-id="${escapeHtml(r.publicId)}" title="${escapeHtml(r.name)} の統計を表示">
+            <span class="rank-num num-3d">${medalRank}</span>
+            <span class="rank-name-wrap">
+              ${r.isOnline ? '<span class="rank-online-dot" title="オンライン"></span>' : ""}
+              <span class="rank-name-text">${escapeHtml(r.name)}${r.isMe ? "（あなた）" : ""}</span>
+            </span>
+            <span class="rank-val num-3d">${val}${suffix}</span>
+            <span class="rank-action">${escapeHtml(unitLabel ? "統計→" : "")}</span>
+          </div>
+        `;
+      }).join("");
+    }
+    function renderPlayerStatsData(msg) {
+      const body = document.getElementById("statsBody");
+      if (!msg.ok || !msg.player) {
+        body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">${escapeHtml(msg.error || "統計を取得できませんでした")}</div>`;
+        return;
+      }
+      const p = msg.player, st = p.stats || {};
+      const gb = st.gameBets || {}, gw = st.gameWins || {};
+      const netCls = msg.netProfit > 0 ? "pos" : msg.netProfit < 0 ? "neg" : "";
+      const netStr = (msg.netProfit > 0 ? "+" : "") + Number(msg.netProfit || 0).toLocaleString();
+      const gameRow = (label, key) => {
+        const b = Number(gb[key] || 0), w = Number(gw[key] || 0);
+        const rate = b > 0 ? ((w / b) * 100).toFixed(1) + "%" : "—";
+        return `<tr><td>${label}</td><td class="num-3d">${b.toLocaleString()}</td><td class="num-3d">${w.toLocaleString()}</td><td class="num-3d">${rate}</td></tr>`;
+      };
+      body.innerHTML = `
+        <div class="stats-head-bar">
+          <div>
+            <strong style="font-size:1.05rem;">${escapeHtml(p.name)}${msg.isMe ? "（あなた）" : ""}</strong>
+            <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">${p.isOnline ? `🟢 オンライン（ST.${p.stationNo || "-"}）` : "オフライン"} / JP STEP ${p.jpSteps}/10</div>
+          </div>
+          <div class="num-3d" style="font-size:1.15rem;font-weight:900;color:#ffe07d;">🪙 ${Number(p.medals || 0).toLocaleString()}</div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-lbl">参加ラウンド数</div><div class="stat-val num-3d">${Number(st.roundsPlayed || 0).toLocaleString()} R</div></div>
+          <div class="stat-card"><div class="stat-lbl">1R 最高獲得</div><div class="stat-val num-3d">${Number(st.maxRoundWin || 0).toLocaleString()}</div></div>
+          <div class="stat-card"><div class="stat-lbl">総ベット</div><div class="stat-val num-3d">${Number(st.totalBet || 0).toLocaleString()}</div></div>
+          <div class="stat-card"><div class="stat-lbl">総獲得</div><div class="stat-val num-3d">${Number(st.totalWin || 0).toLocaleString()}</div></div>
+          <div class="stat-card"><div class="stat-lbl">通算収支</div><div class="stat-val num-3d ${netCls}">${netStr}</div></div>
+          <div class="stat-card"><div class="stat-lbl">ペイアウト率（RTP）</div><div class="stat-val num-3d">${st.totalBet > 0 ? `${Number(msg.rtp).toFixed(1)}%` : "—"}</div></div>
+          <div class="stat-card"><div class="stat-lbl">JPC 参加 / 当選</div><div class="stat-val num-3d">${Number(st.jpcEntries || 0)} / ${Number(st.jpcWins || 0)}（計 ${Number(st.jpcTotalWin || 0).toLocaleString()}）</div></div>
+          <div class="stat-card"><div class="stat-lbl">さんさんJP 当選</div><div class="stat-val num-3d">${Number(st.sansanJpWins || 0)}回（計 ${Number(st.sansanJpTotalWin || 0).toLocaleString()}）</div></div>
+        </div>
+        <div class="stats-milestones">
+          <span class="stats-pill">パーフェクト: ${Number(st.perfectGames || 0)}回</span>
+          <span class="stats-pill">バルーン最高: St.${Number(st.maxBalloonStage || 1)}</span>
+          <span class="stats-pill">ビンゴ最多: ${Number(st.maxBingoLines || 0)}L</span>
+          <span class="stats-pill">タワー最高: ${Number(st.maxTowerSteps || 0)}F</span>
+        </div>
+        <table class="stats-game-table">
+          <thead><tr><th>ゲーム</th><th>総ベット</th><th>総獲得</th><th>RTP</th></tr></thead>
+          <tbody>
+            ${gameRow("🎈 バルーン", "balloon")}
+            ${gameRow("🔢 ビンゴ55", "bingo")}
+            ${gameRow("🗼 タワー", "tower")}
+            ${gameRow("🃏 バカラ", "baccarat")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    document.getElementById("rankingBtn").addEventListener("click", openRankingModal);
+    document.getElementById("closeRankingBtn").addEventListener("click", () => document.getElementById("rankingModal").classList.remove("show"));
+    document.getElementById("openMyStatsBtn").addEventListener("click", () => openStatsModal("", false));
+    document.getElementById("rankingMyStatsBtn").addEventListener("click", () => openStatsModal("", true));
+    document.getElementById("statsBackBtn").addEventListener("click", openRankingModal);
+    document.getElementById("closeStatsBtn").addEventListener("click", () => document.getElementById("statsModal").classList.remove("show"));
+    document.getElementById("rankingSortBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".rank-sort-btn"); if (!btn) return;
+      rankingSort = btn.dataset.sort;
+      document.querySelectorAll(".rank-sort-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      requestRanking();
+    });
+    document.getElementById("rankingSearchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      rankingQuery = document.getElementById("rankingSearchInput").value.trim();
+      requestRanking();
+    });
+    document.getElementById("rankingSearchInput").addEventListener("input", (e) => {
+      rankingQuery = e.target.value.trim();
+      clearTimeout(rankingSearchTimer);
+      rankingSearchTimer = setTimeout(requestRanking, 200);
+    });
+    document.getElementById("rankingClearBtn").addEventListener("click", () => {
+      document.getElementById("rankingSearchInput").value = "";
+      rankingQuery = "";
+      requestRanking();
+    });
+    document.getElementById("rankingList").addEventListener("click", (e) => {
+      const row = e.target.closest(".rank-row"); if (!row || !row.dataset.pubId) return;
+      openStatsModal(row.dataset.pubId, true);
+    });
+
     requestAnimationFrame(drawWheel);
   </script>
 </body>
