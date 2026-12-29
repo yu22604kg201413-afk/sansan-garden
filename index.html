@@ -2469,6 +2469,7 @@
       }).join("");
     }
     function renderPlayerStatsData(msg) {
+      clearTimeout(statsTimeoutTimer);
       const body = document.getElementById("statsBody");
       if (!msg.ok || !msg.player) {
         body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">${escapeHtml(msg.error || "統計を取得できませんでした")}</div>`;
