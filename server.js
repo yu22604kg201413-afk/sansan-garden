@@ -1544,3 +1544,4 @@ process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);
   else { initBingoNextNums(); syncAllPlayers(); }
   server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
 }
+startServer();
