@@ -488,10 +488,13 @@ function pushSystemChat(text) {
   broadcast({ type: "chatMessage", message: entry, isSystem: true });
 }
 function addSansanJpContribution(medalsBet) {
-  const amt = Math.max(0, Math.floor(Number(medalsBet) || 0)); if (amt <= 0) return;
-  const total = (serverStats.sansanJpCarry || 0) + amt, add = Math.floor(total / 10);
-  serverStats.sansanJpCarry = total % 10;
+  const amt = Math.max(0, Math.floor(Number(medalsBet) || 0)); if (amt <= 0) return 0;
+  // 投資額の0〜10%からランダム抽選＋確率的丸め（期待値5%、1単位の整数上昇）
+  const raw = Math.random() * (amt * 0.10);
+  const base = Math.floor(raw);
+  const add = base + (Math.random() < (raw - base) ? 1 : 0);
   if (add > 0) serverStats.sansanJpPool = Math.min(SANSAN_JP_MAX, (serverStats.sansanJpPool || SANSAN_JP_START) + add);
+  return add;
 }
 function recordPoStat(inDelta, outDelta) {
   if (inDelta > 0) serverStats.recentIn += inDelta; if (outDelta > 0) serverStats.recentOut += outDelta;
