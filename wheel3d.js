@@ -1049,10 +1049,8 @@
       else { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xebd7a0); u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0; u.haloMat.opacity = 0; }
     }
 
-    if (activeHitPos) { hitLight.position.set(activeHitPos.x, 1.15, activeHitPos.z); hitLight.intensity = fastBlink ? 0.85 : 0.28; }
+   if (activeHitPos) { hitLight.position.set(activeHitPos.x, 1.15, activeHitPos.z); hitLight.intensity = fastBlink ? 0.85 : 0.28; }
     else hitLight.intensity = 0;
-    else hitLight.intensity = 0;
-
     if (st && st.ball && st.ball.active) {
       ballMesh.visible = true;
       const bx = to3dX(st.ball.x), bz = to3dZ(st.ball.y);
