@@ -2923,6 +2923,19 @@
             <small id="modeBadge" style="font-size:0.72rem;color:var(--neon);">接続中…</small>
           </div>
         </div>
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">プレイヤーレベル</div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;">
+            <span class="num-3d" style="font-size:1.55rem;font-weight:900;color:#ffe07d;">Lv.<span id="profLevelNum">1</span></span>
+            <span class="num-3d" style="font-size:0.86rem;font-weight:900;color:var(--neon);" id="profRemainExp">次のレベルまで あと 100 EXP</span>
+          </div>
+          <div class="exp-bar-track prof-exp-bar"><div class="exp-bar-fill" id="profExpFill"></div></div>
+          <div class="prof-exp-detail">
+            <span class="num-3d">EXP：<span id="profExpPair">0 / 100</span></span>
+            <span class="num-3d">累計EXP：<span id="profTotalExp">0</span></span>
+          </div>
+          <div class="modal-subnote">※EXPはミッション・キャンペーン・イベント報酬で獲得できます。</div>
+        </div>
         <div class="menu-action-row">
           <button type="button" class="menu-action-btn" id="accountBtn">アカウント設定・ID共有</button>
           <button type="button" class="menu-action-btn" id="menuMyStatsBtn">自分の統計を見る</button>
