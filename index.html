@@ -5304,6 +5304,69 @@
       });
     });
 
+    // 受信箱・アイテム描画＆操作
+    function formatInboxRemain(expiresAt) {
+      const diff = Math.max(0, Number(expiresAt || 0) - Date.now());
+      const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+      if (days >= 1) return `受取期限：あと${days}日`;
+      const hrs = Math.max(1, Math.ceil(diff / (60 * 60 * 1000)));
+      return `受取期限：あと${hrs}時間`;
+    }
+    function formatInboxRewardLabel(it) {
+      const amt = Number(it.amount || 0).toLocaleString();
+      if (it.kind === "medals") return `メダル ×${amt}`;
+      if (it.kind === "ticketsFree") return `無償チケット ×${amt}`;
+      if (it.kind === "ticketsPaid") return `有償チケット ×${amt}`;
+      return `アイテム（${escapeHtml(it.itemId || "")}） ×${amt}`;
+    }
+    function renderInboxAndItems() {
+      const inbox = Array.isArray(me.inbox) ? me.inbox : [];
+      const items = Array.isArray(me.items) ? me.items : [];
+      const cnt = inbox.length;
+      [document.getElementById("menuInboxDot"), document.getElementById("inboxUnreadBadge")].forEach((dot) => {
+        if (!dot) return;
+        if (cnt > 0) { dot.textContent = cnt > 99 ? "99+" : String(cnt); dot.classList.add("show"); }
+        else dot.classList.remove("show");
+      });
+
+      const inboxEl = document.getElementById("inboxList");
+      const claimAllBtn = document.getElementById("claimAllInboxBtn");
+      if (claimAllBtn) claimAllBtn.disabled = cnt === 0;
+      if (inboxEl) {
+        if (cnt === 0) {
+          inboxEl.innerHTML = `<div class="bag-empty">受信箱に届いているアイテムはありません。<br><small>アイテムなどが贈られるとここに届きます（受け取り期限：30日間）</small></div>`;
+        } else {
+          inboxEl.innerHTML = inbox.map((it) => `
+            <div class="bag-row">
+              <div class="bag-row-main">
+                <div class="bag-row-title">${escapeHtml(it.title || "プレゼント")}</div>
+                <div class="bag-row-sub">${formatInboxRewardLabel(it)}${it.message ? ` ／ ${escapeHtml(it.message)}` : ""}</div>
+                <div class="bag-row-meta">${formatInboxRemain(it.expiresAt)}</div>
+              </div>
+              <button type="button" class="btn-small" data-claim-inbox="${escapeHtml(it.id)}" style="flex:0 0 auto;padding:6px 12px;">受取</button>
+            </div>
+          `).join("");
+        }
+      }
+
+      const itemsEl = document.getElementById("itemsList");
+      if (itemsEl) {
+        if (items.length === 0) {
+          itemsEl.innerHTML = `<div class="bag-empty">現在所持しているアイテムはありません。</div>`;
+        } else {
+          itemsEl.innerHTML = items.map((it) => `
+            <div class="bag-row">
+              <div class="bag-row-main">
+                <div class="bag-row-title">${escapeHtml(it.name)} <span class="num-3d" style="color:var(--neon);">×${Number(it.count || 0).toLocaleString()}</span></div>
+                <div class="bag-row-sub">${escapeHtml(it.desc || "")}</div>
+              </div>
+              ${it.usable ? `<button type="button" class="btn-small" data-use-item="${escapeHtml(it.id)}" style="flex:0 0 auto;padding:6px 12px;">使用</button>` : `<span style="font-size:0.7rem;color:var(--muted);font-weight:800;">保管中</span>`}
+            </div>
+          `).join("");
+        }
+      }
+    }
+
     // メニュー・イベント・チーム・離脱ボタン制御
     const menuModal = document.getElementById("menuModal");
     const eventModal = document.getElementById("eventModal");
@@ -5312,21 +5375,30 @@
       document.querySelectorAll("#menuModal .menu-view").forEach((v) => {
         v.classList.toggle("active", v.dataset.menuView === viewName);
       });
+      if (viewName === "inbox" || viewName === "items") renderInboxAndItems();
       syncRollDomValues();
     }
     document.getElementById("menuBtn").addEventListener("click", () => {
       document.getElementById("mixerPanel").classList.remove("open");
       document.getElementById("playersPanel").classList.remove("open");
+      renderInboxAndItems();
       setMenuView("home");
       menuModal.classList.add("show");
     });
     document.getElementById("closeMenuBtn").addEventListener("click", () => menuModal.classList.remove("show"));
     menuModal.addEventListener("click", (e) => {
       if (e.target === menuModal) { menuModal.classList.remove("show"); return; }
+      const claimBtn = e.target.closest("[data-claim-inbox]");
+      if (claimBtn) { ws.send(JSON.stringify({ type: "claimInboxItem", inboxId: claimBtn.dataset.claimInbox })); return; }
+      const useBtn = e.target.closest("[data-use-item]");
+      if (useBtn) { ws.send(JSON.stringify({ type: "useItem", itemId: useBtn.dataset.useItem })); return; }
       const openBtn = e.target.closest("[data-menu-open]");
       if (openBtn) { setMenuView(openBtn.dataset.menuOpen); return; }
       const soonBtn = e.target.closest("[data-menu-soon]");
       if (soonBtn) { showNotice(`${soonBtn.dataset.menuSoon} は現在準備中です`); return; }
+    });
+    document.getElementById("claimAllInboxBtn").addEventListener("click", () => {
+      ws.send(JSON.stringify({ type: "claimAllInbox" }));
     });
     document.getElementById("menuOpenShopBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openShopModal(); });
     document.getElementById("menuMyStatsBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openStatsModal("", false); });
@@ -5347,7 +5419,245 @@
       showNotice("ロビーに戻る機能は現在準備中です");
     });
 
-    requestAnimationFrame(drawWheel);
+    // オートプレイ機能（全ゲーム＋JPC対応・上限回数・メダル切れ自動終了）
+    const AUTO_CFG_KEY = "sansan_autoplay_cfg_v1";
+    const DEFAULT_AUTO_CFG = {
+      maxRounds: 10,
+      balloon:  { enabled: true,  bet: 50, type: "A" },
+      bingo:    { enabled: true,  bet: 50, type: "A" },
+      tower:    { enabled: true,  bet: 50, choice: "random_single" },
+      baccarat: { enabled: true,  bet: 50, choice: "random" },
+      jpc:      { enabled: false, bet: 50, station: "random" },
+    };
+    let autoCfg = JSON.parse(JSON.stringify(DEFAULT_AUTO_CFG));
+    try {
+      const savedAuto = JSON.parse(localStorage.getItem(AUTO_CFG_KEY) || "null");
+      if (savedAuto && typeof savedAuto === "object") {
+        autoCfg = {
+          maxRounds: Math.max(0, Math.floor(Number(savedAuto.maxRounds) || 0)),
+          balloon:  { ...DEFAULT_AUTO_CFG.balloon,  ...(savedAuto.balloon  || {}) },
+          bingo:    { ...DEFAULT_AUTO_CFG.bingo,    ...(savedAuto.bingo    || {}) },
+          tower:    { ...DEFAULT_AUTO_CFG.tower,    ...(savedAuto.tower    || {}) },
+          baccarat: { ...DEFAULT_AUTO_CFG.baccarat, ...(savedAuto.baccarat || {}) },
+          jpc:      { ...DEFAULT_AUTO_CFG.jpc,      ...(savedAuto.jpc      || {}) },
+        };
+      }
+    } catch (e) {}
+
+    const autoState = {
+      running: false,
+      doneRounds: 0,
+      didMainBetThisBetting: false,
+      didJpcBetThisPrep: false,
+      lastPhase: "",
+    };
+    const autoPlayModal = document.getElementById("autoPlayModal");
+
+    function clampAutoBet(v) {
+      const n = Math.floor(Number(v) || 10);
+      return Math.max(10, Math.min(1000, Math.floor(n / 10) * 10));
+    }
+    function splitBetChunks(amount) {
+      let rem = clampAutoBet(amount);
+      const chunks = [];
+      for (const unit of [1000, 100, 10]) {
+        while (rem >= unit) { chunks.push(unit); rem -= unit; }
+      }
+      return chunks;
+    }
+    function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+    function syncAutoFormFromCfg() {
+      document.getElementById("autoMaxRounds").value = autoCfg.maxRounds;
+      document.getElementById("autoEnBalloon").checked = Boolean(autoCfg.balloon.enabled);
+      document.getElementById("autoBetBalloon").value = autoCfg.balloon.bet;
+      document.getElementById("autoTypeBalloon").value = autoCfg.balloon.type;
+      document.getElementById("autoEnBingo").checked = Boolean(autoCfg.bingo.enabled);
+      document.getElementById("autoBetBingo").value = autoCfg.bingo.bet;
+      document.getElementById("autoTypeBingo").value = autoCfg.bingo.type;
+      document.getElementById("autoEnTower").checked = Boolean(autoCfg.tower.enabled);
+      document.getElementById("autoBetTower").value = autoCfg.tower.bet;
+      document.getElementById("autoChoiceTower").value = autoCfg.tower.choice;
+      document.getElementById("autoEnBaccarat").checked = Boolean(autoCfg.baccarat.enabled);
+      document.getElementById("autoBetBaccarat").value = autoCfg.baccarat.bet;
+      document.getElementById("autoChoiceBaccarat").value = autoCfg.baccarat.choice;
+      document.getElementById("autoEnJpc").checked = Boolean(autoCfg.jpc.enabled);
+      document.getElementById("autoBetJpc").value = autoCfg.jpc.bet;
+      document.getElementById("autoStationJpc").value = String(autoCfg.jpc.station);
+      updateAutoIndicators();
+    }
+    function readAutoCfgFromForm() {
+      autoCfg = {
+        maxRounds: Math.max(0, Math.min(9999, Math.floor(Number(document.getElementById("autoMaxRounds").value) || 0))),
+        balloon:  { enabled: document.getElementById("autoEnBalloon").checked,  bet: clampAutoBet(document.getElementById("autoBetBalloon").value),  type: document.getElementById("autoTypeBalloon").value },
+        bingo:    { enabled: document.getElementById("autoEnBingo").checked,    bet: clampAutoBet(document.getElementById("autoBetBingo").value),    type: document.getElementById("autoTypeBingo").value },
+        tower:    { enabled: document.getElementById("autoEnTower").checked,    bet: clampAutoBet(document.getElementById("autoBetTower").value),    choice: document.getElementById("autoChoiceTower").value },
+        baccarat: { enabled: document.getElementById("autoEnBaccarat").checked, bet: clampAutoBet(document.getElementById("autoBetBaccarat").value), choice: document.getElementById("autoChoiceBaccarat").value },
+        jpc:      { enabled: document.getElementById("autoEnJpc").checked,      bet: clampAutoBet(document.getElementById("autoBetJpc").value),      station: document.getElementById("autoStationJpc").value },
+      };
+      try { localStorage.setItem(AUTO_CFG_KEY, JSON.stringify(autoCfg)); } catch (e) {}
+    }
+    function updateAutoIndicators() {
+      const btn = document.getElementById("autoPlayBtn");
+      const badge = document.getElementById("autoRemBadge");
+      const statusText = document.getElementById("autoStatusText");
+      const remText = document.getElementById("autoRemainText");
+      const stopBtn = document.getElementById("autoStopBtn");
+      const limit = autoCfg.maxRounds;
+      if (btn) btn.classList.toggle("running", autoState.running);
+      if (badge) {
+        badge.textContent = !autoState.running ? "" : (limit > 0 ? String(Math.max(0, limit - autoState.doneRounds)) : "∞");
+      }
+      if (statusText) statusText.textContent = autoState.running ? "オートプレイ稼働中" : "停止中";
+      if (remText) remText.textContent = limit > 0 ? `${autoState.doneRounds} / ${limit} 回` : `${autoState.doneRounds} 回（無制限）`;
+      if (stopBtn) stopBtn.style.display = autoState.running ? "inline-flex" : "none";
+    }
+    function stopAutoPlay(reason = "") {
+      autoState.running = false;
+      updateAutoIndicators();
+      if (reason) showNotice(reason);
+    }
+
+    function executeAutoMainBets() {
+      if (!autoState.running || autoState.didMainBetThisBetting) return;
+      if (ws.readyState !== 1) return;
+      const limit = autoCfg.maxRounds;
+      if (limit > 0 && autoState.doneRounds >= limit) {
+        stopAutoPlay(`オートプレイ完了（上限 ${limit} 回に到達しました）`);
+        return;
+      }
+      const plan = [];
+      if (autoCfg.balloon.enabled)  plan.push({ game: "balloon",  bet: autoCfg.balloon.bet,  variant: autoCfg.balloon.type === "random" ? pickRandom(["A", "B"]) : autoCfg.balloon.type });
+      if (autoCfg.bingo.enabled)    plan.push({ game: "bingo",    bet: autoCfg.bingo.bet,    variant: autoCfg.bingo.type === "random" ? pickRandom(["A", "B"]) : autoCfg.bingo.type });
+      if (autoCfg.tower.enabled) {
+        const tc = autoCfg.tower.choice;
+        const pairIds = TWO_SUIT_PAIRS.map((p) => p.id);
+        const choice = tc === "random_single" ? pickRandom(SUITS)
+          : tc === "random_pair" ? pickRandom(pairIds)
+          : tc === "random_all" ? pickRandom([...SUITS, ...pairIds]) : tc;
+        plan.push({ game: "tower", bet: autoCfg.tower.bet, choice });
+      }
+      if (autoCfg.baccarat.enabled) {
+        const bc = autoCfg.baccarat.choice;
+        const choice = bc === "random" ? pickRandom(["player", "banker", "draw"])
+          : bc === "random_pb" ? pickRandom(["player", "banker"]) : bc;
+        plan.push({ game: "baccarat", bet: autoCfg.baccarat.bet, choice });
+      }
+
+      if (plan.length === 0) return; // JPCのみオートの場合
+
+      let avail = Math.floor(Number(me.medals) || 0);
+      if (avail < 10) {
+        stopAutoPlay("メダルがなくなったためオートプレイを終了しました");
+        return;
+      }
+
+      let placedAny = false;
+      for (const item of plan) {
+        const alreadyBet = (mySummary[item.game] && mySummary[item.game].bet) || 0;
+        if (alreadyBet > 0) continue;
+        const actualBet = Math.min(item.bet, Math.floor(avail / 10) * 10);
+        if (actualBet < 10) continue;
+        avail -= actualBet;
+        placedAny = true;
+        if (item.game === "tower") selectedTowerChoice = item.choice;
+        if (item.game === "baccarat") selectedBaccaratChoice = item.choice;
+        for (const amt of splitBetChunks(actualBet)) {
+          const payload = { type: "addBet", game: item.game, addAmount: amt };
+          if (item.variant) payload.variant = item.variant;
+          if (item.choice) payload.choice = item.choice;
+          ws.send(JSON.stringify(payload));
+        }
+      }
+
+      autoState.didMainBetThisBetting = true;
+      if (placedAny) {
+        autoState.doneRounds += 1;
+        updateAutoIndicators();
+      } else if (avail < 10) {
+        stopAutoPlay("メダルがなくなったためオートプレイを終了しました");
+      }
+    }
+
+    function executeAutoJpcBet() {
+      if (!autoState.running || autoState.didJpcBetThisPrep || !autoCfg.jpc.enabled) return;
+      if (ws.readyState !== 1) return;
+      if (mySummary.myMiniBet && mySummary.myMiniBet.bet > 0) { autoState.didJpcBetThisPrep = true; return; }
+      const mainEnabled = autoCfg.balloon.enabled || autoCfg.bingo.enabled || autoCfg.tower.enabled || autoCfg.baccarat.enabled;
+      const limit = autoCfg.maxRounds;
+      if (!mainEnabled && limit > 0 && autoState.doneRounds >= limit) {
+        stopAutoPlay(`オートプレイ完了（上限 ${limit} 回に到達しました）`);
+        return;
+      }
+      const avail = Math.floor(Number(me.medals) || 0);
+      if (avail < 10) {
+        stopAutoPlay("メダルがなくなったためオートプレイを終了しました");
+        return;
+      }
+      const actualBet = Math.min(autoCfg.jpc.bet, Math.floor(avail / 10) * 10);
+      if (actualBet < 10) {
+        stopAutoPlay("メダルがなくなったためオートプレイを終了しました");
+        return;
+      }
+      let stNo = 1;
+      if (autoCfg.jpc.station === "random") stNo = 1 + Math.floor(Math.random() * 10);
+      else if (autoCfg.jpc.station === "mine") stNo = me.stationNo || 1;
+      else stNo = Math.max(1, Math.min(10, parseInt(autoCfg.jpc.station, 10) || 1));
+
+      selectedMiniStation = stNo;
+      for (const amt of splitBetChunks(actualBet)) {
+        ws.send(JSON.stringify({ type: "addMiniJpBet", station: stNo, addAmount: amt }));
+      }
+      autoState.didJpcBetThisPrep = true;
+      if (!mainEnabled) {
+        autoState.doneRounds += 1;
+        updateAutoIndicators();
+      }
+    }
+
+    function handleAutoPlayTick(st) {
+      if (!st) return;
+      if (st.phase !== autoState.lastPhase) {
+        if (st.phase === "BETTING") autoState.didMainBetThisBetting = false;
+        if (st.phase === "JPC_PREP") autoState.didJpcBetThisPrep = false;
+        autoState.lastPhase = st.phase;
+      }
+      if (!autoState.running) return;
+      if (st.phase === "BETTING") executeAutoMainBets();
+      else if (st.phase === "JPC_PREP") executeAutoJpcBet();
+    }
+
+    document.getElementById("autoPlayBtn").addEventListener("click", () => {
+      syncAutoFormFromCfg();
+      autoPlayModal.classList.add("show");
+    });
+    document.getElementById("closeAutoPlayBtn").addEventListener("click", () => autoPlayModal.classList.remove("show"));
+    autoPlayModal.addEventListener("click", (e) => {
+      if (e.target === autoPlayModal) { autoPlayModal.classList.remove("show"); return; }
+      const preBtn = e.target.closest("[data-auto-preset]");
+      if (preBtn) { document.getElementById("autoMaxRounds").value = preBtn.dataset.autoPreset; }
+    });
+    document.getElementById("autoStartBtn").addEventListener("click", () => {
+      readAutoCfgFromForm();
+      const anyEnabled = autoCfg.balloon.enabled || autoCfg.bingo.enabled || autoCfg.tower.enabled || autoCfg.baccarat.enabled || autoCfg.jpc.enabled;
+      if (!anyEnabled) { showNotice("少なくとも1つのゲームをONにしてください"); return; }
+      if ((Number(me.medals) || 0) < 10) { showNotice("メダルが不足しているためオートプレイを開始できません"); return; }
+      ensureAudio();
+      if (!autoState.running) {
+        autoState.running = true;
+        autoState.doneRounds = 0;
+        autoState.didMainBetThisBetting = false;
+        autoState.didJpcBetThisPrep = false;
+      }
+      updateAutoIndicators();
+      autoPlayModal.classList.remove("show");
+      showNotice(autoCfg.maxRounds > 0 ? `オートプレイ開始（上限 ${autoCfg.maxRounds} 回）` : "オートプレイ開始（無制限）");
+      if (serverState) handleAutoPlayTick(serverState);
+    });
+    document.getElementById("autoStopBtn").addEventListener("click", () => {
+      stopAutoPlay("オートプレイを停止しました");
+      autoPlayModal.classList.remove("show");
+    });
   </script>
 </body>
 </html>
