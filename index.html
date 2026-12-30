@@ -1914,12 +1914,12 @@
       font-size: 0.58rem; font-weight: 900; color: #b9dcd4;
       background: rgba(255, 255, 255, 0.08); vertical-align: 1px;
     }
-    /* ===== 新ヘッダー配置（左：正方形アイコン／右：固定幅残高） ===== */
+    /* ===== 新ヘッダー配置（左：正方形SVGアイコン4種／右：固定幅残高） ===== */
     header {
       flex-wrap: nowrap !important;
       justify-content: space-between !important;
       align-items: center !important;
-      gap: 8px !important;
+      gap: 6px !important;
       padding: 6px 10px !important;
       overflow: visible !important;
     }
@@ -1927,13 +1927,13 @@
     .header-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
     }
     .header-left { flex: 0 0 auto; }
     .header-right { flex: 0 0 auto; margin-left: auto; }
 
-    /* 正方形アイコンボタン（メニュー／チャット） */
+    /* 正方形アイコンボタン（メニュー／チャット／イベント／チーム） */
     .icon-sq-btn {
       position: relative;
       width: 40px;
@@ -1951,6 +1951,7 @@
       transition: transform 0.12s ease, border-color 0.15s ease;
     }
     .icon-sq-btn:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .icon-sq-btn.is-soon { opacity: 0.72; }
     .icon-sq-btn svg { width: 22px; height: 22px; display: block; }
     .icon-sq-btn .unread-dot {
       position: absolute;
@@ -1993,82 +1994,173 @@
       font-size: 0.92rem;
     }
 
-    /* 抽選機HUD：BET下のST.〇 / PAYOUT下の参加人数 */
-    .hud-card.pair-card {
-      flex-direction: column !important;
-      align-items: stretch !important;
-      justify-content: center !important;
-      gap: 2px !important;
-    }
-    .hud-pair-main {
+    /* 抽選機左右の独立枠（左：ST.〇 ／ 右：丸い離脱ボタン＆参加人数） */
+    .wheel-side-left,
+    .wheel-side-right {
+      position: absolute;
+      bottom: clamp(6px, 2cqmin, 12px);
+      z-index: 6;
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 4px;
-      width: 100%;
+      flex-direction: column;
+      gap: clamp(4px, 1.4cqmin, 7px);
+      pointer-events: none;
     }
-    .hud-pair-sub {
+    .wheel-side-left { left: clamp(6px, 2cqmin, 12px); align-items: flex-start; }
+    .wheel-side-right { right: clamp(6px, 2cqmin, 12px); align-items: flex-end; }
+    .wheel-float-box {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: clamp(3px, 1.1cqmin, 6px) clamp(7px, 2.2cqmin, 11px);
+      border-radius: clamp(8px, 2.2cqmin, 11px);
+      background: rgba(7, 13, 16, 0.84);
+      border: 1.5px solid rgba(216, 178, 94, 0.58);
+      color: var(--text);
+      font-size: clamp(0.64rem, 2.4cqmin, 0.84rem);
+      font-weight: 900;
+      line-height: 1.1;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+    .wheel-float-box.st-box {
+      color: #fff3c4;
+      background: linear-gradient(180deg, rgba(46, 32, 9, 0.9), rgba(16, 12, 5, 0.92));
+      border-color: rgba(246, 196, 83, 0.78);
+    }
+    .wheel-float-box.players-box { cursor: pointer; transition: border-color 0.15s ease, transform 0.12s ease; }
+    .wheel-float-box.players-box:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .wheel-float-box svg { width: clamp(12px, 3cqmin, 16px); height: clamp(12px, 3cqmin, 16px); display: block; flex: 0 0 auto; }
+
+    /* 丸い離脱ボタン（抽選機右側） */
+    .wheel-leave-btn {
+      pointer-events: auto;
+      width: clamp(30px, 8.6cqmin, 40px);
+      height: clamp(30px, 8.6cqmin, 40px);
+      padding: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 142, 136, 0.65);
+      background: linear-gradient(180deg, rgba(64, 24, 24, 0.92), rgba(26, 10, 12, 0.95));
+      color: #ffd5d2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .wheel-leave-btn:hover { border-color: #ffb8b3; transform: translateY(-1px); }
+    .wheel-leave-btn svg { width: 54%; height: 54%; display: block; }
+
+    /* メニューモーダル（SVGアイコン10種グリッド＋サブ画面） */
+    .comp-box.menu-box { width: min(560px, 100%); max-height: 88dvh; display: flex; flex-direction: column; text-align: left; }
+    .menu-view { display: none; flex: 1 1 auto; overflow-y: auto; }
+    .menu-view.active { display: block; }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 4px 0 2px;
+    }
+    .menu-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 4px 10px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(216, 178, 94, 0.45);
+      background: linear-gradient(180deg, rgba(24, 42, 46, 0.94), rgba(10, 18, 22, 0.96));
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .menu-tile:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .menu-tile svg { width: 26px; height: 26px; display: block; color: #ffe58f; }
+    .menu-tile-lbl { font-size: 0.72rem; font-weight: 900; text-align: center; line-height: 1.15; }
+    .menu-tile.is-locked {
+      opacity: 0.5;
+      border-style: dashed;
+      border-color: rgba(142, 168, 166, 0.35);
+      background: rgba(12, 20, 22, 0.78);
+    }
+    .menu-tile.is-locked svg { color: var(--muted); }
+    .menu-soon-tag {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0.52rem;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.65);
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .menu-sub-head {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      font-size: clamp(0.56rem, 2.1cqmin, 0.7rem);
-      font-weight: 800;
-      color: var(--muted);
-      line-height: 1.1;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid var(--border);
     }
-    .hud-sub-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: inherit;
-      font-weight: 900;
-      padding: 0;
-      cursor: pointer;
-      pointer-events: auto;
-    }
-    .hud-sub-btn:hover { color: var(--brass-hi); }
-
-    /* メニューモーダル */
-    .comp-box.menu-box { width: min(560px, 100%); max-height: 88dvh; display: flex; flex-direction: column; text-align: left; }
-    .menu-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 12px; }
-    .menu-tab-btn {
-      padding: 7px 4px; border-radius: 10px;
-      border: 1px solid rgba(216, 178, 94, 0.34);
-      background: #102022; color: var(--muted);
-      font-size: 0.72rem; font-weight: 900; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; gap: 2px;
-    }
-    .menu-tab-btn.active {
-      background: linear-gradient(180deg, #ffe07d, #c98212);
-      color: #191103; border-color: #fff3b0;
-    }
-    .menu-tab-pane { display: none; flex: 1 1 auto; overflow-y: auto; }
-    .menu-tab-pane.active { display: block; }
+    .menu-sub-title { font-size: 0.96rem; font-weight: 900; color: var(--accent); }
     .menu-info-card {
       background: rgba(15, 28, 32, 0.92);
       border: 1.5px solid rgba(216, 178, 94, 0.34);
-      border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
     }
     .menu-info-lbl { font-size: 0.76rem; color: var(--muted); font-weight: 800; }
     .menu-info-val { font-size: 1.38rem; font-weight: 900; color: #ffe07d; margin-top: 2px; }
     .menu-ticket-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
     .menu-action-row { display: flex; flex-wrap: wrap; gap: 8px; }
     .menu-action-btn {
-      flex: 1 1 140px; padding: 10px 12px; border-radius: 10px;
+      flex: 1 1 140px;
+      padding: 10px 12px;
+      border-radius: 10px;
       border: 1.5px solid rgba(216, 178, 94, 0.45);
       background: linear-gradient(180deg, #223834, #101e1c);
-      color: var(--text); font-size: 0.86rem; font-weight: 900; cursor: pointer;
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .menu-action-btn:hover { border-color: #fff3b0; }
+    .menu-action-btn svg { width: 18px; height: 18px; display: block; color: #ffe58f; }
+    .notice-list-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(10, 20, 24, 0.9);
+      border: 1px solid rgba(216, 178, 94, 0.25);
+      margin-bottom: 8px;
+    }
+    .notice-list-title { font-size: 0.84rem; font-weight: 900; color: #fff3c4; margin-bottom: 3px; }
+    .notice-list-body { font-size: 0.76rem; color: #d6ebe6; line-height: 1.45; }
 
     @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
-      .icon-sq-btn { width: 34px; height: 34px; border-radius: 8px; }
-      .icon-sq-btn svg { width: 19px; height: 19px; }
-      .balance-fixed { width: 118px; flex: 0 0 118px; height: 34px; padding: 0 7px !important; }
-      .balance-fixed .bal-num { font-size: 0.8rem; }
-      .menu-tab-btn { font-size: 0.62rem; padding: 6px 2px; }
+      header { padding: 4px 6px !important; gap: 4px !important; }
+      .header-left, .header-right { gap: 4px; }
+      .icon-sq-btn { width: 31px; height: 31px; border-radius: 8px; }
+      .icon-sq-btn svg { width: 17px; height: 17px; }
+      .balance-fixed { width: 96px; flex: 0 0 96px; height: 31px; padding: 0 6px !important; }
+      .balance-fixed .bal-num { font-size: 0.74rem; }
+      .balance-fixed .medal-plus-btn { flex: 0 0 18px; width: 18px; height: 18px; font-size: 0.78rem; }
+      .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .menu-tile { padding: 10px 4px 8px; }
+      .menu-tile svg { width: 22px; height: 22px; }
+      .menu-tile-lbl { font-size: 0.68rem; }
     }
-  </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
   <link rel="preload" as="audio" href="/bgm/sansan.mp3">
