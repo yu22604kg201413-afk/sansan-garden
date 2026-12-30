@@ -856,8 +856,8 @@
     tmpColCurA.lerp(tmpColA, lerpRate);
     tmpColCurB.lerp(tmpColB, lerpRate);
 
-    const flashMix = hitFlash ? (fastBlink ? 0.78 : 0.22) : (isSpecialTension && fastBlink ? 0.45 : 0);
-    const cf = st ? (st.collectFlash || 0) : 0;
+    const flashMix = hitFlash ? (fastBlink ? 0.24 : 0.06) : (isSpecialTension && fastBlink ? 0.30 : 0);
+    const cf = st ? (st.collectFlash || 0) * 0.35 : 0;
 
     // 周囲ネオン方眼・床グロウ・回転アーク・放射ライン・波紋・ノード・粒子を更新
     neonGridMat.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.75);
