@@ -609,7 +609,8 @@ function hasActiveRoundState() {
 
 function serializeActiveRound() {
   if (!hasActiveRoundState()) return null;
-  const betsObj = {}; for (const [pid, rec] of game.bets.entries()) betsObj[pid] = rec;
+  syncServerBgmScene(getBgmScene(), Date.now());
+  const betsObj = {};
   const cardsObj = {}; for (const [pid, card] of game.bingoCards.entries()) cardsObj[pid] = card;
   const stepTrackObj = {}; for (const [pid, tr] of game.roundStepTrack.entries()) stepTrackObj[pid] = tr;
   const miniTotalObj = {}; for (const [pid, amt] of game.roundMiniTotalBets.entries()) miniTotalObj[pid] = amt;
