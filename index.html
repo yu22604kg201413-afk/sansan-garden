@@ -2671,7 +2671,7 @@
       else if (inp.dataset.sceneVol) { volCfg.scene[inp.dataset.sceneVol] = parseInt(inp.value, 10); const lb = document.querySelector(`[data-scene-label="${inp.dataset.sceneVol}"]`); if (lb) lb.textContent = `${inp.value}%`; }
       saveVolCfg(); applyLiveVolumes();
     });
-    document.getElementById("mixerBtn").addEventListener("click", () => { document.getElementById("playersPanel").classList.remove("open"); document.getElementById("mixerPanel").classList.toggle("open"); });
+    document.getElementById("mixerBtn").addEventListener("click", () => { menuModal.classList.remove("show"); document.getElementById("playersPanel").classList.remove("open"); document.getElementById("mixerPanel").classList.toggle("open"); });
     document.getElementById("closeMixerBtn").addEventListener("click", () => document.getElementById("mixerPanel").classList.remove("open"));
     document.getElementById("resetVolBtn").addEventListener("click", () => { volCfg = JSON.parse(JSON.stringify(DEFAULT_VOLS)); saveVolCfg(); syncMixerInputs(); applyLiveVolumes(); });
 
