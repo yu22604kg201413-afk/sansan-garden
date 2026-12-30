@@ -2811,7 +2811,26 @@
           <span class="menu-sub-title">所持アイテム</span>
           <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
         </div>
+        <div class="clover-active-bar" id="cloverBuffBanner" style="display:none;">幸せのクローバー発動中：次の通常ゲーム配当2倍（付与上限合計200枚）</div>
         <div class="bag-list" id="itemsList"></div>
+      </div>
+
+      <!-- ミッション -->
+      <div class="menu-view" data-menu-view="mission">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">ミッション</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-small" id="claimAllMissionsBtn">一括受取</button>
+            <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
+          </div>
+        </div>
+        <div class="mission-tabs" id="missionTabs">
+          <button type="button" class="mission-tab-btn active" data-mission-cat="daily">デイリー</button>
+          <button type="button" class="mission-tab-btn" data-mission-cat="main">メイン</button>
+          <button type="button" class="mission-tab-btn" data-mission-cat="event">イベント</button>
+        </div>
+        <div class="mission-note" id="missionResetNote">デイリーミッションは毎日 朝5:00 にリセットされます。</div>
+        <div class="bag-list" id="missionList"></div>
       </div>
 
       <!-- お知らせ -->
