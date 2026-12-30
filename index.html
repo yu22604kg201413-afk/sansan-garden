@@ -1995,6 +1995,10 @@
     // はみ出し自動横スライド計測
     function refreshMarquees(root = document) {
       root.querySelectorAll(".marquee-wrap").forEach((wrap) => {
+        if (wrap.classList.contains("is-history-scroll")) {
+          refreshBannerMarquee();
+          return;
+        }
         const inner = wrap.querySelector(".marquee-inner");
         if (!inner) return;
         wrap.classList.remove("is-sliding");
