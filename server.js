@@ -340,8 +340,9 @@ function rollTowerOddsUp() { const r = Math.random(); return r < 0.45 ? 0.10 : r
 function calcTowerSingleRate(steps) { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return steps < t.length ? t[steps] : round2(2.90 + (steps - 10) * 0.60); }
 function calcTowerPairRate(steps) { const t = [0,2.5,9.0,25.0,58.0]; return steps < t.length ? t[steps] : round2(58.0 + (steps - 4) * 38.0); }
 const BINGO_MAX_NUM = 25;
-const BINGO_RATE_TABLE_A = [0,0.5,1.0,2.0,3.5,6.0,10.0,16.0,24.0,36.0,50.0,75.0,100.0];
-const BINGO_RATE_TABLE_B = [0,0.5,1.0,1.5,2.0,3.0,4.0,5.5,7.0,9.0,11.0,13.0,15.0];
+const BINGO_B_SLOT_MAX = 6;
+const BINGO_RATE_TABLE_A = [0,0.5,1.0,2.0,3.5,5.5,9.0,14.0,20.0,30.0,45.0,65.0,100.0];
+const BINGO_RATE_TABLE_B = [0,0.3,0.6,1.2,2.0,3.0,4.5,6.5,9.0,12.0,16.0,22.0,30.0];
 const calcBingoLineRate = (lines, type = "A") => (type === "B" ? BINGO_RATE_TABLE_B : BINGO_RATE_TABLE_A)[Math.max(0, Math.min(12, lines))];
 const BINGO_SUIT_RANGES = { sun: { min: 1, max: 7 }, drop: { min: 8, max: 13 }, leaf: { min: 14, max: 19 }, flower: { min: 20, max: 25 } };
 const getBingoNumSuit = (n) => (n <= 7 ? "sun" : n <= 13 ? "drop" : n <= 19 ? "leaf" : "flower");const BINGO_LINES = [[0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],[0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],[0,6,12,18,24],[4,8,12,16,20]];
