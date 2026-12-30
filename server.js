@@ -2099,7 +2099,52 @@ wss.on("connection", (ws, req) => {
     if (msg.type === "cancelMiniJpBet") { if (game.phase !== "JPC_PREP") return; const prev = game.jpc.miniBets.get(player.id); if (prev) { player.medals += prev.bet; const mst = ensurePlayerStats(player); mst.totalBet = Math.max(0, mst.totalBet - prev.bet); game.roundMiniTotalBets.set(player.id, Math.max(0, (game.roundMiniTotalBets.get(player.id) || 0) - prev.bet)); game.jpc.miniBets.delete(player.id); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
     if (msg.type === "changeMiniJpStation") { if (game.phase !== "JPC_PREP") return; const st = Math.floor(Number(msg.station) || 0), prev = game.jpc.miniBets.get(player.id); if (prev && st >= 1 && st <= 10) { prev.station = st; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
     if (msg.type === "addMiniJpBet") { if (game.phase !== "JPC_PREP") return; const station = Math.floor(Number(msg.station) || 0), addAmt = Math.floor(Number(msg.addAmount) || 0); if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) return; const prev = game.jpc.miniBets.get(player.id), curBet = prev ? prev.bet : 0; if (curBet >= MAX_BET) return; const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10); if (actualAdd < MIN_BET) return; player.medals -= actualAdd; recordPoStat(actualAdd, 0); addSansanJpContribution(actualAdd); const mst = ensurePlayerStats(player); mst.totalBet += actualAdd; mst.lastActiveAt = Date.now(); game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd); game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd }); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "cancelBet") { if (game.phase !== "BETTING") return; const gKey = msg.game; const rec = game.bets.get(player.id); if (rec && rec[gKey]) { player.medals += rec[gKey].bet; rec[gKey] = null; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } }
+    if (msg.type === "cancelBet") { if (game.phase !== "BETTING") return; const gKey = msg.game; const rec = game.bets.get(player.id); if (rec && rec[gKey]) { player.medals += rec[gKey].bet; rec[gKey] = null; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
+    if (msg.type === "claimInboxItem") {
+      prunePlayerInbox(player);
+      const targetId = String(msg.inboxId || "");
+      const idx = (player.inbox || []).findIndex((it) => it.id === targetId);
+      if (idx < 0) { ws.send(JSON.stringify({ type: "notice", text: "受取期限切れか、すでに受取済みです" })); syncPlayerClients(player.id); return; }
+      const [entry] = player.inbox.splice(idx, 1);
+      const rewardText = applyInboxRewardToPlayer(player, entry);
+      scheduleSaveAll(); syncPlayerClients(player.id);
+      ws.send(JSON.stringify({ type: "notice", text: `受信箱から受け取りました：${rewardText || entry.title}` }));
+      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+      return;
+    }
+    if (msg.type === "claimAllInbox") {
+      prunePlayerInbox(player);
+      if (!player.inbox || player.inbox.length === 0) return;
+      const list = player.inbox.splice(0, player.inbox.length);
+      for (const entry of list) applyInboxRewardToPlayer(player, entry);
+      scheduleSaveAll(); syncPlayerClients(player.id);
+      ws.send(JSON.stringify({ type: "notice", text: `受信箱の ${list.length} 件をまとめて受け取りました！` }));
+      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+      return;
+    }
+    if (msg.type === "useItem") {
+      const itemId = String(msg.itemId || "");
+      const def = ITEM_DEFS[itemId];
+      const curQty = (player.items && player.items[itemId]) ? Math.floor(Number(player.items[itemId]) || 0) : 0;
+      if (!def || !def.usable || curQty <= 0) {
+        ws.send(JSON.stringify({ type: "notice", text: "このアイテムは現在使用できません" }));
+        return;
+      }
+      player.items[itemId] = curQty - 1;
+      if (player.items[itemId] <= 0) delete player.items[itemId];
+      const logs = [];
+      if (def.effect && def.effect.medals) { player.medals += def.effect.medals; logs.push(`メダル +${def.effect.medals.toLocaleString()}`); }
+      if (def.effect && def.effect.ticketsFree) {
+        player.ticketsFree = Math.max(0, Math.floor(Number(player.ticketsFree) || 0)) + def.effect.ticketsFree;
+        player.ticketsPaid = Math.max(0, Math.floor(Number(player.ticketsPaid ?? player.tickets) || 0));
+        player.tickets = player.ticketsFree + player.ticketsPaid;
+        logs.push(`無償チケット +${def.effect.ticketsFree.toLocaleString()}`);
+      }
+      scheduleSaveAll(); syncPlayerClients(player.id);
+      ws.send(JSON.stringify({ type: "notice", text: `${def.name} を使用しました（${logs.join(" / ")}）` }));
+      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+      return;
+    }
   });
 });
 
