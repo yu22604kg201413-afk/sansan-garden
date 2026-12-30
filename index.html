@@ -2767,13 +2767,39 @@
       }
     });
 
-    // インフォメーション欄：実況更新の4.5秒後にHISTORY（最新順）へ強制切替し、次の実況更新まで継続表示
+    // インフォメーション欄：通常ゲーム（内周・外周抽選）中のみ、実況更新の4.5秒後にHISTORY（最新順）へ切替
     const INFO_TO_HISTORY_MS = 4500;
     let latestStatusText = "サーバーに接続中…";
     let latestHistoryText = "";
     let infoShowHistory = false;
     let infoToHistoryTimer = null;
     let lastRenderedBannerKey = "";
+
+    function isNormalGameForHistory(st) {
+      if (!st) return false;
+      if (typeof ws !== "undefined" && ws.readyState !== WebSocket.OPEN) return false;
+      const phase = String(st.phase || "");
+      if (
+        phase === "BETTING" ||
+        phase === "RESULT" ||
+        phase === "SANSAN_JP" ||
+        phase.startsWith("JPC") ||
+        phase.startsWith("REVIVAL")
+      ) return false;
+      if (st.jpc && st.jpc.active) return false;
+      if (st.sansanJp && st.sansanJp.active) return false;
+      if (st.outerMode === "jpc" || st.outerMode === "revival") return false;
+      const sc = String(st.bgmScene || "");
+      if (
+        sc === "betting" ||
+        sc === "result" ||
+        sc === "perfect" ||
+        sc === "sansan_jp" ||
+        sc.startsWith("jpc") ||
+        sc.startsWith("revival")
+      ) return false;
+      return true;
+    }
 
     function clearInfoHistoryTimer() {
       if (infoToHistoryTimer) {
@@ -2799,7 +2825,7 @@
     }
 
     function renderInfoBanner() {
-      const showHist = infoShowHistory;
+      const showHist = infoShowHistory && isNormalGameForHistory(serverState);
       const text = showHist ? (latestHistoryText || "—") : latestStatusText;
       const key = `${showHist ? "H" : "S"}:${text}`;
       if (key === lastRenderedBannerKey) return;
@@ -2820,8 +2846,14 @@
 
     function scheduleHistorySwitch() {
       clearInfoHistoryTimer();
+      if (!isNormalGameForHistory(serverState)) return;
       infoToHistoryTimer = setTimeout(() => {
         infoToHistoryTimer = null;
+        if (!isNormalGameForHistory(serverState)) {
+          infoShowHistory = false;
+          renderInfoBanner();
+          return;
+        }
         infoShowHistory = true;
         renderInfoBanner();
       }, INFO_TO_HISTORY_MS);
@@ -2841,10 +2873,22 @@
       const nextHist = Array.isArray(historyArr) && historyArr.length
         ? historyArr.slice().reverse().join(" ")
         : "";
-      if (nextHist === latestHistoryText) return;
+      const histChanged = nextHist !== latestHistoryText;
       latestHistoryText = nextHist;
+
+      if (!isNormalGameForHistory(serverState)) {
+        clearInfoHistoryTimer();
+        if (infoShowHistory) {
+          infoShowHistory = false;
+          renderInfoBanner();
+        }
+        return;
+      }
+
       if (infoShowHistory) {
-        renderInfoBanner();
+        if (histChanged) renderInfoBanner();
+      } else if (!infoToHistoryTimer) {
+        scheduleHistorySwitch();
       }
     }
 
