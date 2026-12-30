@@ -1116,6 +1116,7 @@ function getOrCreateBingoCard(pid, preferredType = null) {
     const card = createBingoCard(targetType);
     const calledList = targetType === "B" ? game.bingoCalledB : game.bingoCalledA;
     if (calledList.length > 0) { const set = new Set(calledList); for (const c of card.cells) if (c.num > 0 && set.has(c.num)) c.opened = true; card.winningLines = getWinningBingoLines(card.cells); card.lines = card.winningLines.length; }
+    if (targetType === "B") syncBingoBCardSuits(card);
     game.bingoCards.set(pid, card);
   }
   return game.bingoCards.get(pid);
