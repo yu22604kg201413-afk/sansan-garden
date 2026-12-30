@@ -720,7 +720,7 @@ function simulateInterruptedRound(saved) {
   let ballCount = saved.ballCount || 0, bonusMult = saved.bonusMult || 1.0, towerOddsMult = saved.towerOddsMult || 1.0;
   const suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.suitHits || {}) }, pairHits = { ...(saved.pairHits || {}) }, streaks = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.towerSuitStreaks || {}) };
   const balloon = saved.balloon || { stage: 1, totalRateA: 0, totalRateB: 0, current: createBalloonLayer(1), next: createBalloonLayer(2) };
-  const bingoCalled = Array.isArray(saved.bingoCalled) ? saved.bingoCalled.slice() : [], bingoCards = saved.bingoCards || {};
+  const bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [], bingoCards = saved.bingoCards || {};
   const bac = saved.baccarat || { playerCards: generatePokerHand(), bankerCards: generatePokerHand(), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1 };
   while (ballCount < MAX_BALLS) {
     ballCount += 1; const roll = Math.random(); if (roll < 0.10) { if (ballCount >= 4) break; continue; }
