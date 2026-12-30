@@ -1001,7 +1001,19 @@ function createBingoCard(type = "A") {
   return { type, cells, lines: winLines.length, winningLines: winLines };
 }
 function getWinningBingoLines(cells) { const r = []; BINGO_LINES.forEach((ln, idx) => { if (ln.every((cIdx) => cells[cIdx].opened)) r.push(idx); }); return r; }
-function rollJpStepIncrease(betAmount, bonusMult = 1.0) { const bet = Math.max(MIN_BET, Math.floor(Number(betAmount) || 0)), r = Math.random(); const mult = r < 0.75 ? 0.8 + Math.random() * 0.8 : r < 0.95 ? 1.6 + Math.random() * 0.8 : 2.4 + Math.random() * 0.8; return Math.max(1, Math.round(bet * mult * bonusMult)); }
+function rollJpStepIncrease(betAmount, bonusMult = 1.0) {
+  const bet = Math.max(MIN_BET, Math.floor(Number(betAmount) || 0));
+  const base = bet * bonusMult;
+  const r = Math.random();
+  const [minM, maxM] =
+    r < 0.845 ? [1.0, 1.4] :
+    r < 0.94  ? [1.4, 2.2] :
+    r < 0.99  ? [2.2, 5.0] :
+                [5.0, 10.0];
+  const lo = Math.max(1, Math.round(base * minM));
+  const hi = Math.max(lo, Math.round(base * maxM));
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
+}
 function addJpStep(player, amount = 1, betAmount = 0, jpBonusMult = 1.0, sourceLabel = "") {
   if (!player || amount <= 0) return 0; let addedSteps = 0, addedValue = 0;
   for (let i = 0; i < amount; i++) { if ((player.jpSteps || 0) >= MAX_JP_STEPS) break; player.jpSteps = (player.jpSteps || 0) + 1; addedSteps += 1; if (betAmount > 0) { const inc = rollJpStepIncrease(betAmount, jpBonusMult); player.jpValue = Math.max(0, Math.floor((player.jpValue || 0) + inc)); addedValue += inc; } }
