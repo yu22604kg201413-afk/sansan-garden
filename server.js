@@ -737,9 +737,19 @@ function simulateInterruptedRound(saved) {
         else { let nextPop = false; for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; if (sl.role === "next") nextPop = true; else if (sl.role === "prize") { balloon.totalRateA = round2((balloon.totalRateA || 0) + sl.rateA); balloon.totalRateB = round2((balloon.totalRateB || 0) + sl.rateB); } } } if (nextPop && balloon.next) { balloon.current = balloon.next; balloon.stage = balloon.current.stage; balloon.next = createBalloonLayer(balloon.stage + 1); } }
       }
     }
-    const drawn = [];
-    for (const s of hitSuits) { const { min, max } = BINGO_SUIT_RANGES[s], cand = []; for (let n = min; n <= max; n++) if (!bingoCalled.includes(n)) cand.push(n); if (cand.length > 0) { const pick = cand[Math.floor(Math.random() * cand.length)]; bingoCalled.push(pick); drawn.push(pick); } }
-    if (drawn.length > 0) for (const card of Object.values(bingoCards)) { if (!card || !card.cells) continue; for (const c of card.cells) if (c.num > 0 && drawn.includes(c.num)) c.opened = true; card.lines = getWinningBingoLines(card.cells).length; }
+    const drawnA = [], drawnB = [];
+    for (const s of hitSuits) {
+      const { min, max } = BINGO_SUIT_RANGES[s];
+      drawnA.push(min + Math.floor(Math.random() * (max - min + 1)));
+      const candB = []; for (let n = min; n <= max; n++) if (!bingoCalledB.includes(n)) candB.push(n);
+      if (candB.length > 0) { const pickB = candB[Math.floor(Math.random() * candB.length)]; bingoCalledB.push(pickB); drawnB.push(pickB); }
+    }
+    for (const card of Object.values(bingoCards)) {
+      if (!card || !card.cells) continue;
+      const drawn = card.type === "B" ? drawnB : drawnA;
+      for (const c of card.cells) if (c.num > 0 && drawn.includes(c.num)) c.opened = true;
+      card.lines = getWinningBingoLines(card.cells).length;
+    }
     bac.drawMult = Math.min(9.9, round1((bac.drawMult || 1.1) + 0.2));
     if (hitSuits.includes("sun") || hitSuits.includes("drop")) { bac.playerCards.shift(); bac.playerCards.push(randomSuit()); bac.playerHand = evaluatePokerHand(bac.playerCards); bac.playerMult = Math.min(9.9, round1((bac.playerMult || 0.7) + bac.playerHand.add)); }
     if (hitSuits.includes("leaf") || hitSuits.includes("flower")) { bac.bankerCards.shift(); bac.bankerCards.push(randomSuit()); bac.bankerHand = evaluatePokerHand(bac.bankerCards); bac.bankerMult = Math.min(9.9, round1((bac.bankerMult || 0.7) + bac.bankerHand.add)); }
