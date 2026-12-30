@@ -3213,9 +3213,9 @@
         setRollTarget("bingo_pay", curMedals, delayMs);
         if (isBetting) {
           html = `
-            <div class="pane-head"><span class="font-casino">BINGO 55</span><div class="type-toggle"><button class="type-btn ${gType === "A" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="A">Type A</button><button class="type-btn ${gType === "B" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.bingo.bet.toLocaleString()}</span></div>
+            <div class="pane-head"><span class="font-casino">BINGO 25</span><div class="type-toggle"><button class="type-btn ${gType === "A" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="A">Type A</button><button class="type-btn ${gType === "B" ? "active" : ""}" data-action="setType" data-game="bingo" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.bingo.bet.toLocaleString()}</span></div>
             <div class="split-with-odds">
-              <div class="bet-mask-box"><div class="bet-mask-title font-casino">BINGO 55 · HIDDEN</div><div class="bet-mask-sub">ベットタイム中はカード・抽選予定数字を非表示です</div></div>
+              <div class="bet-mask-box"><div class="bet-mask-title font-casino">BINGO 25 · HIDDEN</div><div class="bet-mask-sub">ベットタイム中はカード・抽選予定数字を非表示です</div></div>
               ${buildBingoOddsHtml(lines, refBet, st.bonusMult, gType, !hasBet, true)}
             </div>
             ${renderAddBetBarHtml("bingo", isBetting, mySummary.bingo.bet)}
@@ -3224,8 +3224,8 @@
           const spBg = allProg.bingo || {}, openedCount = card ? card.cells.filter((c) => c.opened).length : 1, bgM1Target = gType === "B" ? targets.bingoStockCellsB : targets.bingoStockCellsA;
           const { reachCells, reachNums, unopenedNums } = analyzeBingoCard(card), nextNums = st.bingoNextNums || {}, nextNumSet = new Set(SUITS.map((s) => nextNums[s]).filter((n) => n !== null && n !== undefined));
           html = `
-            <div class="pane-head"><span class="font-casino">BINGO 55 · ${lines}L</span><span>Type ${gType}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="bingo_pay"></span></span></div>
-            ${renderStepPathsHtml(details.bingo, Boolean(spBg.method1Done), `${openedCount}/${bgM1Target}`, Boolean(spBg.method2Done), `${lines}L`)}
+            <div class="pane-head"><span class="font-casino">BINGO 25 · ${lines}L</span><span>Type ${gType}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="bingo_pay"></span></span></div>
+        ${renderStepPathsHtml(details.bingo, Boolean(spBg.method1Done), `${openedCount}/${bgM1Target}`, Boolean(spBg.method2Done), `${lines}L`)}
             <div class="suit-next-bar">${SUITS.map((s) => { const nn = nextNums[s], isReachHit = nn != null && reachNums.has(nn), isOnCard = nn != null && unopenedNums.has(nn); return `<div class="next-num-chip ${isReachHit ? "chance-hit" : isOnCard ? "on-card" : ""}">${gemSvg(s)} <span class="next-num-val num-3d">${nn != null ? nn : "—"}</span></div>`; }).join("")}</div>
             <div class="split-with-odds"><div class="bingo-stage"><div class="bingo-board-wrap"><div class="bingo-grid">${card ? card.cells.map((c, idx) => `<div class="bingo-cell ${c.opened ? "opened" : ""} ${newlyOpenedBingoCells.has(idx) ? "newly-opened" : ""} ${c.num > 0 && !c.opened && nextNumSet.has(c.num) ? "next-target" : ""} ${reachCells.has(idx) && !c.opened ? "reach" : ""} ${c.num === 0 ? "free" : ""}">${reachCells.has(idx) && !c.opened ? '<span class="bingo-cell-tag">CHANCE</span>' : ""}${c.star ? '<span class="bingo-star">★</span>' : ""}<div class="num-3d">${c.num === 0 ? "FREE" : c.num}</div>${c.num > 0 ? `<div class="bingo-sub">${gemSvg(c.suit)}</div>` : ""}</div>`).join("") : ""}</div>${card ? buildBingoBeamsSvg(card.winningLines) : ""}</div></div>${buildBingoOddsHtml(lines, refBet, st.bonusMult, gType, !hasBet)}</div>
           `;
