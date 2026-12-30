@@ -4794,6 +4794,7 @@
       if (st.sansanActive) { ssTag.textContent = `SANSAN ${st.sansanEndCount || 0}/6`; ssTag.style.display = "inline-block"; }
       else ssTag.style.display = "none";
       updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
+      if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
     }
 
     // イベント
