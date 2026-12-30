@@ -1271,7 +1271,7 @@ const scheduleSaveAll = () => { clearTimeout(saveTimer); saveTimer = setTimeout(
 
 setInterval(() => {
   let recoveredAny = false; const seen = new Set();
-  for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId || seen.has(c.playerId)) continue; seen.add(c.playerId); const p = players.get(c.playerId); if (p && p.medals < RECOVERY_THRESHOLD) { p.medals = Math.min(RECOVERY_THRESHOLD, p.medals + RECOVERY_AMOUNT); recoveredAny = true; syncPlayerClients(p.id); } }
+  for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId || seen.has(c.playerId)) continue; seen.add(c.playerId); const p = players.get(c.playerId); if (!p) continue; let changed = false; if (ensurePlayerMissions(p)) changed = true; if (p.medals < RECOVERY_THRESHOLD) { p.medals = Math.min(RECOVERY_THRESHOLD, p.medals + RECOVERY_AMOUNT); changed = true; } if (changed) { recoveredAny = true; syncPlayerClients(p.id); } }
   if (recoveredAny) scheduleSaveAll();
 }, RECOVERY_INTERVAL_MS);
 
