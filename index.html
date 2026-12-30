@@ -3048,6 +3048,12 @@
         clearTimeout(popAnimTimer);
         popAnimTimer = setTimeout(() => { activePopCols = new Map(); lastPaneHtml = ""; updateGamePane(); }, 720);
         lastPaneHtml = ""; updateGamePane();
+      } else if (msg.type === "balloonAPop") {
+        playSfx("balloon_pop");
+        activePopColsA = new Set(msg.cols || []);
+        clearTimeout(popAnimTimerA);
+        popAnimTimerA = setTimeout(() => { activePopColsA = new Set(); lastPaneHtml = ""; updateGamePane(); }, 720);
+        lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "towerOddsUp") {
         showTowerOddsToast(msg.suits, msg.maxStreak); lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "jpGain") {
