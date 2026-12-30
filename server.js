@@ -2018,9 +2018,25 @@ function finishRound(reasonText, returnMult = 0) {
   for (const pid of participantIds) {
     const rec = game.bets.get(pid), sum = calcPlayerBetsSummary(pid), grandBet = sum.totalBet + sum.miniJpTotalBet, jpcAndMiniWin = sum.jpcPayout + sum.miniJpPayout;
     if (grandBet <= 0 && jpcAndMiniWin <= 0) continue;
-    const pl = players.get(pid); const pay = sum.totalPayout + sum.returnBonus;
+    const pl = players.get(pid);
+    let cloverBonus = 0;
+    if (pl && pl.activeCloverBuff && sum.totalBet > 0) {
+      cloverBonus = Math.min(200, Math.max(0, sum.totalPayout));
+      pl.activeCloverBuff = false;
+    }
+    const pay = sum.totalPayout + sum.returnBonus + cloverBonus;
     if (pl) {
-      if (pay > 0) pl.medals += pay;
+      if (pay > 0) {
+        pl.medals += pay;
+        addMissionProgress(pl, "payout", pay);
+      }
+      if (cloverBonus > 0) {
+        for (const c of wss.clients) {
+          if (c.readyState === 1 && c.playerId === pid) {
+            c.send(JSON.stringify({ type: "notice", text: `幸せのクローバー発動！配当ボーナス +${cloverBonus.toLocaleString()}枚` }));
+          }
+        }
+      }
       const st = ensurePlayerStats(pl);
       st.totalWin += pay;
       st.maxRoundWin = Math.max(st.maxRoundWin, pay + jpcAndMiniWin);
