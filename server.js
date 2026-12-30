@@ -864,20 +864,22 @@ function upgradeBalloonNextLayer(layer) {
   recalcLayerMeta(layer);
 }
 function createBingoCard(type = "A") {
-  const freeSet = new Set([12]);
-  if (type === "B") {
-    const patterns = [
-      [6,7,8,11,13,16,17,18],         // 中央3x3の周囲8マス（計9個）
-      [0,6,12,18,24,4,8,16,20],       // 対角クロス＋四隅（計9個）
-      [1,2,3,7,11,13,17,22],          // 十字＋上寄りの開放（計9個）
-      [2,6,7,8,10,12,14,17],          // ライン達成しやすい中央集中（計9個）
-    ];
-    for (const idx of patterns[Math.floor(Math.random() * patterns.length)]) freeSet.add(idx);
+  const freeSet = new Set([12]); // タイプA・Bともに中央1個固定
+  const nonFree = [];
+  for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFree.push(i);
+  const nums = shuffleArray(Array.from({ length: BINGO_MAX_NUM }, (_, i) => i + 1)).slice(0, nonFree.length);
+  const stars = new Set(shuffleArray(nonFree).slice(0, 2));
+  const cells = [];
+  let nIdx = 0;
+  for (let i = 0; i < 25; i++) {
+    if (freeSet.has(i)) cells.push({ num: 0, suit: "free", star: false, opened: true });
+    else {
+      const n = nums[nIdx++];
+      cells.push({ num: n, suit: getBingoNumSuit(n), star: stars.has(i), opened: false });
+    }
   }
-const nonFree = []; for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFree.push(i);
-  const nums = shuffleArray(Array.from({ length: 55 }, (_, i) => i + 1)).slice(0, nonFree.length), stars = new Set(shuffleArray(nonFree).slice(0, 2)), cells = []; let nIdx = 0;
-  for (let i = 0; i < 25; i++) { if (freeSet.has(i)) cells.push({ num: 0, suit: "free", star: false, opened: true }); else { const n = nums[nIdx++]; cells.push({ num: n, suit: getBingoNumSuit(n), star: stars.has(i), opened: false }); } }
-  const winLines = getWinningBingoLines(cells); return { type, cells, lines: winLines.length, winningLines: winLines };
+  const winLines = getWinningBingoLines(cells);
+  return { type, cells, lines: winLines.length, winningLines: winLines };
 }
 function getWinningBingoLines(cells) { const r = []; BINGO_LINES.forEach((ln, idx) => { if (ln.every((cIdx) => cells[cIdx].opened)) r.push(idx); }); return r; }
 function rollJpStepIncrease(betAmount, bonusMult = 1.0) { const bet = Math.max(MIN_BET, Math.floor(Number(betAmount) || 0)), r = Math.random(); const mult = r < 0.75 ? 0.8 + Math.random() * 0.8 : r < 0.95 ? 1.6 + Math.random() * 0.8 : 2.4 + Math.random() * 0.8; return Math.max(1, Math.round(bet * mult * bonusMult)); }
