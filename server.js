@@ -228,6 +228,10 @@ function addInboxReward(p, { title, message = "", kind = "medals", itemId = "", 
 function applyInboxRewardToPlayer(p, entry) {
   if (!p || !entry) return "";
   const amt = Math.max(1, Math.floor(Number(entry.amount) || 1));
+  if (entry.kind === "exp") {
+    addPlayerExp(p, amt);
+    return `EXP +${amt.toLocaleString()}`;
+  }
   if (entry.kind === "medals") {
     p.medals += amt;
     return `メダル +${amt.toLocaleString()}`;
