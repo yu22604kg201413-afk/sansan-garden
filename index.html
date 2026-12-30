@@ -4285,6 +4285,7 @@
 
     // ユーザーID管理モーダル
     document.getElementById("accountBtn").addEventListener("click", () => {
+      menuModal.classList.remove("show");
       updateNameLockUI();
       document.getElementById("myUserIdText").textContent = me.userId || "—";
       document.getElementById("uidMsg").textContent = "";
