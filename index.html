@@ -2713,13 +2713,20 @@
       }
     });
 
-    // インフォメーション欄：実況とHISTORYを一定間隔で交互表示＆自動スライド
-    const INFO_SWAP_MS = 4500; // 切り替え間隔（ミリ秒）
+    // インフォメーション欄：実況後にHISTORY（最新順）へ切り替え、次の動きがあるまで維持
+    const INFO_TO_HISTORY_MS = 4500; // 実況からHISTORYへ切り替わるまでの時間（ミリ秒）
     let latestStatusText = "サーバーに接続中…";
     let latestHistoryText = "";
     let infoShowHistory = false;
-    let infoSwapTimer = null;
+    let infoToHistoryTimer = null;
     let lastRenderedBannerKey = "";
+
+    function clearInfoHistoryTimer() {
+      if (infoToHistoryTimer) {
+        clearTimeout(infoToHistoryTimer);
+        infoToHistoryTimer = null;
+      }
+    }
 
     function renderInfoBanner() {
       const showHist = infoShowHistory && Boolean(latestHistoryText);
@@ -2739,6 +2746,48 @@
       void el.offsetWidth;
       el.classList.add("anim-in");
       refreshMarquees(wrap.parentElement);
+    }
+
+    function scheduleHistorySwitch() {
+      clearInfoHistoryTimer();
+      if (!latestHistoryText) return;
+      infoToHistoryTimer = setTimeout(() => {
+        infoToHistoryTimer = null;
+        if (!latestHistoryText) return;
+        infoShowHistory = true;
+        renderInfoBanner();
+      }, INFO_TO_HISTORY_MS);
+    }
+
+    function setStatusMessage(text) {
+      const next = text || "";
+      if (next === lastStatusMsg) return;
+      lastStatusMsg = next;
+      latestStatusText = next;
+      infoShowHistory = false;
+      renderInfoBanner();
+      scheduleHistorySwitch();
+    }
+
+    function setHistoryBanner(historyArr) {
+      const nextHist = Array.isArray(historyArr) && historyArr.length
+        ? historyArr.slice().reverse().join(" ")
+        : "";
+      if (nextHist === latestHistoryText) return;
+      latestHistoryText = nextHist;
+      if (!nextHist) {
+        clearInfoHistoryTimer();
+        if (infoShowHistory) {
+          infoShowHistory = false;
+          renderInfoBanner();
+        }
+        return;
+      }
+      if (infoShowHistory) {
+        renderInfoBanner();
+      } else if (!infoToHistoryTimer) {
+        scheduleHistorySwitch();
+      }
     }
 
     function restartInfoSwapTimer() {
