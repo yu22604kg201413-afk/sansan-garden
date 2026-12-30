@@ -1459,12 +1459,13 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
           modeA.lastChanceSource = "slot";
           broadcast({ type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "slot" });
         } else if (slotRes.kind === "jp_step") {
-          for (const rec of game.bets.values()) {
-            if (rec.balloon && rec.balloon.type === "A") {
-              grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, 1.0, "🎰SANSAN SLOT");
-            }
+        for (const rec of game.bets.values()) {
+          if (rec.balloon && (rec.balloon.type || "A") === "A") {
+            const bBet = Math.max(0, Math.floor(Number(rec.balloon.bet) || 0));
+            if (bBet > 0) grantGameJpStep(rec.id, "balloon", "method2", bBet, 1.0, "🎰SANSAN SLOT");
           }
         }
+      }
       }
     }
   }
