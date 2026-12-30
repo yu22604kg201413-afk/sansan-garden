@@ -877,6 +877,92 @@ function upgradeBalloonNextLayer(layer) {
   for (const sl of layer.slots) if (sl.role === "prize" || sl.role === "pair" || sl.role === "jp") { const vals = calcBalloonSlotValues(sl.role, sl.initHp, layer.stage, layer.levelUps); sl.rateA = vals.rateA; sl.rateB = vals.rateB; sl.jpMult = vals.jpMult; }
   recalcLayerMeta(layer);
 }
+
+// ===== バルーン Type A 専用（4色全消し＋St.7急上昇クリアボーナス＋SANSAN SLOT） =====
+const BALLOON_A_PARTIAL_RATE = { 1: 0.04, 2: 0.08, 3: 0.16, 4: 0.28 };
+const BALLOON_A_ODDS_UP_ADD = 0.08;
+function calcBalloonAClearBonus(stage) {
+  const table = [0, 0.10, 0.20, 0.35, 0.55, 0.80, 1.10, 2.80, 4.50, 6.50];
+  return stage < table.length ? table[stage] : round2(6.50 + (stage - 9) * 2.50);
+}
+function createBalloonALayer(stage) {
+  const hpPool =
+    stage <= 2 ? shuffleArray([1, 2, 2, 3]) :
+    stage <= 4 ? shuffleArray([2, 2, 3, 3]) :
+    stage <= 6 ? shuffleArray([2, 3, 3, 4]) :
+                 shuffleArray([3, 3, 4, 4]);
+  return SUITS.map((suit, col) => {
+    const hp = hpPool[col];
+    return {
+      col, suit, hp, maxHp: hp, initHp: hp,
+      rate: BALLOON_A_PARTIAL_RATE[hp] || 0.08,
+      oddsUpCount: 0, popped: false,
+    };
+  });
+}
+function createInitialBalloonAState() {
+  return {
+    stage: 1, totalRate: 0, clearBonusRate: calcBalloonAClearBonus(1),
+    slots: createBalloonALayer(1),
+    slotSeq: 0, lastSlot: null,
+    clearSeq: 0, lastClearBonus: 0,
+    popSeq: 0, lastPopCols: [],
+    oddsUpSeq: 0, lastOddsUpCol: -1,
+  };
+}
+function applyBalloonAHitSlot(modeA, targetSl, popColsOut, clearEventsOut) {
+  if (!targetSl || targetSl.popped || targetSl.hp <= 0) return false;
+  targetSl.hp -= 1;
+  if (popColsOut) popColsOut.push(targetSl.col);
+  if (targetSl.hp <= 0) {
+    targetSl.popped = true;
+    modeA.totalRate = round2(modeA.totalRate + targetSl.rate);
+    const allCleared = modeA.slots.every((s) => s.popped || s.hp <= 0);
+    if (allCleared) {
+      const bonus = modeA.clearBonusRate;
+      modeA.totalRate = round2(modeA.totalRate + bonus);
+      modeA.clearSeq += 1;
+      modeA.lastClearBonus = bonus;
+      if (clearEventsOut) clearEventsOut.push({ clearedStage: modeA.stage, bonus });
+      modeA.stage += 1;
+      modeA.clearBonusRate = calcBalloonAClearBonus(modeA.stage);
+      modeA.slots = createBalloonALayer(modeA.stage);
+    }
+  }
+  return true;
+}
+function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut) {
+  const alive = modeA.slots.filter((s) => !s.popped && s.hp > 0);
+  const r = Math.random();
+  let kind = "miss";
+  if (r < 0.56) kind = "miss";
+  else if (r < 0.78) kind = alive.length > 0 ? "hit" : "miss";
+  else if (r < 0.96) kind = alive.length > 0 ? "odds_up" : "miss";
+  else kind = "jp_step";
+
+  let result;
+  if (kind === "hit") {
+    const target = alive[Math.floor(Math.random() * alive.length)];
+    const sName = (SUIT_INFO[target.suit] && SUIT_INFO[target.suit].name) || target.suit;
+    applyBalloonAHitSlot(modeA, target, popColsOut, clearEventsOut);
+    result = { kind: "hit", suit: target.suit, col: target.col, label: `${sName}1個HIT！`, detail: `${sName}の風船を1個割った！` };
+  } else if (kind === "odds_up") {
+    const target = alive[Math.floor(Math.random() * alive.length)];
+    const sName = (SUIT_INFO[target.suit] && SUIT_INFO[target.suit].name) || target.suit;
+    target.rate = round2(target.rate + BALLOON_A_ODDS_UP_ADD);
+    target.oddsUpCount = (target.oddsUpCount || 0) + 1;
+    modeA.oddsUpSeq += 1;
+    modeA.lastOddsUpCol = target.col;
+    result = { kind: "odds_up", suit: target.suit, col: target.col, label: "ODDS UP！", detail: `${sName}の配当がUP！` };
+  } else if (kind === "jp_step") {
+    result = { kind: "jp_step", suit: null, col: -1, label: "JP STEP GET!", detail: "JACKPOTステップ獲得！" };
+  } else {
+    result = { kind: "miss", suit: null, col: -1, label: "ハズレ", detail: "NO HIT…" };
+  }
+  modeA.slotSeq += 1;
+  modeA.lastSlot = { seq: modeA.slotSeq, ...result };
+  return modeA.lastSlot;
+}
 function createBingoCard(type = "A") {
   const freeSet = new Set([12]); // タイプA・Bともに中央1個固定
   const nonFree = [];
