@@ -917,15 +917,15 @@
     outerArcGroup.rotation.y -= arcSpeed * 0.72;
     innerArcMat.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix);
     outerArcMat.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix * 0.8);
-    innerArcMat.opacity = hitFlash ? (fastBlink ? 1.0 : 0.45) : (0.55 + slowPulse * 0.28);
-    outerArcMat.opacity = hitFlash ? (fastBlink ? 0.95 : 0.40) : (0.40 + (1 - slowPulse) * 0.25);
+    innerArcMat.opacity = hitFlash ? (fastBlink ? 0.58 : 0.32) : (0.55 + slowPulse * 0.28);
+    outerArcMat.opacity = hitFlash ? (fastBlink ? 0.52 : 0.28) : (0.40 + (1 - slowPulse) * 0.25);
 
     for (let i = 0; i < radialLines.length; i++) {
       const rl = radialLines[i];
       const wave = 0.5 + 0.5 * Math.sin(tSec * (isExcitingMode ? 9.5 : 3.2) - i * 0.75);
       rl.mat.color.copy(i % 2 === 0 ? tmpColCurA : tmpColCurB).lerp(tmpColWhite, flashMix);
       rl.mat.opacity = hitFlash
-        ? (fastBlink ? 0.88 : 0.28)
+        ? (fastBlink ? 0.46 : 0.20)
         : (0.14 + wave * (isExcitingMode ? 0.58 : 0.28) + cf * 0.35);
     }
 
@@ -937,7 +937,7 @@
       pr.mesh.scale.set(rScale, rScale, 1);
       pr.mat.color.copy(i === 0 ? tmpColCurA : tmpColCurB).lerp(tmpColWhite, flashMix * 0.7);
       const fade = Math.sin(pr.phase * Math.PI);
-      pr.mat.opacity = fade * (hitFlash ? 0.82 : isExcitingMode ? 0.58 : 0.32);
+      pr.mat.opacity = fade * (hitFlash ? 0.45 : isExcitingMode ? 0.58 : 0.32);
     }
 
     for (let i = 0; i < neonNodes.length; i++) {
