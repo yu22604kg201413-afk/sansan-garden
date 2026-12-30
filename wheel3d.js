@@ -64,7 +64,7 @@
   let innerArcGroup = null, outerArcGroup = null, innerArcMat = null, outerArcMat = null;
   let radialLines = [], pulseRings = [], neonNodes = [];
   let particlePoints = null, particleMat = null, particleMeta = [];
-　let outerFlowMeshA = null, outerFlowMeshB = null, outerFlowMatA = null, outerFlowMatB = null;
+  let outerFlowMeshA = null, outerFlowMeshB = null, outerFlowMatA = null, outerFlowMatB = null;
   let outerDimMesh = null, outerDimMat = null, outerDimLevel = 0;
   let innerFlowMeshA = null, innerFlowMeshB = null, innerFlowMatA = null, innerFlowMatB = null;
   let ledMeshes = [], outerPockets = [], innerPockets = [];
