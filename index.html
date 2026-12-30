@@ -3140,7 +3140,8 @@
         <div class="result-sub">${escapeHtml(st.statusMessage)}</div>
         <div class="result-grid">
           <div class="res-card ${s.balloon.bet > 0 ? (s.balloon.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BALLOON (${s.balloon.type})</span><span>${s.balloon.bet}</span></div><div class="res-amount num-3d">+<span data-roll="res_balloon"></span></div></div>
-          <div class="res-card ${s.bingo.bet > 0 ? (s.bingo.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BINGO 55 (${s.bingo.type})</span><span>${s.bingo.lines}L</span></div><div class="res-amount num-3d">+<span data-roll="res_bingo"></span></div></div>
+          <div class="pane-head"><span class="font-casino">BINGO 55</span>...</div>
+            <div class="bet-mask-title font-casino">BINGO 55 · HIDDEN</div>
           <div class="res-card ${s.tower.bet > 0 ? (s.tower.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>TOWER</span><span>${s.tower.steps}F</span></div><div class="res-amount num-3d">+<span data-roll="res_tower"></span></div></div>
           <div class="res-card ${s.baccarat.bet > 0 ? (s.baccarat.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BACCARAT</span><span>${getBacLabel(st.baccarat.winner)}</span></div><div class="res-amount num-3d">+<span data-roll="res_baccarat"></span></div></div>
         </div>
