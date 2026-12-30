@@ -4613,7 +4613,7 @@
       `;
     }
 
-    document.getElementById("rankingBtn").addEventListener("click", openRankingModal);
+    document.getElementById("rankingBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openRankingModal(); });
     document.getElementById("closeRankingBtn").addEventListener("click", () => document.getElementById("rankingModal").classList.remove("show"));
     document.getElementById("openMyStatsBtn").addEventListener("click", () => openStatsModal("", false));
     document.getElementById("rankingMyStatsBtn").addEventListener("click", () => openStatsModal("", true));
