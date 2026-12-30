@@ -2069,8 +2069,22 @@
       }
       const conv = ctx.createConvolver(); conv.buffer = buf; return conv;
     }
+    function unlockAudioBuffer() {
+      if (!audioCtx) return;
+      try {
+        const silentBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+        const src = audioCtx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(audioCtx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
     function ensureAudio(onReady) {
       try {
+        if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+          try { navigator.audioSession.type = "playback"; } catch (e) {}
+        }
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
           audioCtx = new AC();
@@ -2090,10 +2104,14 @@
           synthBgmBus = audioCtx.createGain(); synthBgmBus.gain.setValueAtTime(1.0, audioCtx.currentTime);
           synthBgmBus.connect(audioCtx.destination);
         }
-        if (audioCtx.state === "suspended") {
+        if (audioCtx.state !== "running") {
+          unlockAudioBuffer();
           if (!audioResuming) {
             audioResuming = true;
-            audioCtx.resume().then(() => { if (onReady) onReady(); }).catch(() => {}).finally(() => { audioResuming = false; });
+            audioCtx.resume().then(() => {
+              if (audioCtx.state === "running") unlockAudioBuffer();
+              if (onReady) onReady();
+            }).catch(() => {}).finally(() => { audioResuming = false; });
           }
         } else if (onReady) {
           onReady();
