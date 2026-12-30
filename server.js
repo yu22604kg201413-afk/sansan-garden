@@ -883,33 +883,39 @@ function upgradeBalloonNextLayer(layer) {
   recalcLayerMeta(layer);
 }
 
-// ===== バルーン Type A 専用（4色全消し＋St.7急上昇クリアボーナス＋SANSAN SLOT） =====
-const BALLOON_A_PARTIAL_RATE = { 1: 0.04, 2: 0.08, 3: 0.16, 4: 0.28 };
-const BALLOON_A_ODDS_UP_ADD = 0.08;
+// ===== バルーン Type A 専用（4色全消し＋SP2色チャンスタイム＋St.7最大固定クリアボーナス＋SANSAN SLOT） =====
+const BALLOON_A_PARTIAL_RATE = { 1: 0.04, 2: 0.08, 3: 0.15, 4: 0.25 };
+const BALLOON_A_ODDS_UP_ADD = 0.05;
+const BALLOON_A_CHANCE_ADD = 3;
+const BALLOON_A_CLEAR_BONUS_MAX = 5.00;
 function calcBalloonAClearBonus(stage) {
-  const table = [0, 0.10, 0.20, 0.35, 0.55, 0.80, 1.10, 2.80, 4.50, 6.50];
-  return stage < table.length ? table[stage] : round2(6.50 + (stage - 9) * 2.50);
+  const table = [0, 0.10, 0.20, 0.35, 0.50, 0.65, 0.80, BALLOON_A_CLEAR_BONUS_MAX];
+  if (stage <= 0) return 0;
+  return stage < table.length ? table[stage] : BALLOON_A_CLEAR_BONUS_MAX;
 }
 function createBalloonALayer(stage) {
   const hpPool =
-    stage <= 2 ? shuffleArray([1, 2, 2, 3]) :
-    stage <= 4 ? shuffleArray([2, 2, 3, 3]) :
-    stage <= 6 ? shuffleArray([2, 3, 3, 4]) :
-                 shuffleArray([3, 3, 4, 4]);
+    stage <= 1 ? shuffleArray([1, 1, 1, 2]) :
+    stage <= 3 ? shuffleArray([1, 1, 2, 2]) :
+    stage <= 5 ? shuffleArray([1, 2, 2, 2]) :
+                 shuffleArray([2, 2, 2, 2]);
   return SUITS.map((suit, col) => {
     const hp = hpPool[col];
     return {
-      col, suit, hp, maxHp: hp, initHp: hp,
+      col, role: "prize", suit, hp, maxHp: hp, initHp: hp,
       rate: BALLOON_A_PARTIAL_RATE[hp] || 0.08,
       oddsUpCount: 0, popped: false,
     };
   });
 }
 function createInitialBalloonAState() {
+  const spPairId = PAIR_IDS[Math.floor(Math.random() * PAIR_IDS.length)];
   return {
     stage: 1, totalRate: 0, clearBonusRate: calcBalloonAClearBonus(1),
     slots: createBalloonALayer(1),
-    slotSeq: 0, lastSlot: null,
+    spPairId,
+    chanceTimeLeft: 0, chanceTimeSeq: 0, lastChanceAdd: 0, lastChanceSource: "",
+    slotSeq: 0, lastSlot: null, lastSlotEvents: [],
     clearSeq: 0, lastClearBonus: 0,
     popSeq: 0, lastPopCols: [],
     oddsUpSeq: 0, lastOddsUpCol: -1,
@@ -940,10 +946,11 @@ function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut) {
   const alive = modeA.slots.filter((s) => !s.popped && s.hp > 0);
   const r = Math.random();
   let kind = "miss";
-  if (r < 0.56) kind = "miss";
-  else if (r < 0.78) kind = alive.length > 0 ? "hit" : "miss";
-  else if (r < 0.96) kind = alive.length > 0 ? "odds_up" : "miss";
-  else kind = "jp_step";
+  if (r < 0.56) kind = "miss";                                // ハズレ 56%（最高）
+  else if (r < 0.76) kind = alive.length > 0 ? "hit" : "miss";      // ○○1個HIT！ 20%
+  else if (r < 0.92) kind = alive.length > 0 ? "odds_up" : "miss";  // ODDS UP 16%
+  else if (r < 0.97) kind = "chance_time";                    // チャンスタイム+3回 5%
+  else kind = "jp_step";                                      // JP STEP GET! 3%
 
   let result;
   if (kind === "hit") {
@@ -959,6 +966,8 @@ function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut) {
     modeA.oddsUpSeq += 1;
     modeA.lastOddsUpCol = target.col;
     result = { kind: "odds_up", suit: target.suit, col: target.col, label: "ODDS UP！", detail: `${sName}の配当がUP！` };
+  } else if (kind === "chance_time") {
+    result = { kind: "chance_time", suit: null, col: -1, label: "チャンスタイム +3！", detail: "3回の間、HIT2倍！" };
   } else if (kind === "jp_step") {
     result = { kind: "jp_step", suit: null, col: -1, label: "JP STEP GET!", detail: "JACKPOTステップ獲得！" };
   } else {
