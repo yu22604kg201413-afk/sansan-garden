@@ -2691,6 +2691,8 @@
     let lastLevelUpSeq = 0, showLvUpAnim = false, lvUpTimer = null, lvUpDelayTimer = null, lvBoostActive = false, lvBoostTimer = null;
     let displayedNextLayer = null, displayedNextStage = 0;
     let activePopCols = new Map(), popAnimTimer = null, lastBalloonStage = 1, balloonStageRising = false, balloonRiseTimer = null;
+    let activePopColsA = new Set(), popAnimTimerA = null, lastBalloonASlotSeq = 0, balloonASlotPhase = "idle", balloonASlotData = null, balloonASlotSpinTimer = null, balloonASlotClearTimer = null;
+    let lastBalloonAClearSeq = 0, showClearAAnim = false, clearAAnimTimer = null, lastBalloonAOddsSeq = 0, balloonAOddsUpCol = -1, balloonAOddsUpTimer = null;
     let prevBingoOpened = new Set(), newlyOpenedBingoCells = new Set(), bingoFlashTimer = null;
     let lastPlayerSlideSeq = 0, lastBankerSlideSeq = 0, playerSliding = false, bankerSliding = false, playerSlideTimer = null, bankerSlideTimer = null;
     let lastPaneHtml = "", lastResultHtml = "", lastSjpHtml = "", lastStatusMsg = "", betLockUntil = 0;
