@@ -2786,15 +2786,32 @@
     }
 
     // 各種UIパーツ（はみ出し自動スライド組み込み）
+    const STEP_SWAP_MS = 4000;
+    let stepShowM2 = false;
+    setInterval(() => {
+      stepShowM2 = !stepShowM2;
+      document.body.classList.toggle("step-show-m2", stepShowM2);
+      const pane = document.getElementById("gamePane");
+      if (pane) {
+        const activeChip = pane.querySelector(stepShowM2 ? ".step-chip.step-m2" : ".step-chip.step-m1");
+        if (activeChip) {
+          activeChip.classList.remove("step-anim");
+          void activeChip.offsetWidth;
+          activeChip.classList.add("step-anim");
+        }
+        refreshMarquees(pane);
+      }
+    }, STEP_SWAP_MS);
+
     function renderStepPathsHtml(detail, m1Done, m1Progress, m2Done, m2Progress) {
       return `
         <div class="step-paths">
-          <div class="step-chip ${m1Done ? "done" : ""}">
+          <div class="step-chip step-m1 ${m1Done ? "done" : ""}">
             <span class="step-cat">M1</span>
             <span class="step-cond marquee-wrap"><span class="marquee-inner">${escapeHtml(detail.method1 || "")}</span></span>
             <span class="step-prog">${m1Done ? "OK" : escapeHtml(m1Progress)}</span>
           </div>
-          <div class="step-chip ${m2Done ? "done" : ""}">
+          <div class="step-chip step-m2 ${m2Done ? "done" : ""}">
             <span class="step-cat">M2</span>
             <span class="step-cond marquee-wrap"><span class="marquee-inner">${escapeHtml(detail.method2 || "")}</span></span>
             <span class="step-prog">${m2Done ? "OK" : escapeHtml(m2Progress)}</span>
