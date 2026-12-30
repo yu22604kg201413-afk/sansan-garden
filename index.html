@@ -764,6 +764,69 @@
         min-height: 0;
       }
     }
+    /* スマホ・縦画面：タワー／ビンゴのオッズ表が潰れて消えるのを防止 */
+    @media (max-width: 920px), (orientation: portrait) {
+      .game-pane {
+        overflow-y: auto;
+        justify-content: flex-start;
+        gap: 6px;
+      }
+      .split-with-odds {
+        flex: 0 0 auto;
+        min-height: auto;
+        height: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(96px, 118px);
+        gap: 6px;
+        align-items: stretch;
+        width: 100%;
+      }
+      .split-with-odds > * {
+        min-width: 0;
+        min-height: auto;
+      }
+      .tower-main-col {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-height: auto;
+      }
+      .tower-visual-box {
+        min-height: 118px;
+        padding: 8px 6px;
+      }
+      .tower-info-top {
+        flex-wrap: wrap;
+        font-size: 0.84rem;
+      }
+      .tower-block {
+        max-width: 100%;
+      }
+      .tower-base {
+        width: 100%;
+        max-width: 170px;
+      }
+      .odds-panel {
+        width: 100%;
+        height: auto;
+        min-height: auto;
+        overflow: visible;
+        padding: 5px 4px;
+        gap: 3px;
+        justify-content: space-evenly;
+      }
+      .odds-title {
+        font-size: 0.68rem;
+        margin-bottom: 2px;
+      }
+      .odds-row {
+        padding: 3px 5px;
+        font-size: 0.68rem;
+      }
+      .odds-medals {
+        font-size: 0.76rem;
+      }
+    }
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
