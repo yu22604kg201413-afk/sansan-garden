@@ -928,9 +928,42 @@ function getOuterPocketPos(idx) { const a = outerAngle + (idx / 20) * Math.PI * 
 function getInnerPocketPos(idx) { const n = getCurrentInnerPockets().length || 7, a = innerAngle + (idx / n) * Math.PI * 2; return { x: CX + Math.cos(a) * R_INNER_POCKET_RING, y: CY + Math.sin(a) * R_INNER_POCKET_RING, angle: a }; }
 function normalizeAngleDiff(a, b) { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return Math.abs(d); }
 
-function pickNextBingoNumberForSuit(suit) { const usedSet = new Set(game.bingoCalled); for (const s of SUITS) if (s !== suit && game.bingoNextNums[s] !== null) usedSet.add(game.bingoNextNums[s]); const { min, max } = BINGO_SUIT_RANGES[suit], cand = []; for (let n = min; n <= max; n++) if (!usedSet.has(n)) cand.push(n); if (cand.length === 0) for (let n = 1; n <= 55; n++) if (!usedSet.has(n)) cand.push(n); return cand.length === 0 ? null : cand[Math.floor(Math.random() * cand.length)]; }
-function initBingoNextNums() { game.bingoNextNums = { sun: null, drop: null, leaf: null, flower: null }; for (const s of SUITS) game.bingoNextNums[s] = pickNextBingoNumberForSuit(s); }
-function consumeBingoNumberForSuit(suit) { let picked = game.bingoNextNums[suit]; if (picked === null || game.bingoCalled.includes(picked)) picked = pickNextBingoNumberForSuit(suit); if (picked === null) return null; game.bingoCalled.push(picked); game.bingoNextNums[suit] = pickNextBingoNumberForSuit(suit); return picked; }
+// タイプA（復元抽出）：一度出た数字も毎回スート範囲からランダム出現
+function pickNextBingoNumberForSuitA(suit) {
+  const { min, max } = BINGO_SUIT_RANGES[suit];
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+// タイプB（非復元抽出）：一度出た数字は再出現しない（スート範囲が出切ったら終了）
+function pickNextBingoNumberForSuitB(suit) {
+  const usedSet = new Set(game.bingoCalledB);
+  for (const s of SUITS) if (s !== suit && game.bingoNextNumsB[s] !== null) usedSet.add(game.bingoNextNumsB[s]);
+  const { min, max } = BINGO_SUIT_RANGES[suit], cand = [];
+  for (let n = min; n <= max; n++) if (!usedSet.has(n)) cand.push(n);
+  return cand.length === 0 ? null : cand[Math.floor(Math.random() * cand.length)];
+}
+function initBingoNextNums() {
+  game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null };
+  game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null };
+  for (const s of SUITS) {
+    game.bingoNextNumsA[s] = pickNextBingoNumberForSuitA(s);
+    game.bingoNextNumsB[s] = pickNextBingoNumberForSuitB(s);
+  }
+}
+function consumeBingoNumberForSuit(suit, type = "A") {
+  if (type === "B") {
+    let picked = game.bingoNextNumsB[suit];
+    if (picked === null || game.bingoCalledB.includes(picked)) picked = pickNextBingoNumberForSuitB(suit);
+    if (picked === null) { game.bingoNextNumsB[suit] = null; return null; }
+    game.bingoCalledB.push(picked);
+    game.bingoNextNumsB[suit] = pickNextBingoNumberForSuitB(suit);
+    return picked;
+  }
+  let picked = game.bingoNextNumsA[suit];
+  if (picked === null) picked = pickNextBingoNumberForSuitA(suit);
+  if (!game.bingoCalledA.includes(picked)) game.bingoCalledA.push(picked);
+  game.bingoNextNumsA[suit] = pickNextBingoNumberForSuitA(suit);
+  return picked;
+}
 
 function getBgmScene() {
   if (game.phase === "SANSAN_JP") return game.sansanJp.subPhase === "WINNER" ? "jpc_win" : "sansan_jp";
