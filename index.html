@@ -4082,6 +4082,7 @@
         updateNameLockUI();
         updateBulkBar();
         if (typeof renderInboxAndItems === "function") renderInboxAndItems();
+        if (typeof renderLevelAndMissions === "function") renderLevelAndMissions();
       } else if (msg.type === "userIdResult") {
         const msgEl = document.getElementById("uidMsg");
         if (msg.ok) {
