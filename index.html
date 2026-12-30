@@ -510,14 +510,14 @@
     .status-text-inner.is-history { letter-spacing: 2px; }
     .wheel-wrap .marquee-wrap.is-sliding { text-align: left !important; }
     @keyframes historyTicker {
-      0% { transform: translateX(var(--hist-start, 100%)); }
-      100% { transform: translateX(var(--hist-end, -100%)); }
+      0%, 12% { transform: translateX(var(--hist-start, 0px)); }
+      82%, 100% { transform: translateX(var(--hist-end, 0px)); }
     }
     .wheel-wrap .marquee-wrap.is-history-scroll {
       text-align: left !important;
     }
     .wheel-wrap .marquee-wrap.is-history-scroll .marquee-inner {
-      animation: historyTicker var(--hist-dur, 10s) linear infinite !important;
+      animation: historyTicker var(--hist-dur, 8s) linear infinite !important;
     }
     /* 右パネル */
     .right-top-row { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; min-width: 0; }
