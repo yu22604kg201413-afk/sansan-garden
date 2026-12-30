@@ -576,7 +576,7 @@
     .type-btn { background: #102022; color: var(--muted); border: 1.5px solid rgba(216,178,94,0.3); border-radius: 8px; padding: 3px 9px; font-size: 0.78rem; font-weight: 800; cursor: pointer; }
     .type-btn.active { color: #fff6cc; background: #233b36; animation: breatheGlow 1.9s ease-in-out infinite alternate; }
     .split-with-odds { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 172px; gap: 8px; align-items: stretch; }
-    @media (max-width: 640px) { .split-with-odds { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .split-with-odds { grid-template-columns: minmax(0, 1fr) minmax(96px, 30vw); gap: 6px; } }
     .odds-panel { background: rgba(11,22,26,0.9); border: 1px solid rgba(216,178,94,0.32); border-radius: 12px; padding: 7px; display: flex; flex-direction: column; justify-content: space-evenly; }
     .odds-title { font-size: 0.78rem; font-weight: 900; color: var(--accent); text-align: center; margin-bottom: 2px; line-height: 1.25; }
     .odds-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; font-weight: 800; padding: 6px 7px; border-radius: 7px; background: rgba(255,255,255,0.04); border: 2px solid transparent; }
