@@ -2719,7 +2719,28 @@
     let lastLevelUpSeq = 0, showLvUpAnim = false, lvUpTimer = null, lvUpDelayTimer = null, lvBoostActive = false, lvBoostTimer = null;
     let displayedNextLayer = null, displayedNextStage = 0;
     let activePopCols = new Map(), popAnimTimer = null, lastBalloonStage = 1, balloonStageRising = false, balloonRiseTimer = null;
-    let activePopColsA = new Set(), popAnimTimerA = null, lastBalloonASlotSeq = 0, balloonASlotPhase = "idle", balloonASlotData = null, balloonASlotSpinTimer = null, balloonASlotClearTimer = null;
+    let activePopColsA = new Set(), popAnimTimerA = null, lastBalloonASlotSeq = 0, balloonASlotPhase = "idle", balloonASlotData = null, balloonASlotQueue = [], balloonASlotSpinTimer = null, balloonASlotClearTimer = null;
+    function playNextBalloonASlot() {
+      if (balloonASlotPhase !== "idle" || balloonASlotQueue.length === 0) return;
+      const snapSlot = balloonASlotQueue.shift();
+      balloonASlotData = snapSlot;
+      balloonASlotPhase = "spinning";
+      clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
+      playSfx("rim");
+      lastPaneHtml = ""; updateGamePane();
+      balloonASlotSpinTimer = setTimeout(() => {
+        balloonASlotPhase = "result";
+        if (snapSlot.kind === "jp_step" || snapSlot.kind === "odds_up" || snapSlot.kind === "chance_time") playSfx("special");
+        else if (snapSlot.kind === "hit") playSfx("balloon_pop");
+        lastPaneHtml = ""; updateGamePane();
+        const holdMs = balloonASlotQueue.length > 0 ? 1150 : 2800;
+        balloonASlotClearTimer = setTimeout(() => {
+          balloonASlotPhase = "idle";
+          if (balloonASlotQueue.length > 0) playNextBalloonASlot();
+          else { lastPaneHtml = ""; updateGamePane(); }
+        }, holdMs);
+      }, 950);
+    }
     let lastBalloonAClearSeq = 0, showClearAAnim = false, clearAAnimTimer = null, lastBalloonAOddsSeq = 0, balloonAOddsUpCol = -1, balloonAOddsUpTimer = null;
     let prevBingoOpened = new Set(), newlyOpenedBingoCells = new Set(), bingoFlashTimer = null;
     let lastPlayerSlideSeq = 0, lastBankerSlideSeq = 0, playerSliding = false, bankerSliding = false, playerSlideTimer = null, bankerSlideTimer = null;
