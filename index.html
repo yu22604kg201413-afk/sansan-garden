@@ -3572,9 +3572,10 @@
         if (isBetting) {
           html = `
             <div class="pane-head"><span class="font-casino">BACCARAT</span><span>${betSide ? `${getBacLabel(betSide)} ${mySummary.baccarat.bet}` : "SELECT SIDE"}</span></div>
+            ${renderHowToGuideHtml("baccarat", true)}
             <div class="bac-arena">
-              <div class="bac-side ${actSide === "player" ? "selected" : ""}" data-action="selectBac" data-val="player"><div class="bac-side-title font-casino">PLAYER${betSide === "player" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bet-mask-sub">？ ？ ？ ？ ？</div><div class="bac-pay num-3d"><span data-roll="bac_p"></span></div></div>
-              <div class="bac-side ${actSide === "banker" ? "selected" : ""}" data-action="selectBac" data-val="banker"><div class="bac-side-title font-casino">BANKER${betSide === "banker" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bet-mask-sub">？ ？ ？ ？ ？</div><div class="bac-pay num-3d"><span data-roll="bac_b"></span></div></div>
+              <div class="bac-side ${actSide === "player" ? "selected" : ""}" data-action="selectBac" data-val="player"><div class="bac-side-title font-casino">PLAYER${betSide === "player" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bac-pay num-3d"><span data-roll="bac_p"></span></div></div>
+              <div class="bac-side ${actSide === "banker" ? "selected" : ""}" data-action="selectBac" data-val="banker"><div class="bac-side-title font-casino">BANKER${betSide === "banker" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bac-pay num-3d"><span data-roll="bac_b"></span></div></div>
             </div>
             <div class="bac-draw ${actSide === "draw" ? "selected" : ""}" data-action="selectBac" data-val="draw"><span class="font-casino">DRAW${betSide === "draw" ? ' <span class="bet-pill">BET</span>' : ""}</span><span class="num-3d" style="font-size:1.3rem;color:#ffe07d;"><span data-roll="bac_d"></span></span></div>
             ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
