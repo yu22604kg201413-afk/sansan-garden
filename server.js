@@ -1285,10 +1285,19 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     if (nextPopped) { game.balloon.current = game.balloon.next; game.balloon.stage = game.balloon.current.stage; game.balloon.next = createBalloonLayer(game.balloon.stage + 1); if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) for (const rec of game.bets.values()) if (rec.balloon) grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達"); }
   }
   if (popEvents.length > 0) { game.balloon.popSeq += 1; game.balloon.lastPopEvents = popEvents; broadcast({ type: "balloonPop", popSeq: game.balloon.popSeq, events: popEvents, stage: game.balloon.stage }); }
-  const drawnNums = []; for (const s of suits) { const n = consumeBingoNumberForSuit(s); if (n !== null) drawnNums.push(n); }
-  if (!pairId && suits.length === 1 && Math.random() < BINGO_DOUBLE_OPEN_RATE) { const n2 = consumeBingoNumberForSuit(suits[0]); if (n2 !== null) drawnNums.push(n2); }
-  if (drawnNums.length > 0) {
+  const drawnNumsA = [], drawnNumsB = [];
+  for (const s of suits) {
+    const nA = consumeBingoNumberForSuit(s, "A"); if (nA !== null) drawnNumsA.push(nA);
+    const nB = consumeBingoNumberForSuit(s, "B"); if (nB !== null) drawnNumsB.push(nB);
+  }
+  if (!pairId && suits.length === 1 && BINGO_DOUBLE_OPEN_RATE > 0 && Math.random() < BINGO_DOUBLE_OPEN_RATE) {
+    const nA2 = consumeBingoNumberForSuit(suits[0], "A"); if (nA2 !== null) drawnNumsA.push(nA2);
+    const nB2 = consumeBingoNumberForSuit(suits[0], "B"); if (nB2 !== null) drawnNumsB.push(nB2);
+  }
+  if (drawnNumsA.length > 0 || drawnNumsB.length > 0) {
     for (const [pid, card] of game.bingoCards.entries()) {
+      const drawnNums = card.type === "B" ? drawnNumsB : drawnNumsA;
+      if (drawnNums.length === 0) continue;
       const rec = game.bets.get(pid), bingoBet = rec && rec.bingo ? rec.bingo.bet : 0;
       for (const cell of card.cells) if (cell.num > 0 && drawnNums.includes(cell.num)) cell.opened = true;
       const prevLines = card.lines, winLines = getWinningBingoLines(card.cells), nl = winLines.length; card.lines = nl; card.winningLines = winLines;
