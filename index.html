@@ -3149,26 +3149,13 @@
               lastBalloonASlotSeq = ba.slotSeq || 0;
               lastBalloonAClearSeq = ba.clearSeq || 0;
               lastBalloonAOddsSeq = ba.oddsUpSeq || 0;
-              balloonASlotPhase = "idle"; balloonASlotData = null;
+              balloonASlotPhase = "idle"; balloonASlotData = null; balloonASlotQueue = [];
               clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
             } else {
               if (ba.slotSeq > lastBalloonASlotSeq && ba.lastSlot) {
                 lastBalloonASlotSeq = ba.slotSeq;
-                const snapSlot = { ...ba.lastSlot };
-                balloonASlotData = snapSlot;
-                balloonASlotPhase = "spinning";
-                clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
-                playSfx("rim");
-                balloonASlotSpinTimer = setTimeout(() => {
-                  balloonASlotPhase = "result";
-                  if (snapSlot.kind === "jp_step" || snapSlot.kind === "odds_up") playSfx("special");
-                  else if (snapSlot.kind === "hit") playSfx("balloon_pop");
-                  lastPaneHtml = ""; updateGamePane();
-                  balloonASlotClearTimer = setTimeout(() => {
-                    balloonASlotPhase = "idle";
-                    lastPaneHtml = ""; updateGamePane();
-                  }, 3200);
-                }, 1250);
+                balloonASlotQueue.push({ ...ba.lastSlot });
+                playNextBalloonASlot();
               }
               if (ba.clearSeq > lastBalloonAClearSeq) {
                 lastBalloonAClearSeq = ba.clearSeq;
