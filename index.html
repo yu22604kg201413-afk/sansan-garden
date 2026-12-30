@@ -3539,17 +3539,31 @@
         const curSteps = isPair ? ((st.pairHits && st.pairHits[activeCh]) || 0) : (st.suitHits[activeCh] || 0), refBet = hasBet ? mySummary.tower.bet : 100, effectiveMult = st.bonusMult * (st.towerOddsMult || 1.0);
         const curMedals = hasBet ? Math.floor(mySummary.tower.bet * (isPair ? calcTowerPairRate(curSteps) : calcTowerSingleRate(curSteps)) * effectiveMult) : 0;
         setRollTarget("tower_pay", curMedals, delayMs);
-        const spTw = allProg.tower || {}, streaks = st.towerSuitStreaks || {}, oddsUpCount = st.towerOddsUpSeq || 0;
-        const blockColor = isPair ? `linear-gradient(90deg, ${PAIR_MAP[activeCh].c1} 50%, ${PAIR_MAP[activeCh].c2} 50%)` : (SUIT_COLOR[activeCh] || "#f39c12");
-        const blocksHtml = Array.from({ length: Math.min(8, curSteps) }, (_, idx) => `<div class="tower-block" style="width:${Math.max(108, 210 - idx * 10)}px;background:${blockColor};">${curSteps > 8 ? curSteps - 8 + idx + 1 : idx + 1}F</div>`).join("");
-        const targetNameMap = { sun: "太陽", drop: "しずく", leaf: "わかば", flower: "はなびら", sun_drop: "太陽×しずく", sun_leaf: "太陽×わかば", sun_flower: "太陽×はなびら", drop_leaf: "しずく×わかば", drop_flower: "しずく×はなびら", leaf_flower: "わかば×はなびら" };
-        html = `
-          <div class="pane-head"><span class="font-casino">TOWER · ${getTowerChoiceLabel(activeCh)}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="tower_pay"></span></span></div>
-          ${renderStepPathsHtml(details.tower, Boolean(spTw.method1Done), `${curSteps}F`, Boolean(spTw.method2Done), "3x")}
-          <div class="tower-streak-strip"><div class="streak-chips">${SUITS.map((s) => `<span class="st-chip ${(streaks[s] || 0) >= 3 ? "hot" : ""}">${gemSvg(s)} ${streaks[s] || 0}/3</span>`).join("")}</div>${oddsUpCount > 0 ? `<span class="odds-boost-pill">BOOST ×${oddsUpCount}</span>` : ""}</div>
-          <div class="split-with-odds"><div class="tower-main-col"><div class="tower-visual-box"><div class="tower-info-top"><span class="tower-target-pill">TARGET ${getTowerChoiceLabel(activeCh)} ${targetNameMap[activeCh] || ""}</span><span class="num-3d">${curSteps}F</span><span class="num-3d" style="color:#ffe07d;"><span data-roll="tower_pay"></span></span></div><div class="tower-stack">${blocksHtml}${curSteps > 0 ? `<div>${crownSvg(true)}</div>` : ""}</div><div class="tower-base"></div></div>${isBetting ? `<div class="suit-board">${SUITS.map((s) => `<div class="tower-item ${selectedTowerChoice === s ? "selected" : ""}" data-action="selectTower" data-val="${s}">${gemSvg(s, true)}</div>`).join("")}</div><div class="pair-board">${TWO_SUIT_PAIRS.map((p) => `<div class="tower-item ${selectedTowerChoice === p.id ? "selected" : ""}" data-action="selectTower" data-val="${p.id}">${suitHtml(p.id)}</div>`).join("")}</div>` : ""}</div>${buildTowerOddsHtml(curSteps, isPair, refBet, effectiveMult, !hasBet, oddsUpCount > 0)}</div>
-          ${renderAddBetBarHtml("tower", isBetting, mySummary.tower.bet)}
-        `;
+        if (isBetting) {
+          html = `
+            <div class="pane-head"><span class="font-casino">TOWER · ${getTowerChoiceLabel(activeCh)}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.tower.bet.toLocaleString()}</span></div>
+            <div class="split-with-odds">
+              <div class="tower-main-col">
+                ${renderHowToGuideHtml("tower")}
+                <div class="suit-board">${SUITS.map((s) => `<div class="tower-item ${selectedTowerChoice === s ? "selected" : ""}" data-action="selectTower" data-val="${s}">${gemSvg(s, true)}</div>`).join("")}</div>
+                <div class="pair-board">${TWO_SUIT_PAIRS.map((p) => `<div class="tower-item ${selectedTowerChoice === p.id ? "selected" : ""}" data-action="selectTower" data-val="${p.id}">${suitHtml(p.id)}</div>`).join("")}</div>
+              </div>
+              ${buildTowerOddsHtml(0, isPair, refBet, effectiveMult, !hasBet, false)}
+            </div>
+            ${renderAddBetBarHtml("tower", isBetting, mySummary.tower.bet)}
+          `;
+        } else {
+          const spTw = allProg.tower || {}, streaks = st.towerSuitStreaks || {}, oddsUpCount = st.towerOddsUpSeq || 0;
+          const blockColor = isPair ? `linear-gradient(90deg, ${PAIR_MAP[activeCh].c1} 50%, ${PAIR_MAP[activeCh].c2} 50%)` : (SUIT_COLOR[activeCh] || "#f39c12");
+          const blocksHtml = Array.from({ length: Math.min(8, curSteps) }, (_, idx) => `<div class="tower-block" style="width:${Math.max(108, 210 - idx * 10)}px;background:${blockColor};">${curSteps > 8 ? curSteps - 8 + idx + 1 : idx + 1}F</div>`).join("");
+          const targetNameMap = { sun: "太陽", drop: "しずく", leaf: "わかば", flower: "はなびら", sun_drop: "太陽×しずく", sun_leaf: "太陽×わかば", sun_flower: "太陽×はなびら", drop_leaf: "しずく×わかば", drop_flower: "しずく×はなびら", leaf_flower: "わかば×はなびら" };
+          html = `
+            <div class="pane-head"><span class="font-casino">TOWER · ${getTowerChoiceLabel(activeCh)}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="tower_pay"></span></span></div>
+            ${renderStepPathsHtml(details.tower, Boolean(spTw.method1Done), `${curSteps}F`, Boolean(spTw.method2Done), "3x")}
+            <div class="tower-streak-strip"><div class="streak-chips">${SUITS.map((s) => `<span class="st-chip ${(streaks[s] || 0) >= 3 ? "hot" : ""}">${gemSvg(s)} ${streaks[s] || 0}/3</span>`).join("")}</div>${oddsUpCount > 0 ? `<span class="odds-boost-pill">BOOST ×${oddsUpCount}</span>` : ""}</div>
+            <div class="split-with-odds"><div class="tower-main-col"><div class="tower-visual-box"><div class="tower-info-top"><span class="tower-target-pill">TARGET ${getTowerChoiceLabel(activeCh)} ${targetNameMap[activeCh] || ""}</span><span class="num-3d">${curSteps}F</span><span class="num-3d" style="color:#ffe07d;"><span data-roll="tower_pay"></span></span></div><div class="tower-stack">${blocksHtml}${curSteps > 0 ? `<div>${crownSvg(true)}</div>` : ""}</div><div class="tower-base"></div></div></div>${buildTowerOddsHtml(curSteps, isPair, refBet, effectiveMult, !hasBet, oddsUpCount > 0)}</div>
+          `;
+        }
       } else if (activeTab === "baccarat") {
         const bc = st.baccarat, hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
         const pPay = Math.floor(refBet * bc.playerMult * st.bonusMult), bPay = Math.floor(refBet * bc.bankerMult * st.bonusMult), dPay = Math.floor(refBet * bc.drawMult * st.bonusMult);
