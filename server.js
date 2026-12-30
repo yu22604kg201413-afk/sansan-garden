@@ -471,7 +471,7 @@ function findPlayerByUserId(rawUid) {
   for (const p of players.values()) if (String(p.userId || "").toUpperCase() === norm) return p;
   return null;
 }
-let nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000, guestCounter = 1, saveTimer = null, isSaving = false, savePending = false;
+let nextSansanJpAt = Date.now() + (6 + Math.random() * 8) * 60 * 1000, guestCounter = 1, saveTimer = null, isSaving = false, savePending = false, currentSavePromise = null, roundRestored = false;
 
 // サーバー全体BGM再生位置管理（同一ラウンド内は外周BGM等の基準時刻を保持、新ラウンドでクリア）
 const sceneStartedAtMap = new Map();
