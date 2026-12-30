@@ -1399,7 +1399,7 @@ function startJpcPrep() {
 function resumeMainRoundAfterJpc() {
   game.jpc.active = false; if (game.sansanActive) { game.outerMode = "sansan"; game.innerMode = "sansan_continue"; } else { game.outerMode = "normal"; game.innerMode = "special"; }
   game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false;
-  if (game.ballCount >= MAX_BALLS) { game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); }
+  if (game.ballCount >= MAX_BALLS) { game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); }
   else { game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; }
   syncAllPlayers();
 }
