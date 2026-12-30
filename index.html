@@ -2315,7 +2315,7 @@
       baccarat: { method1: "P/B:13回更新 / D:31球到達で +1", method2: "P/B:ファイブ成立 or フォー以上勝利 / D:ファイブ or 両フル以上DRAWで +1" },
     };
     const DEFAULT_STEP_TARGETS = {
-      balloonStockStage: 7, bingoStockCellsA: 16, bingoStockCellsB: 20, bingoLuckLinesA: 1, bingoLuckLinesB: 2,
+      balloonStockStage: 7, bingoStockCellsA: 16, bingoStockCellsB: 19, bingoLuckLinesA: 1, bingoLuckLinesB: 2,
       towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, baccaratStockUpdates: 13, baccaratDrawStockBall: 31,
     };
     const calcTowerSingleRate = (s) => { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return s < t.length ? t[s] : Math.round((2.90 + (s - 10) * 0.60) * 100) / 100; };
