@@ -705,7 +705,7 @@ function restoreActiveRound(saved) {
     game.countdown = JPC_PREP_SEC;
     game.nextAction = "jpc_outer";
   } else if (game.ballCount >= MAX_BALLS) {
-    game.phase = "PERFECT_HOLD";
+    game.isPerfectRound = true; game.phase = "PERFECT_HOLD";
     game.countdown = PERFECT_HOLD_SEC;
     game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
   } else {
