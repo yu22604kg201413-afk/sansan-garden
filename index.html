@@ -1820,7 +1820,29 @@
     }
     .ss-slot-box.res-hit { border-color: #39d9a3; box-shadow: 0 0 16px rgba(57, 217, 163, 0.6); }
     .ss-slot-box.res-odds_up { border-color: #ffe066; box-shadow: 0 0 16px rgba(255, 224, 102, 0.65); }
+    .ss-slot-box.res-chance_time { border-color: #38bdf8; box-shadow: 0 0 22px rgba(56, 189, 248, 0.9); }
     .ss-slot-box.res-jp_step { border-color: #ff9f43; box-shadow: 0 0 22px rgba(255, 159, 67, 0.95); }
+    .ss-slot-result.chance_time { color: #7dd3fc; text-shadow: 0 0 10px rgba(56, 189, 248, 0.9); }
+    .ba-sp-strip {
+      flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: rgba(12, 24, 30, 0.92); border: 1px solid rgba(216, 178, 94, 0.38);
+      border-radius: 9px; padding: 3px 8px; font-size: 0.72rem; font-weight: 900;
+    }
+    .ba-sp-strip.is-chance {
+      border-color: #38bdf8;
+      background: linear-gradient(90deg, rgba(8, 47, 73, 0.94), rgba(14, 116, 144, 0.92), rgba(8, 47, 73, 0.94));
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+      animation: winAuraBlue 1.2s ease-in-out infinite alternate;
+    }
+    .ba-chance-pill {
+      padding: 1px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 900;
+      background: rgba(255,255,255,0.08); color: #cde6de; border: 1px solid rgba(255,255,255,0.2);
+      white-space: nowrap;
+    }
+    .ba-sp-strip.is-chance .ba-chance-pill {
+      background: #ffe066; color: #082f49; border-color: #fffbe6;
+    }
     .ss-slot-head {
       display: flex; justify-content: space-between; align-items: center;
       font-size: 0.6rem; font-weight: 900; color: #e9c6ff; letter-spacing: 0.08em;
