@@ -1084,7 +1084,7 @@
       const rm = rimRingMeshes[i];
       if (i < flashes.length) {
         const f = flashes[i]; rm.visible = true; rm.position.set(to3dX(f.x), 0.14, to3dZ(f.y));
-        const sc = 0.9 + (1 - f.alpha) * 0.95; rm.scale.set(sc, sc, 1); rm.material.opacity = Math.max(0, f.alpha * 0.85);
+        const sc = 0.9 + (1 - f.alpha) * 0.95; rm.scale.set(sc, sc, 1); rm.material.opacity = Math.max(0, f.alpha * 0.40);
       } else rm.visible = false;
     }
 
