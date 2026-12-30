@@ -1381,11 +1381,44 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     const cur = game.balloon.current; if (!cur) continue; const matching = cur.slots.filter((sl) => !sl.popped && sl.hp > 0 && sl.suit === s);
     if (matching.length === 0) { upgradeBalloonNextLayer(game.balloon.next); game.balloon.levelUpSeq += 1; continue; }
     let nextPopped = false;
-    for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; game.balloon.poppedCount += 1; if (sl.role === "next") nextPopped = true; else if (sl.role === "prize") { game.balloon.totalRateA = round2(game.balloon.totalRateA + sl.rateA); game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB); } else if (sl.role === "jp") for (const rec of game.bets.values()) if (rec.balloon) grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, sl.jpMult, "🎈JPバルーン"); } popEvents.push({ col: sl.col, role: sl.role, suit: sl.suit, pairId: sl.pairId, poppedAll: sl.popped, remainHp: sl.hp }); }
-    if (nextPopped) { game.balloon.current = game.balloon.next; game.balloon.stage = game.balloon.current.stage; game.balloon.next = createBalloonLayer(game.balloon.stage + 1); if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) for (const rec of game.bets.values()) if (rec.balloon) grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達"); }
+    for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; game.balloon.poppedCount += 1; if (sl.role === "next") nextPopped = true; else if (sl.role === "prize") { game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB); } else if (sl.role === "jp") for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, sl.jpMult, "🎈JPバルーン"); } popEvents.push({ col: sl.col, role: sl.role, suit: sl.suit, pairId: sl.pairId, poppedAll: sl.popped, remainHp: sl.hp }); }
+    if (nextPopped) { game.balloon.current = game.balloon.next; game.balloon.stage = game.balloon.current.stage; game.balloon.next = createBalloonLayer(game.balloon.stage + 1); if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達"); }
   }
   if (popEvents.length > 0) { game.balloon.popSeq += 1; game.balloon.lastPopEvents = popEvents; broadcast({ type: "balloonPop", popSeq: game.balloon.popSeq, events: popEvents, stage: game.balloon.stage }); }
-  const drawnNumsA = [], drawnNumsB = [];
+
+  // バルーン Type A（4色全消し＋クリアボーナス＋NO HIT時 SANSAN SLOT）
+  if (!game.balloon.modeA) game.balloon.modeA = createInitialBalloonAState();
+  const modeA = game.balloon.modeA;
+  const popColsA = [], clearEventsA = [];
+  for (const s of suits) {
+    const slA = modeA.slots.find((sl) => sl.suit === s);
+    if (slA && !slA.popped && slA.hp > 0) {
+      applyBalloonAHitSlot(modeA, slA, popColsA, clearEventsA);
+    } else {
+      const slotRes = spinBalloonASansanSlot(modeA, popColsA, clearEventsA);
+      if (slotRes.kind === "jp_step") {
+        for (const rec of game.bets.values()) {
+          if (rec.balloon && rec.balloon.type === "A") {
+            grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, 1.0, "🎰SANSAN SLOT");
+          }
+        }
+      }
+    }
+  }
+  if (clearEventsA.length > 0 && modeA.stage >= STEP_TARGETS.balloonStockStage) {
+    for (const rec of game.bets.values()) {
+      if (rec.balloon && rec.balloon.type === "A") {
+        grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達");
+      }
+    }
+  }
+  if (popColsA.length > 0) {
+    modeA.popSeq += 1;
+    modeA.lastPopCols = popColsA;
+    broadcast({ type: "balloonAPop", popSeq: modeA.popSeq, cols: popColsA, stage: modeA.stage });
+  }
+  game.balloon.totalRateA = modeA.totalRate;
+    const drawnNumsA = [], drawnNumsB = [];
   for (const s of suits) {
     const nA = consumeBingoNumberForSuit(s, "A"); if (nA !== null) drawnNumsA.push(nA);
     const nB = consumeBingoNumberForSuit(s, "B"); if (nB !== null) drawnNumsB.push(nB);
