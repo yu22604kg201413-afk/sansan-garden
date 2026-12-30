@@ -402,10 +402,11 @@
       .tower-streak-strip { padding: 3px 6px; margin-bottom: 3px; font-size: 0.64rem; }
       .split-with-odds {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(94px, 30vw);
+        grid-template-columns: minmax(0, 1fr) minmax(88px, 112px);
         gap: 6px;
         align-items: stretch;
         min-height: 0;
+        width: 100%;
       }
       .split-with-odds > * {
         min-width: 0;
@@ -416,20 +417,21 @@
         height: auto;
         min-height: 0;
         aspect-ratio: 1 / 1;
-        max-height: 34dvh;
+        max-height: 32dvh;
+        justify-self: center;
       }
       .bingo-board-wrap { width: 100%; height: 100%; }
       .tower-main-col { gap: 4px; min-height: 0; }
       .tower-visual-box { min-height: 120px; }
       .odds-panel {
         width: 100%;
-        height: 100%;
+        height: auto;
+        min-height: 0;
         padding: 4px;
         justify-content: space-evenly;
         gap: 2px;
         overflow: hidden;
       }
-      .odds-panel { padding: 4px; justify-content: center; gap: 2px; }
       .odds-row { padding: 2px 4px; font-size: 0.66rem; }
       .odds-medals { font-size: 0.72rem; }
       .balloon-svg { width: 26px; height: 34px; }
