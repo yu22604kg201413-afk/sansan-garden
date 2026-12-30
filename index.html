@@ -1427,6 +1427,54 @@
         }
       }
     }
+ 　/* ===== 抽選機を画角そのままで上へ移動＋下部インフォメーション全幅化 ===== */
+    .wheel-wrap {
+      --wheel-info-space: clamp(26px, 10cqh, 42px);
+      overflow: hidden;
+    }
+    .wheel-wrap .canvas-holder {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: translateY(calc(-1 * var(--wheel-info-space)));
+    }
+    .wheel-wrap::after {
+      height: calc(var(--wheel-info-space) + 8px);
+      max-height: none;
+      background: linear-gradient(0deg, #05090d 78%, rgba(5, 9, 13, 0) 100%);
+    }
+    .wheel-wrap .status-banner {
+      z-index: 6;
+      left: clamp(4px, 1.5cqmin, 9px);
+      right: clamp(4px, 1.5cqmin, 9px);
+      bottom: clamp(2px, 0.8cqh, 4px);
+      width: auto;
+      max-width: none;
+      min-height: clamp(21px, calc(var(--wheel-info-space) - 6px), 35px);
+      max-height: calc(var(--wheel-info-space) - 2px);
+      padding: clamp(2px, 0.7cqh, 5px) clamp(6px, 2cqw, 12px);
+      justify-content: center;
+      flex-wrap: nowrap;
+    }
+    .wheel-wrap .status-text-wrap {
+      text-align: center;
+    }
+    .wheel-wrap .status-text-inner {
+      font-size: clamp(0.62rem, 2.5cqmin, 0.88rem);
+      line-height: 1.2;
+    }
+    @container wheel (min-aspect-ratio: 6/5) {
+      .wheel-wrap .status-banner {
+        left: clamp(4px, 1.5cqmin, 9px);
+        right: clamp(4px, 1.5cqmin, 9px);
+        width: auto;
+        max-width: none;
+        justify-content: center;
+      }
+      .wheel-wrap .status-text-wrap {
+        text-align: center;
+      }
+    }
   </style>
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
