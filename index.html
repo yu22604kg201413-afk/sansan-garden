@@ -3269,12 +3269,16 @@
       if (msg.type === "me") {
         me = msg.player; myId = me.id;
         setRollTarget("me_medals", me.medals, 0);
-        const tVal = Math.max(0, Math.floor(Number(me.tickets) || 0));
-        const prevT = rollCur["me_tickets"];
-        rollCur["me_tickets"] = tVal; rollFloat["me_tickets"] = tVal; rollTarget["me_tickets"] = tVal;
-        document.querySelectorAll('[data-roll="me_tickets"]').forEach((el) => {
-          el.textContent = tVal.toLocaleString();
-          if (prevT !== undefined && prevT !== tVal) popElement(el);
+        const tPaid = Math.max(0, Math.floor(Number(me.ticketsPaid ?? me.tickets) || 0));
+        const tFree = Math.max(0, Math.floor(Number(me.ticketsFree) || 0));
+        const tVal = Math.max(0, Math.floor(Number(me.tickets ?? (tPaid + tFree)) || 0));
+        [["me_tickets", tVal], ["me_paid_tickets", tPaid], ["me_free_tickets", tFree]].forEach(([rk, rv]) => {
+          const prevV = rollCur[rk];
+          rollCur[rk] = rv; rollFloat[rk] = rv; rollTarget[rk] = rv;
+          document.querySelectorAll(`[data-roll="${rk}"]`).forEach((el) => {
+            el.textContent = rv.toLocaleString();
+            if (prevV !== undefined && prevV !== rv) popElement(el);
+          });
         });
         setRollTarget("me_jp_value", me.jpValue || 0, 0);
         setAnimatedText("stationText", me.stationNo || 1);
