@@ -481,6 +481,7 @@ let activeBgmScene = "betting";
 let activeBgmStartedAt = Date.now();
 let activeBgmEpoch = 1;
 let lastBgmTickMs = Date.now();
+let bgmClockWasActive = false;
 let wasInJpcBgm = false;
 
 function isNormalRoundBgmScene(scene) {
@@ -491,10 +492,11 @@ function advanceActiveBgmClock(nowMs = Date.now(), nextScene = activeBgmScene) {
   const dt = Math.max(0, nowMs - lastBgmTickMs);
   lastBgmTickMs = nowMs;
   const hasActiveListener = Array.from(wss.clients).some((c) => c.readyState === 1 && c.playerId);
-  if (!activeBgmScene || activeBgmScene === "silence" || !hasActiveListener || dt <= 0) return;
-  if (nextScene && nextScene !== activeBgmScene) return;
+  const shouldAdvance = bgmClockWasActive && hasActiveListener && activeBgmScene && activeBgmScene !== "silence" && dt > 0 && (!nextScene || nextScene === activeBgmScene);
+  bgmClockWasActive = Boolean(hasActiveListener && activeBgmScene && activeBgmScene !== "silence");
+  if (!shouldAdvance) return;
   const cur = sceneElapsedMsMap.get(activeBgmScene) || 0;
-  sceneElapsedMsMap.set(activeBgmScene, cur + dt);
+  sceneElapsedMsMap.set(activeBgmScene, cur + Math.min(dt, 2000));
 }
 
 function syncServerBgmScene(scene, nowMs = Date.now()) {
@@ -514,11 +516,18 @@ function syncServerBgmScene(scene, nowMs = Date.now()) {
       sceneStartedAtMap.set(scene, nowMs);
     }
     activeBgmScene = scene;
-    activeBgmStartedAt = sceneStartedAtMap.get(scene);
+    activeBgmStartedAt = (scene === "sansan_jp" && game.sansanJp && game.sansanJp.active)
+      ? (game.sansanJp.startedAt + 1200)
+      : sceneStartedAtMap.get(scene);
     activeBgmEpoch += 1;
+    bgmClockWasActive = Boolean(scene !== "silence" && Array.from(wss.clients).some((c) => c.readyState === 1 && c.playerId));
   } else {
-    const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
-    activeBgmStartedAt = nowMs - savedElapsed;
+    if (scene === "sansan_jp" && game.sansanJp && game.sansanJp.active) {
+      activeBgmStartedAt = game.sansanJp.startedAt + 1200;
+    } else {
+      const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
+      activeBgmStartedAt = nowMs - savedElapsed;
+    }
   }
   wasInJpcBgm = isJpcNow;
 }
