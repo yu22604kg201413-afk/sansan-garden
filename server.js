@@ -1075,23 +1075,7 @@ function initBingoNextNums(resetQueueB = false) {
   }
   syncBingoBState();
 }
-function consumeBingoNumberForSuit(suit, type = "A") {
-  if (type === "B") {
-    const sIdx = SUITS.indexOf(suit);
-    if (sIdx < 0) return null;
-    const start = sIdx * BINGO_B_SLOT_MAX;
-    if (!Array.isArray(game.bingoQueueB) || start >= game.bingoQueueB.length) return null;
-    const [picked] = game.bingoQueueB.splice(start, 1);
-    game.bingoCalledB.push(picked);
-    syncBingoBState();
-    return picked;
-  }
-  let picked = game.bingoNextNumsA[suit];
-  if (picked === null) picked = pickNextBingoNumberForSuitA(suit);
-  if (!game.bingoCalledA.includes(picked)) game.bingoCalledA.push(picked);
-  game.bingoNextNumsA[suit] = pickNextBingoNumberForSuitA(suit);
-  return picked;
-}
+
 function consumeBingoNumberForSuit(suit, type = "A") {
   if (type === "B") {
     let picked = game.bingoNextNumsB[suit];
