@@ -3083,6 +3083,47 @@
         // バルーン：ステージ変化は即反映、次層レベルアップは3秒遅延させてから上昇演出
         if (msg.balloon) {
           const b = msg.balloon;
+          const ba = b.modeA;
+          if (ba) {
+            if (msg.phase === "BETTING") {
+              lastBalloonASlotSeq = ba.slotSeq || 0;
+              lastBalloonAClearSeq = ba.clearSeq || 0;
+              lastBalloonAOddsSeq = ba.oddsUpSeq || 0;
+              balloonASlotPhase = "idle"; balloonASlotData = null;
+              clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
+            } else {
+              if (ba.slotSeq > lastBalloonASlotSeq && ba.lastSlot) {
+                lastBalloonASlotSeq = ba.slotSeq;
+                const snapSlot = { ...ba.lastSlot };
+                balloonASlotData = snapSlot;
+                balloonASlotPhase = "spinning";
+                clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
+                playSfx("rim");
+                balloonASlotSpinTimer = setTimeout(() => {
+                  balloonASlotPhase = "result";
+                  if (snapSlot.kind === "jp_step" || snapSlot.kind === "odds_up") playSfx("special");
+                  else if (snapSlot.kind === "hit") playSfx("balloon_pop");
+                  lastPaneHtml = ""; updateGamePane();
+                  balloonASlotClearTimer = setTimeout(() => {
+                    balloonASlotPhase = "idle";
+                    lastPaneHtml = ""; updateGamePane();
+                  }, 3200);
+                }, 1250);
+              }
+              if (ba.clearSeq > lastBalloonAClearSeq) {
+                lastBalloonAClearSeq = ba.clearSeq;
+                showClearAAnim = true;
+                clearTimeout(clearAAnimTimer);
+                clearAAnimTimer = setTimeout(() => { showClearAAnim = false; lastPaneHtml = ""; updateGamePane(); }, 1650);
+              }
+              if (ba.oddsUpSeq > lastBalloonAOddsSeq) {
+                lastBalloonAOddsSeq = ba.oddsUpSeq;
+                balloonAOddsUpCol = ba.lastOddsUpCol;
+                clearTimeout(balloonAOddsUpTimer);
+                balloonAOddsUpTimer = setTimeout(() => { balloonAOddsUpCol = -1; lastPaneHtml = ""; updateGamePane(); }, 1400);
+              }
+            }
+          }
           if (msg.phase === "BETTING" || b.stage !== lastBalloonStage || !displayedNextLayer) {
             clearTimeout(lvUpDelayTimer); clearTimeout(lvBoostTimer); clearTimeout(lvUpTimer);
             lvBoostActive = false; showLvUpAnim = false;
