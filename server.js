@@ -41,6 +41,133 @@ const ITEM_DEFS = {
   medal_pouch_1000: { id: "medal_pouch_1000", name: "メダル袋(1,000)", desc: "使用するとメダルを1,000枚獲得します。", usable: true, effect: { medals: 1000 } },
   free_ticket_box_10: { id: "free_ticket_box_10", name: "無償チケット引換券(10)", desc: "使用すると無償さんさんチケットを10枚獲得します。", usable: true, effect: { ticketsFree: 10 } },
   garden_clover: { id: "garden_clover", name: "幸運のクローバー", desc: "記念コレクションアイテム。今後の機能で使用予定です。", usable: false, effect: null },
+  happy_clover: { id: "happy_clover", name: "幸せのクローバー", desc: "通常ゲームの配当2倍（効果：1ゲーム、付与上限合計200枚）。", usable: true, effect: { cloverBuff: true } },
+};
+
+const MISSION_DEFS = [
+  {
+    id: "daily_payout_1500",
+    category: "daily",
+    title: "ワンダフルガーデンで配当を合計1500枚以上獲得する。",
+    metric: "payout",
+    target: 1500,
+    rewards: {
+      exp: 30,
+      items: [{ itemId: "happy_clover", amount: 1 }],
+    },
+  },
+];
+
+function getJstMissionDayKey(ms = Date.now()) {
+  // 毎日 JST 05:00 に切り替わる日付キー
+  return getJstDateString(ms - 5 * 60 * 60 * 1000);
+}
+function getExpRequiredForLevel(level) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  return 100 + (lv - 1) * 50; // Lv1→2:100, Lv2→3:150, Lv3→4:200 ...
+}
+function addPlayerExp(p, amount) {
+  const gain = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!p || gain <= 0) return { gainedExp: 0, leveledUp: 0, level: p ? (p.level || 1) : 1 };
+  p.level = Math.max(1, Math.floor(Number(p.level) || 1));
+  p.exp = Math.max(0, Math.floor(Number(p.exp) || 0)) + gain;
+  p.totalExp = Math.max(0, Math.floor(Number(p.totalExp) || 0)) + gain;
+  let leveledUp = 0;
+  while (p.exp >= getExpRequiredForLevel(p.level)) {
+    p.exp -= getExpRequiredForLevel(p.level);
+    p.level += 1;
+    leveledUp += 1;
+  }
+  if (leveledUp > 0) {
+    for (const c of wss.clients) {
+      if (c.readyState === 1 && c.playerId === p.id) {
+        c.send(JSON.stringify({ type: "notice", text: `LEVEL UP！ Lv.${p.level} になりました！` }));
+        c.send(JSON.stringify({ type: "sfx", name: "special" }));
+      }
+    }
+  }
+  return { gainedExp: gain, leveledUp, level: p.level };
+}
+function normalizePlayerMissions(raw, nowMs = Date.now()) {
+  const todayKey = getJstMissionDayKey(nowMs);
+  const base = { dailyDayKey: todayKey, progress: {}, claimed: {} };
+  if (!raw || typeof raw !== "object") return base;
+  const isSameDaily = raw.dailyDayKey === todayKey;
+  const rawProg = (raw.progress && typeof raw.progress === "object") ? raw.progress : {};
+  const rawClaim = (raw.claimed && typeof raw.claimed === "object") ? raw.claimed : {};
+  for (const def of MISSION_DEFS) {
+    if (def.category === "daily" && !isSameDaily) continue;
+    const v = Math.max(0, Math.floor(Number(rawProg[def.id]) || 0));
+    if (v > 0) base.progress[def.id] = v;
+    if (rawClaim[def.id]) base.claimed[def.id] = true;
+  }
+  return base;
+}
+function ensurePlayerMissions(p, nowMs = Date.now()) {
+  if (!p) return false;
+  const todayKey = getJstMissionDayKey(nowMs);
+  if (!p.missions || typeof p.missions !== "object") {
+    p.missions = normalizePlayerMissions(null, nowMs);
+    return true;
+  }
+  if (p.missions.dailyDayKey !== todayKey) {
+    p.missions.dailyDayKey = todayKey;
+    if (!p.missions.progress || typeof p.missions.progress !== "object") p.missions.progress = {};
+    if (!p.missions.claimed || typeof p.missions.claimed !== "object") p.missions.claimed = {};
+    for (const def of MISSION_DEFS) {
+      if (def.category === "daily") {
+        delete p.missions.progress[def.id];
+        delete p.missions.claimed[def.id];
+      }
+    }
+    return true;
+  }
+  return false;
+}
+function addMissionProgress(p, metric, delta) {
+  const add = Math.max(0, Math.floor(Number(delta) || 0));
+  if (!p || add <= 0) return;
+  ensurePlayerMissions(p);
+  for (const def of MISSION_DEFS) {
+    if (def.metric !== metric) continue;
+    if (p.missions.claimed[def.id]) continue;
+    const prev = Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0));
+    const next = Math.min(def.target, prev + add);
+    p.missions.progress[def.id] = next;
+    if (prev < def.target && next >= def.target) {
+      for (const c of wss.clients) {
+        if (c.readyState === 1 && c.playerId === p.id) {
+          c.send(JSON.stringify({ type: "notice", text: `ミッション達成！メニューの「ミッション」から報酬を受け取れます` }));
+        }
+      }
+    }
+  }
+}
+function buildClientMissionsList(p) {
+  ensurePlayerMissions(p);
+  return MISSION_DEFS.map((def) => {
+    const progress = Math.min(def.target, Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0)));
+    const claimed = Boolean(p.missions.claimed[def.id]);
+    const rewardLabels = [];
+    if (def.rewards.exp) rewardLabels.push(`${def.rewards.exp} EXP`);
+    if (Array.isArray(def.rewards.items)) {
+      for (const it of def.rewards.items) {
+        const idef = ITEM_DEFS[it.itemId];
+        rewardLabels.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
+      }
+    }
+    return {
+      id: def.id,
+      category: def.category,
+      title: def.title,
+      progress,
+      target: def.target,
+      completed: progress >= def.target,
+      claimed,
+      rewardText: rewardLabels.join(" ＆ "),
+    };
+  });
+}
 };
 
 function normalizePlayerItems(raw) {
