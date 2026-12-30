@@ -1045,7 +1045,7 @@
       const tex = getPocketTexture(spec);
       if (u.discMat.map !== tex) { u.discMat.map = tex; u.discMat.needsUpdate = true; }
       u.group.position.set(px, (isHit || isSpTease) && fastBlink ? 0.08 : 0.0, pz);
-      if (isHit || isSpTease) { u.discMat.emissive.setHex(fastBlink ? 0xffffff : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.48 : 0.12; u.rimMat.color.setHex(0xffffff); u.rimMat.emissive.setHex(fastBlink ? 0xffffff : 0xffe066); u.rimMat.emissiveIntensity = fastBlink ? 0.95 : 0.26; u.haloMat.color.setHex(0xffffff); u.haloMat.opacity = fastBlink ? 0.45 : 0.12; if (isHit) activeHitPos = { x: px, z: pz }; }
+      if (isHit || isSpTease) { u.discMat.emissive.setHex(fastBlink ? 0xfff3b0 : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.20 : 0.05; u.rimMat.color.setHex(0xfff3c4); u.rimMat.emissive.setHex(fastBlink ? 0xfff0a8 : 0xffe066); u.rimMat.emissiveIntensity = fastBlink ? 0.42 : 0.14; u.haloMat.color.setHex(0xfff0b8); u.haloMat.opacity = fastBlink ? 0.22 : 0.06; if (isHit) activeHitPos = { x: px, z: pz }; }
       else { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xebd7a0); u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0; u.haloMat.opacity = 0; }
     }
 
