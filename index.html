@@ -2482,27 +2482,40 @@
         </div>
         <div class="hud-row-pair">
           <div class="hud-card pair-card">
-            <div class="hud-pair-main">
-              <span class="hud-lbl font-casino">BET</span>
-              <span class="hud-val num-3d"><span data-roll="total_bet">0</span></span>
-            </div>
-            <div class="hud-pair-sub num-3d">ST.<span id="stationText">-</span></div>
+            <span class="hud-lbl font-casino">BET</span>
+            <span class="hud-val num-3d"><span data-roll="total_bet">0</span></span>
           </div>
           <div class="hud-card pair-card">
-            <div class="hud-pair-main">
-              <span class="hud-lbl font-casino">PAYOUT</span>
-              <span class="hud-val num-3d" style="color:var(--neon);"><span data-roll="total_payout">0</span></span>
-            </div>
-            <div class="hud-pair-sub">
-              <button type="button" class="hud-sub-btn num-3d" id="playersBtn" title="参加プレイヤー一覧を表示">👥 <span id="onlineText">0</span>人</button>
-            </div>
+            <span class="hud-lbl font-casino">PAYOUT</span>
+            <span class="hud-val num-3d" style="color:var(--neon);"><span data-roll="total_payout">0</span></span>
           </div>
         </div>
       </div>
 
-      <div class="canvas-holder"><canvas id="wheelCanvas" width="480" height="480"></canvas></div>
-
-      <div class="status-banner">
+      <div class="canvas-holder">
+        <canvas id="wheelCanvas" width="480" height="480"></canvas>
+        <div class="wheel-side-left">
+          <div class="wheel-float-box st-box num-3d">ST.<span id="stationText">-</span></div>
+        </div>
+        <div class="wheel-side-right">
+          <button type="button" class="wheel-leave-btn" id="leaveBtn" title="ロビーに戻る（準備中）" aria-label="ロビーに戻る">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+          <button type="button" class="wheel-float-box players-box num-3d" id="playersBtn" title="現在の参加プレイヤー一覧">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="8" r="3.5"/>
+              <path d="M2.5 19c0-3.2 2.9-5 6.5-5s6.5 1.8 6.5 5"/>
+              <circle cx="17" cy="9" r="2.7"/>
+              <path d="M16.5 14.3c2.7.3 5 1.8 5 4.7"/>
+            </svg>
+            <span><span id="onlineText">0</span>人</span>
+          </button>
+        </div>
+      </div>
         <span class="sansan-tag" id="sansanTag">SANSAN TIME</span>
         <span class="bonus-tag" id="bonusTag">BONUS UP</span>
         <span class="history-tag font-casino" id="historyTag">HISTORY</span>
