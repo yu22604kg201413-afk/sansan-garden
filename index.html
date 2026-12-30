@@ -2818,13 +2818,27 @@
       }
     }
 
+    const HISTORY_SCROLL_PX_PER_SEC = 48; // 履歴のスクロール速度（px/秒）
+
     function refreshBannerMarquee() {
       const wrap = document.getElementById("statusWrap");
       if (!wrap) return;
       const inner = wrap.querySelector(".marquee-inner");
       if (!inner) return;
-      wrap.classList.remove("is-sliding");
+      wrap.classList.remove("is-sliding", "is-history-scroll");
       void wrap.offsetWidth;
+
+      if (inner.classList.contains("is-history")) {
+        const wrapW = Math.max(1, wrap.clientWidth);
+        const textW = Math.max(1, inner.scrollWidth);
+        const dur = Math.max(4, (wrapW + textW) / HISTORY_SCROLL_PX_PER_SEC);
+        wrap.style.setProperty("--hist-start", `${wrapW}px`);
+        wrap.style.setProperty("--hist-end", `${-textW}px`);
+        wrap.style.setProperty("--hist-dur", `${dur.toFixed(2)}s`);
+        wrap.classList.add("is-history-scroll");
+        return;
+      }
+
       const overflow = Math.ceil(inner.scrollWidth - wrap.clientWidth);
       if (overflow > 3) {
         wrap.style.setProperty("--marquee-dist", `${overflow + 14}px`);
@@ -2850,7 +2864,7 @@
       el.textContent = text || "";
       el.classList.remove("anim-in");
       void el.offsetWidth;
-      el.classList.add("anim-in");
+      if (!showHist) el.classList.add("anim-in");
       refreshBannerMarquee();
     }
 
