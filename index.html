@@ -2766,8 +2766,8 @@
       }
     });
 
-    // インフォメーション欄：実況後にHISTORY（最新順）へ切り替え、次の動きがあるまで維持
-    const INFO_TO_HISTORY_MS = 4500; // 実況からHISTORYへ切り替わるまでの時間（ミリ秒）
+    // インフォメーション欄：実況更新の4.5秒後にHISTORY（最新順）へ強制切替し、次の実況更新まで継続表示
+    const INFO_TO_HISTORY_MS = 4500;
     let latestStatusText = "サーバーに接続中…";
     let latestHistoryText = "";
     let infoShowHistory = false;
@@ -2781,9 +2781,25 @@
       }
     }
 
+    function refreshBannerMarquee() {
+      const wrap = document.getElementById("statusWrap");
+      if (!wrap) return;
+      const inner = wrap.querySelector(".marquee-inner");
+      if (!inner) return;
+      wrap.classList.remove("is-sliding");
+      void wrap.offsetWidth;
+      const overflow = Math.ceil(inner.scrollWidth - wrap.clientWidth);
+      if (overflow > 3) {
+        wrap.style.setProperty("--marquee-dist", `${overflow + 14}px`);
+        const dur = Math.max(5.5, Math.min(18, (overflow + 60) / 28));
+        wrap.style.setProperty("--marquee-dur", `${dur.toFixed(1)}s`);
+        wrap.classList.add("is-sliding");
+      }
+    }
+
     function renderInfoBanner() {
-      const showHist = infoShowHistory && Boolean(latestHistoryText);
-      const text = showHist ? latestHistoryText : latestStatusText;
+      const showHist = infoShowHistory;
+      const text = showHist ? (latestHistoryText || "—") : latestStatusText;
       const key = `${showHist ? "H" : "S"}:${text}`;
       if (key === lastRenderedBannerKey) return;
       lastRenderedBannerKey = key;
@@ -2798,15 +2814,13 @@
       el.classList.remove("anim-in");
       void el.offsetWidth;
       el.classList.add("anim-in");
-      refreshMarquees(wrap.parentElement);
+      refreshBannerMarquee();
     }
 
     function scheduleHistorySwitch() {
       clearInfoHistoryTimer();
-      if (!latestHistoryText) return;
       infoToHistoryTimer = setTimeout(() => {
         infoToHistoryTimer = null;
-        if (!latestHistoryText) return;
         infoShowHistory = true;
         renderInfoBanner();
       }, INFO_TO_HISTORY_MS);
@@ -2828,18 +2842,8 @@
         : "";
       if (nextHist === latestHistoryText) return;
       latestHistoryText = nextHist;
-      if (!nextHist) {
-        clearInfoHistoryTimer();
-        if (infoShowHistory) {
-          infoShowHistory = false;
-          renderInfoBanner();
-        }
-        return;
-      }
       if (infoShowHistory) {
         renderInfoBanner();
-      } else if (!infoToHistoryTimer) {
-        scheduleHistorySwitch();
       }
     }
 
