@@ -1001,7 +1001,7 @@ const game = {
   bingoNextNumsA: { sun: null, drop: null, leaf: null, flower: null },
   bingoNextNumsB: { sun: null, drop: null, leaf: null, flower: null },
   bingoCards: new Map(),
-  baccarat: { playerCards: [], bankerCards: [], playerHand: { rank: 1, name: "ワンペア", add: 0.1 }, bankerHand: { rank: 1, name: "ワンペア", add: 0.1 }, playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" },
+  balloon: { method1Done: track.balloon.method1, method2Done: track.balloon.method2, method1Cur: (rec && rec.balloon && rec.balloon.type === "B") ? game.balloon.stage : ((game.balloon.modeA && game.balloon.modeA.stage) || 1), method1Target: STEP_TARGETS.balloonStockStage },
   jpc: { active: false, stations: [], challengerNum: null, miniBets: new Map(), miniWinners: [], winnerStation: null, winnerName: "", winnerJpMult: 1 },
 　sansanJp: { active: false, subPhase: "INTRO", startedAt: 0, winnerReadyAt: 0, winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: SANSAN_JP_START, predeterminedWinnerId: null, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, pendingSpinDrops: null, playersState: {} },
   history: [], bets: new Map(), roundStepTrack: new Map(), roundMiniTotalBets: new Map(), roundJpcLogs: [],
