@@ -2128,6 +2128,84 @@
     </div>
   </div>
 
+  <div class="comp-modal" id="menuModal">
+    <div class="comp-box menu-box">
+      <div class="comp-title font-casino text-3d-gold" style="text-align:center;">MENU</div>
+      <div class="menu-tabs" id="menuTabs">
+        <button type="button" class="menu-tab-btn active" data-menu-tab="event"><span>👑</span><span>イベント</span></button>
+        <button type="button" class="menu-tab-btn" data-menu-tab="ranking"><span>🏆</span><span>ランキング</span></button>
+        <button type="button" class="menu-tab-btn" data-menu-tab="purchase"><span>🎫</span><span>購入情報</span></button>
+        <button type="button" class="menu-tab-btn" data-menu-tab="account"><span>👤</span><span>アカウント</span></button>
+        <button type="button" class="menu-tab-btn" data-menu-tab="settings"><span>⚙️</span><span>設定</span></button>
+      </div>
+
+      <div class="menu-tab-pane active" data-menu-pane="event">
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">👑 さんさんJACKPOT配当プール</div>
+          <div class="menu-info-val num-3d"><span data-roll="sansan_jp_pool">1,000</span></div>
+        </div>
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">接続モード</div>
+          <div style="font-size:0.95rem;font-weight:900;color:var(--neon);margin-top:4px;"><span id="modeBadge">接続中…</span></div>
+        </div>
+      </div>
+
+      <div class="menu-tab-pane" data-menu-pane="ranking">
+        <div class="menu-info-card">
+          <div class="menu-info-lbl" style="margin-bottom:8px;">プレイヤーランキング・戦績統計</div>
+          <div class="menu-action-row">
+            <button type="button" class="menu-action-btn" id="rankingBtn">🏆 ランキングを開く</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-tab-pane" data-menu-pane="purchase">
+        <div class="menu-ticket-grid">
+          <div class="menu-info-card" style="margin-bottom:0;">
+            <div class="menu-info-lbl">無償チケット</div>
+            <div class="menu-info-val num-3d" style="color:var(--neon);">🎫 <span data-roll="me_free_tickets">0</span></div>
+          </div>
+          <div class="menu-info-card" style="margin-bottom:0;">
+            <div class="menu-info-lbl">有償チケット</div>
+            <div class="menu-info-val num-3d">🎫 <span data-roll="me_paid_tickets">0</span></div>
+          </div>
+        </div>
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">合計チケット残高</div>
+          <div class="menu-info-val num-3d" style="font-size:1.18rem;">🎫 <span data-roll="me_tickets">0</span></div>
+        </div>
+        <div class="menu-action-row">
+          <button type="button" class="menu-action-btn" id="menuOpenShopBtn">＋ さんさんチケットを購入</button>
+        </div>
+      </div>
+
+      <div class="menu-tab-pane" data-menu-pane="account">
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">現在のプレイヤー名</div>
+          <div style="font-size:1.05rem;font-weight:900;margin-top:4px;" id="myNameChip">—</div>
+        </div>
+        <div class="menu-action-row">
+          <button type="button" class="menu-action-btn" id="accountBtn">⚙️ アカウント情報・ID共有</button>
+          <button type="button" class="menu-action-btn" id="menuMyStatsBtn">📊 自分の統計を見る</button>
+        </div>
+      </div>
+
+      <div class="menu-tab-pane" data-menu-pane="settings">
+        <div class="menu-info-card">
+          <div class="menu-info-lbl" style="margin-bottom:8px;">サウンド設定</div>
+          <div class="menu-action-row">
+            <button type="button" class="menu-action-btn" id="bgmBtn">🎵 BGM:ON</button>
+            <button type="button" class="menu-action-btn" id="soundBtn">🔊 SE:ON</button>
+            <button type="button" class="menu-action-btn" id="mixerBtn">🎚️ 音量ミキサー</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;text-align:center;">
+        <button type="button" class="btn-small" id="closeMenuBtn" style="padding:7px 24px;font-size:0.86rem;">閉じる</button>
+      </div>
+    </div>
+  </div>
   <div class="comp-modal" id="accountModal">
     <div class="comp-box">
       <div class="comp-title font-casino text-3d-gold">設定</div>
