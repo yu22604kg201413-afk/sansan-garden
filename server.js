@@ -1570,7 +1570,7 @@ function lockBetsForRoundStart() {
       }
     }
   }
-  if (totalIn > 0) { recordPoStat(totalIn, 0); addSansanJpContribution(totalIn); persistActiveRound(serializeActiveRound()); scheduleSaveAll(); }
+  if (totalIn > 0) { recordPoStat(totalIn, 0); addSansanJpContribution(totalIn); saveAllDataNow(); }
 }
 function onPocketLanded(isOuter, idx) {
   game.phase = "COLLECTING"; game.pendingHit = { isOuter, idx }; ball.lockAge = 0; sendSfx("pocket_lock");
