@@ -547,8 +547,20 @@ function assignStationToPlayer(playerId) {
   if (freeSeats.length > 0) { const picked = freeSeats[Math.floor(Math.random() * freeSeats.length)]; stationSeats.set(picked, playerId); return picked; }
   return Math.floor(Math.random() * 10) + 1;
 }
+function hasActiveRoundSeat(pid) {
+  if (!pid) return false;
+  const rec = game.bets.get(pid);
+  if (rec && (rec.balloon || rec.bingo || rec.tower || rec.baccarat)) return true;
+  if (game.jpc && game.jpc.active) {
+    if (game.jpc.miniBets.has(pid)) return true;
+    if (game.jpc.stations.some((s) => s.ownerId === pid)) return true;
+  }
+  if (game.sansanJp && game.sansanJp.active && game.sansanJp.playersState && game.sansanJp.playersState[pid]) return true;
+  return false;
+}
 function releaseStationIfDisconnected(playerId) {
   for (const c of wss.clients) if (c.readyState === 1 && c.playerId === playerId) return;
+  if (hasActiveRoundSeat(playerId)) return;
   for (const [stNo, pid] of stationSeats.entries()) if (pid === playerId) stationSeats.delete(stNo);
 }
 function restorePlayersFromObject(raw) {
