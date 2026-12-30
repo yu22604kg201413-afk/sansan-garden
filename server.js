@@ -2285,6 +2285,10 @@ wss.on("connection", (ws, req) => {
         ws.send(JSON.stringify({ type: "notice", text: "このアイテムは現在使用できません" }));
         return;
       }
+      if (def.effect && def.effect.cloverBuff && player.activeCloverBuff) {
+        ws.send(JSON.stringify({ type: "notice", text: "すでに幸せのクローバーの効果が発動中です" }));
+        return;
+      }
       player.items[itemId] = curQty - 1;
       if (player.items[itemId] <= 0) delete player.items[itemId];
       const logs = [];
@@ -2295,11 +2299,70 @@ wss.on("connection", (ws, req) => {
         player.tickets = player.ticketsFree + player.ticketsPaid;
         logs.push(`無償チケット +${def.effect.ticketsFree.toLocaleString()}`);
       }
+      if (def.effect && def.effect.cloverBuff) {
+        player.activeCloverBuff = true;
+        logs.push("次の通常ゲーム配当2倍（上限+200枚）");
+      }
       scheduleSaveAll(); syncPlayerClients(player.id);
       ws.send(JSON.stringify({ type: "notice", text: `${def.name} を使用しました（${logs.join(" / ")}）` }));
       ws.send(JSON.stringify({ type: "sfx", name: "special" }));
       return;
     }
+    if (msg.type === "claimMission") {
+      ensurePlayerMissions(player);
+      const missionId = String(msg.missionId || "");
+      const def = MISSION_DEFS.find((m) => m.id === missionId);
+      if (!def) return;
+      const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
+      if (prog < def.target || player.missions.claimed[def.id]) {
+        syncPlayerClients(player.id);
+        return;
+      }
+      player.missions.claimed[def.id] = true;
+      const rewardTexts = [];
+      if (def.rewards.exp) {
+        addPlayerExp(player, def.rewards.exp);
+        rewardTexts.push(`${def.rewards.exp} EXP`);
+      }
+      if (Array.isArray(def.rewards.items)) {
+        if (!player.items || typeof player.items !== "object") player.items = {};
+        for (const it of def.rewards.items) {
+          player.items[it.itemId] = Math.max(0, Math.floor(Number(player.items[it.itemId]) || 0)) + it.amount;
+          const idef = ITEM_DEFS[it.itemId];
+          rewardTexts.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
+        }
+      }
+      scheduleSaveAll(); syncPlayerClients(player.id);
+      ws.send(JSON.stringify({ type: "notice", text: `ミッション報酬を獲得：${rewardTexts.join(" ＆ ")}` }));
+      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+      return;
+    }
+    if (msg.type === "claimAllMissions") {
+      ensurePlayerMissions(player);
+      const cat = String(msg.category || "");
+      let claimedCount = 0;
+      for (const def of MISSION_DEFS) {
+        if (cat && def.category !== cat) continue;
+        const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
+        if (prog < def.target || player.missions.claimed[def.id]) continue;
+        player.missions.claimed[def.id] = true;
+        claimedCount += 1;
+        if (def.rewards.exp) addPlayerExp(player, def.rewards.exp);
+        if (Array.isArray(def.rewards.items)) {
+          if (!player.items || typeof player.items !== "object") player.items = {};
+          for (const it of def.rewards.items) {
+            player.items[it.itemId] = Math.max(0, Math.floor(Number(player.items[it.itemId]) || 0)) + it.amount;
+          }
+        }
+      }
+      if (claimedCount > 0) {
+        scheduleSaveAll(); syncPlayerClients(player.id);
+        ws.send(JSON.stringify({ type: "notice", text: `達成済みミッション ${claimedCount} 件の報酬をまとめて受け取りました！` }));
+        ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+      }
+      return;
+    }
+      
   });
 });
 
