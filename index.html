@@ -2758,6 +2758,7 @@
       bgmPlayer.stop(); setConfetti(false);
       setHistoryBanner([]);
       setStatusMessage("接続が切れました（再読み込みしてください）");
+      clearInfoHistoryTimer();
       showServerDownModal("サーバーとの接続が切れました。");
     });
     ws.addEventListener("error", () => {
