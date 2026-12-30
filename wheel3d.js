@@ -986,9 +986,9 @@
     const hubTex = getPocketTexture({ bg: "rgba(0,0,0,0)", label: isSansanInner ? "🌻" : isRevivalInner ? "🔥" : isJpcInner ? "👑" : isInnerActive ? "🌈" : "🌻", noGloss: true });
     if (hubEmblemMesh.material.map !== hubTex) { hubEmblemMesh.material.map = hubTex; hubEmblemMesh.material.needsUpdate = true; }
 
-    outerGateMat.color.setHex(cf > 0.1 ? 0xffffff : 0xf6c453);
-    outerGateMat.opacity = 0.35 + cf * 0.65 + slowPulse * 0.12;
-    innerGateMat.opacity = isInnerActive ? (0.45 + cf * 0.55 + slowPulse * 0.15) : 0.0;
+    outerGateMat.color.setHex(cf > 0.1 ? 0xfff0b8 : 0xf6c453);
+    outerGateMat.opacity = Math.min(0.68, 0.30 + cf * 0.45 + slowPulse * 0.10);
+    innerGateMat.opacity = isInnerActive ? Math.min(0.72, 0.38 + cf * 0.40 + slowPulse * 0.12) : 0.0;
 
     const targetShutter = isInnerActive ? 0.0 : 0.52;
     innerShutter.material.opacity += (targetShutter - innerShutter.material.opacity) * 0.12;
