@@ -1585,7 +1585,7 @@ function stepPhysics(dt) {
     const pvx = -omega * (nearestPos.y - CY), pvy = omega * (nearestPos.x - CX), relSpeed = Math.hypot(ball.vx - pvx, ball.vy - pvy);
     if (nearestDist < pocketR * 1.25) {
       const canDrop = !inStickPhase && (relSpeed < 2.8 || (ball.age > ball.stickDuration + 0.8 && relSpeed < 4.0));
-      if (!canDrop && nearestDist > pocketR * 0.35) { const lx = (ball.x - nearestPos.x) / (nearestDist || 0.001), ly = (ball.y - nearestPos.y) / (nearestDist || 0.001), kick = (0.34 + Math.random() * 0.18) * stepScale; ball.vx += lx * kick - ly * 0.10 * stepScale; ball.vy += ly * kick + lx * 0.10 * stepScale; const now = Date.now(); if (now - ball.lastRimSound > 130) { sendSfx("rim"); rimFlashes.push({ x: nearestPos.x, y: nearestPos.y, alpha: 0.9 }); if (rimFlashes.length > 6) rimFlashes.shift(); ball.lastRimSound = now; } }
+      if (!canDrop && nearestDist > pocketR * 0.35) { const lx = (ball.x - nearestPos.x) / (nearestDist || 0.001), ly = (ball.y - nearestPos.y) / (nearestDist || 0.001), kick = (0.34 + Math.random() * 0.18) * stepScale; ball.vx += lx * kick - ly * 0.10 * stepScale; ball.vy += ly * kick + lx * 0.10 * stepScale; const now = Date.now(); if (now - ball.lastRimSound > 130) { sendSfx("rim"); rimFlashes.push({ x: nearestPos.x, y: nearestPos.y, alpha: 0.35 }); if (rimFlashes.length > 6) rimFlashes.shift(); ball.lastRimSound = now; } }
       else if (canDrop) { ball.vx += (nearestPos.x - ball.x) * 0.10 * stepScale; ball.vy += (nearestPos.y - ball.y) * 0.10 * stepScale; }
     }
     ball.x += ball.vx * stepScale; ball.y += ball.vy * stepScale;
