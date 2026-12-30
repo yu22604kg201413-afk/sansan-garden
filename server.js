@@ -1481,10 +1481,11 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     modeA.lastSlotEvents = slotEventsA;
     broadcast({ type: "balloonASlotBatch", seq: modeA.slotSeq, events: slotEventsA });
   }
-  if (modeA.stage > prevStageA && modeA.stage >= STEP_TARGETS.balloonStockStage) {
+  if (modeA.stage >= STEP_TARGETS.balloonStockStage) {
     for (const rec of game.bets.values()) {
-      if (rec.balloon && rec.balloon.type === "A") {
-        grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達");
+      if (rec.balloon && (rec.balloon.type || "A") === "A") {
+        const bBet = Math.max(0, Math.floor(Number(rec.balloon.bet) || 0));
+        if (bBet > 0) grantGameJpStep(rec.id, "balloon", "method1", bBet, 1.0, "🎈St.7到達");
       }
     }
   }
