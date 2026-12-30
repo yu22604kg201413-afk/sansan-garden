@@ -1427,32 +1427,67 @@
         }
       }
     }
- 　/* ===== 抽選機を画角そのままで上へ移動＋下部インフォメーション全幅化 ===== */
+ 　/* ===== 抽選機とインフォメーション・HUDを物理分離（被り防止） ===== */
     .wheel-wrap {
-      --wheel-info-space: clamp(26px, 10cqh, 42px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0;
+      padding: 0;
       overflow: hidden;
+      container-type: size;
+      container-name: wheel;
     }
-    .wheel-wrap .canvas-holder {
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      transform: translateY(calc(-1 * var(--wheel-info-space)));
-    }
+    .wheel-wrap::before,
     .wheel-wrap::after {
-      height: calc(var(--wheel-info-space) + 8px);
-      max-height: none;
-      background: linear-gradient(0deg, #05090d 78%, rgba(5, 9, 13, 0) 100%);
+      display: none;
     }
+
+    /* 抽選機本体：インフォメーション枠より上の空き領域だけに収める */
+    .wheel-wrap .canvas-holder {
+      position: relative;
+      inset: auto;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      height: auto;
+      transform: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .wheel-wrap canvas#wheelCanvas,
+    .wheel-wrap canvas#wheelCanvas3D {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      border-radius: 14px;
+    }
+
+    /* PC・縦長枠：HUDも抽選機の外側（上段）へ出して上部被りも防止 */
+    .wheel-wrap .wheel-hud {
+      position: relative;
+      top: auto;
+      left: auto;
+      right: auto;
+      flex: 0 0 auto;
+      margin: clamp(4px, 1.5cqmin, 8px) clamp(4px, 1.5cqmin, 8px) clamp(2px, 0.8cqmin, 4px);
+      z-index: 5;
+    }
+
+    /* インフォメーション枠：独立した最下段（全幅） */
     .wheel-wrap .status-banner {
+      position: relative;
+      left: auto;
+      right: auto;
+      bottom: auto;
+      flex: 0 0 auto;
       z-index: 6;
-      left: clamp(4px, 1.5cqmin, 9px);
-      right: clamp(4px, 1.5cqmin, 9px);
-      bottom: clamp(2px, 0.8cqh, 4px);
-      width: auto;
+      width: calc(100% - clamp(8px, 3cqmin, 16px));
       max-width: none;
-      min-height: clamp(21px, calc(var(--wheel-info-space) - 6px), 35px);
-      max-height: calc(var(--wheel-info-space) - 2px);
-      padding: clamp(2px, 0.7cqh, 5px) clamp(6px, 2cqw, 12px);
+      min-height: clamp(24px, 9cqh, 38px);
+      max-height: none;
+      margin: clamp(2px, 0.8cqh, 4px) auto clamp(4px, 1.2cqh, 6px);
+      padding: clamp(3px, 0.9cqh, 6px) clamp(8px, 2cqw, 12px);
       justify-content: center;
       flex-wrap: nowrap;
     }
@@ -1463,19 +1498,36 @@
       font-size: clamp(0.62rem, 2.5cqmin, 0.88rem);
       line-height: 1.2;
     }
+
+    /* 横長枠（スマホ縦画面の上段など）：HUDは左右の上隅へ退避し、下段インフォは全幅で独立 */
     @container wheel (min-aspect-ratio: 6/5) {
+      .wheel-wrap .wheel-hud {
+        position: absolute;
+        top: clamp(4px, 1.6cqmin, 8px);
+        left: clamp(4px, 1.6cqmin, 8px);
+        right: clamp(4px, 1.6cqmin, 8px);
+        margin: 0;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0;
+      }
       .wheel-wrap .status-banner {
-        left: clamp(4px, 1.5cqmin, 9px);
-        right: clamp(4px, 1.5cqmin, 9px);
-        width: auto;
+        position: relative;
+        left: auto;
+        right: auto;
+        bottom: auto;
+        width: calc(100% - clamp(8px, 2.4cqmin, 14px));
         max-width: none;
+        min-height: clamp(22px, 10cqh, 34px);
+        margin: 2px auto clamp(3px, 1cqh, 5px);
+        padding: clamp(2px, 0.8cqh, 5px) clamp(6px, 2cqw, 10px);
         justify-content: center;
       }
       .wheel-wrap .status-text-wrap {
         text-align: center;
       }
     }
-  </style>
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
