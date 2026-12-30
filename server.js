@@ -1768,7 +1768,7 @@ function finishRound(reasonText, returnMult = 0) {
     roundOut += pay;
     results.push({ id: pid, name: (pl && pl.name) || (rec && rec.name) || "プレイヤー", totalBet: grandBet, payout: pay + jpcAndMiniWin, returnBonus: sum.returnBonus, jpcPayout: jpcAndMiniWin });
   }
-  recordPoStat(0, roundOut); results.sort((a, b) => b.payout - a.payout); game.lastResults = results; game.phase = "RESULT"; game.countdown = RESULT_SEC; game.statusMessage = reasonText; persistActiveRound(null); sendSfx("finish"); syncAllPlayers(); scheduleSaveAll();
+  recordPoStat(0, roundOut); results.sort((a, b) => b.payout - a.payout); game.lastResults = results; game.phase = "RESULT"; game.countdown = RESULT_SEC; game.statusMessage = reasonText; sendSfx("finish"); syncAllPlayers(); saveAllDataNow();
 }
 function stepPhysics(dt) {
   outerAngle += OUTER_OMEGA * (dt * 60); innerAngle += INNER_OMEGA * (dt * 60);
