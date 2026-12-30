@@ -2939,20 +2939,6 @@
       }
     }
 
-    
-
-    function setHistoryBanner(historyArr) {
-      const nextHist = Array.isArray(historyArr) && historyArr.length ? historyArr.join(" ") : "";
-      if (nextHist === latestHistoryText) return;
-      latestHistoryText = nextHist;
-      if (!nextHist && infoShowHistory) {
-        infoShowHistory = false;
-        renderInfoBanner();
-      } else if (infoShowHistory) {
-        renderInfoBanner();
-      }
-      if (nextHist && !infoSwapTimer) restartInfoSwapTimer();
-    }
 
     // SANSAN JACKPOT 5リール描画
     const SJP_STEP_LABELS = ["STEP 1", "STEP 2", "STEP 3", "REACH", "GOAL"];
