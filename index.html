@@ -3214,7 +3214,6 @@
       setRollTarget("sansan_jp_pool", st.sansanJpPool || 1000, 0);
       setStatusMessage(st.statusMessage);
       setHistoryBanner(st.history);
-      setStatusMessage(st.statusMessage);
       document.getElementById("bonusTag").style.display = st.bonusMult > 1.0 ? "inline-block" : "none";
       const ssTag = document.getElementById("sansanTag");
       if (st.sansanActive) { ssTag.textContent = `SANSAN ${st.sansanEndCount || 0}/6`; ssTag.style.display = "inline-block"; }
