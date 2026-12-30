@@ -294,7 +294,7 @@ const JP_STEP_CONDITIONS = {
   baccarat: "⭐【方法1】13回更新(D:31球)で+1 ／ 【方法2】ファイブ成立orフォー以上勝利(D:両フル以上引分)で+1（各1回/R）",
 };
 const JP_STEP_DETAIL = {
-  balloon:  { method1: "ステージ7到達で +1", method2: "JPバルーン破壊で +1" },
+  balloon:  { method1: "ステージ7到達で +1", method2: "A:SLOTでJP STEP / B:JPバルーン破壊で +1" },
   bingo:    { method1: "FREE含み16(A)/20(B)マス開放で +1", method2: "⭐2個両方開放＆1(A)/2(B)LINE以上で +1" },
   tower:    { method1: "1色:8段到達 / ペア:2色合計13段で +1", method2: "1色:外周単色3連続 / ペア:直撃1段で +1" },
   baccarat: { method1: "P/B:13回更新 / D:31球到達で +1", method2: "P/B:ファイブ成立 or フォー以上勝利 / D:ファイブ or 両フル以上DRAWで +1" },
