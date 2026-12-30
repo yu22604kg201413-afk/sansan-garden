@@ -3926,6 +3926,7 @@
         if (uidText) uidText.textContent = me.userId || "—";
         updateNameLockUI();
         updateBulkBar();
+        if (typeof renderInboxAndItems === "function") renderInboxAndItems();
       } else if (msg.type === "userIdResult") {
         const msgEl = document.getElementById("uidMsg");
         if (msg.ok) {
