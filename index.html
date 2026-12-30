@@ -1539,6 +1539,203 @@
         text-align: center;
       }
     }
+
+    /* ===== ベットタイム専用：アニメーション付き遊び方ガイド ===== */
+    @keyframes howtoSlideIn {
+      0% { opacity: 0; transform: translateX(18px) scale(0.97); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes howtoPop {
+      0%, 60% { transform: scale(1) translateY(0); opacity: 1; }
+      78% { transform: scale(1.24) translateY(-4px); opacity: 1; filter: brightness(1.45); }
+      92% { transform: scale(0.55); opacity: 0.2; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes howtoRing {
+      0%, 62% { transform: scale(0.4); opacity: 0; }
+      76% { transform: scale(1.25); opacity: 0.95; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    @keyframes howtoCellLit {
+      0%, 25% { background: rgba(255,255,255,0.1); border-color: rgba(216,178,94,0.35); }
+      45%, 85% { background: linear-gradient(180deg,#ffe58f,#c98d1b); border-color: #fffbe6; box-shadow: 0 0 8px rgba(255,224,102,0.8); }
+      100% { background: rgba(255,255,255,0.1); border-color: rgba(216,178,94,0.35); }
+    }
+    @keyframes howtoBeam {
+      0%, 42% { transform: scaleX(0); opacity: 0; }
+      55%, 85% { transform: scaleX(1); opacity: 1; }
+      100% { transform: scaleX(1); opacity: 0; }
+    }
+    @keyframes howtoStack {
+      0%, 15% { opacity: 0; transform: translateY(-10px) scale(0.9); }
+      35%, 85% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(0) scale(0.95); }
+    }
+    @keyframes howtoCardFlow {
+      0% { transform: translateX(10px); opacity: 0.3; }
+      25%, 80% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(-8px); opacity: 0.3; }
+    }
+
+    .howto-guide {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      border-radius: 13px;
+      border: 1.5px solid rgba(216, 178, 94, 0.45);
+      background:
+        radial-gradient(circle at 50% 18%, rgba(57, 217, 163, 0.14), transparent 58%),
+        linear-gradient(180deg, rgba(16, 32, 36, 0.9), rgba(7, 13, 16, 0.96));
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+    }
+    .howto-top {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .howto-kicker {
+      font-size: 0.68rem;
+      font-weight: 900;
+      color: var(--neon);
+      letter-spacing: 0.08em;
+      background: rgba(57, 217, 163, 0.14);
+      border: 1px solid rgba(57, 217, 163, 0.45);
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+    .howto-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .howto-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .howto-dot.active {
+      width: 18px;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(246, 196, 83, 0.75);
+    }
+    .howto-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      animation: howtoSlideIn 0.38s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .howto-stage {
+      flex: 0 0 auto;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      position: relative;
+    }
+    .howto-title {
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: #fff3c4;
+      line-height: 1.25;
+    }
+    .howto-desc {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #d6ebe6;
+      line-height: 1.38;
+      max-width: 96%;
+    }
+    .howto-foot {
+      flex: 0 0 auto;
+      font-size: 0.64rem;
+      font-weight: 800;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* 各ゲームのミニアニメーションパーツ */
+    .ht-pop-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .ht-balloon { display: inline-block; width: 22px; height: 28px; border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 32% 28%, #fff, #f39c12 45%, #8a4b08); box-shadow: 0 3px 8px rgba(0,0,0,0.5); animation: howtoPop 2.4s ease-in-out infinite; }
+    .ht-balloon.b2 { background: radial-gradient(circle at 32% 28%, #fff, #3498db 45%, #124066); animation-delay: 0.35s; }
+    .ht-balloon.b3 { background: radial-gradient(circle at 32% 28%, #fff, #ff9f43 45%, #a84300); animation-delay: 0.7s; }
+    .ht-ring { position: absolute; width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ffe066; pointer-events: none; animation: howtoRing 2.4s ease-out infinite; }
+    .ht-pill { padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 900; border: 1px solid rgba(246,196,83,0.6); background: rgba(46,32,9,0.85); color: #ffe89e; }
+    .ht-pill.neon { border-color: var(--neon); background: rgba(14,48,40,0.85); color: #b9ffea; }
+    .ht-bingo-mini { position: relative; display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
+    .ht-bcell { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(216,178,94,0.45); background: rgba(255,255,255,0.08); font-size: 0.52rem; font-weight: 900; display: flex; align-items: center; justify-content: center; color: #191103; }
+    .ht-bcell.free { background: linear-gradient(180deg,#27a176,#145e45); color: #fff; border-color: #82e0aa; }
+    .ht-bcell.lit1 { animation: howtoCellLit 2.6s ease-in-out infinite; }
+    .ht-bcell.lit2 { animation: howtoCellLit 2.6s ease-in-out 0.35s infinite; }
+    .ht-beam { position: absolute; top: 50%; left: -3px; right: -3px; height: 4px; margin-top: -2px; border-radius: 999px; background: #fff3b0; box-shadow: 0 0 10px #ffe066; transform-origin: left center; animation: howtoBeam 2.6s ease-in-out infinite; }
+    .ht-tower-mini { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; }
+    .ht-tblock { height: 8px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.65); background: linear-gradient(90deg,#f39c12,#ffe066); animation: howtoStack 2.5s ease-in-out infinite; }
+    .ht-tblock.t1 { width: 46px; animation-delay: 0s; }
+    .ht-tblock.t2 { width: 38px; animation-delay: 0.25s; }
+    .ht-tblock.t3 { width: 30px; animation-delay: 0.5s; }
+    .ht-tblock.t4 { width: 22px; animation-delay: 0.75s; background: linear-gradient(90deg,#39d9a3,#fff3b0); }
+    .ht-cards-mini { display: inline-flex; align-items: center; gap: 3px; }
+    .ht-card { width: 20px; height: 24px; border-radius: 4px; border: 1px solid rgba(216,178,94,0.6); background: #14282c; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; animation: howtoCardFlow 2.2s ease-in-out infinite; }
+    .ht-card:nth-child(2) { animation-delay: 0.18s; }
+    .ht-card:nth-child(3) { animation-delay: 0.36s; }
+
+    /* バカラ用コンパクト横長モード */
+    .howto-guide.compact {
+      flex: 0 0 auto;
+      padding: 5px 8px;
+      gap: 3px;
+    }
+    .howto-guide.compact .howto-body {
+      flex-direction: row;
+      justify-content: flex-start;
+      text-align: left;
+      gap: 8px;
+    }
+    .howto-guide.compact .howto-stage {
+      min-height: 28px;
+      transform: scale(0.86);
+      transform-origin: left center;
+    }
+    .howto-guide.compact .howto-text-col {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .howto-guide.compact .howto-title { font-size: 0.74rem; }
+    .howto-guide.compact .howto-desc { font-size: 0.66rem; max-width: 100%; line-height: 1.25; }
+    .howto-guide.compact .howto-foot { display: none; }
+
+    /* スマホ縦・横の省スペース最適化 */
+    @media (orientation: portrait), (orientation: landscape) and (max-height: 520px) {
+      .howto-guide { padding: 5px 7px; gap: 3px; border-radius: 10px; }
+      .howto-kicker { font-size: 0.56rem; padding: 0 6px; }
+      .howto-dot { width: 5px; height: 5px; }
+      .howto-dot.active { width: 13px; }
+      .howto-body { gap: 3px; }
+      .howto-stage { min-height: 30px; transform: scale(0.85); }
+      .howto-title { font-size: 0.74rem; }
+      .howto-desc { font-size: 0.64rem; line-height: 1.26; }
+      .howto-foot { font-size: 0.54rem; }
+      .howto-guide.compact { padding: 3px 6px; }
+      .howto-guide.compact .howto-title { font-size: 0.66rem; }
+      .howto-guide.compact .howto-desc { font-size: 0.58rem; }
+    }
+  </style>
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
