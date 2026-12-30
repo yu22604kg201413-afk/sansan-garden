@@ -4666,6 +4666,32 @@
       });
     });
 
+    // メニューモーダル制御
+    const menuModal = document.getElementById("menuModal");
+    function setMenuTab(tabName) {
+      document.querySelectorAll("#menuTabs .menu-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.menuTab === tabName);
+      });
+      document.querySelectorAll("#menuModal .menu-tab-pane").forEach((p) => {
+        p.classList.toggle("active", p.dataset.menuPane === tabName);
+      });
+    }
+    document.getElementById("menuBtn").addEventListener("click", () => {
+      document.getElementById("mixerPanel").classList.remove("open");
+      document.getElementById("playersPanel").classList.remove("open");
+      syncRollDomValues();
+      menuModal.classList.add("show");
+    });
+    document.getElementById("closeMenuBtn").addEventListener("click", () => menuModal.classList.remove("show"));
+    menuModal.addEventListener("click", (e) => { if (e.target === menuModal) menuModal.classList.remove("show"); });
+    document.getElementById("menuTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".menu-tab-btn");
+      if (!btn) return;
+      setMenuTab(btn.dataset.menuTab);
+    });
+    document.getElementById("menuOpenShopBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openShopModal(); });
+    document.getElementById("menuMyStatsBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openStatsModal("", false); });
+
     requestAnimationFrame(drawWheel);
   </script>
 </body>
