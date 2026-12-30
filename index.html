@@ -3222,7 +3222,7 @@
           `;
         } else {
           const spBg = allProg.bingo || {}, openedCount = card ? card.cells.filter((c) => c.opened).length : 1, bgM1Target = gType === "B" ? targets.bingoStockCellsB : targets.bingoStockCellsA;
-          const { reachCells, reachNums, unopenedNums } = analyzeBingoCard(card), nextNums = st.bingoNextNums || {}, nextNumSet = new Set(SUITS.map((s) => nextNums[s]).filter((n) => n !== null && n !== undefined));
+          const { reachCells, reachNums, unopenedNums } = analyzeBingoCard(card), nextNums = (gType === "B" ? st.bingoNextNumsB : st.bingoNextNumsA) || st.bingoNextNums || {}, nextNumSet = new Set(SUITS.map((s) => nextNums[s]).filter((n) => n !== null && n !== undefined));
           html = `
             <div class="pane-head"><span class="font-casino">BINGO 25 · ${lines}L</span><span>Type ${gType}</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="bingo_pay"></span></span></div>
         ${renderStepPathsHtml(details.bingo, Boolean(spBg.method1Done), `${openedCount}/${bgM1Target}`, Boolean(spBg.method2Done), `${lines}L`)}
