@@ -828,6 +828,153 @@
         font-size: 0.76rem;
       }
     }
+  /* ===== 抽選機HUD・インフォメーション：比率連動サイズ＆画角回避レイアウト ===== */
+    .layout {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .wheel-wrap {
+      container-type: size;
+      container-name: wheel;
+    }
+    .wheel-wrap::before {
+      height: 20%;
+      max-height: 108px;
+      background: linear-gradient(180deg, rgba(4,7,10,0.74) 0%, transparent 100%);
+    }
+    .wheel-wrap::after {
+      height: 16%;
+      max-height: 72px;
+      background: linear-gradient(0deg, rgba(4,7,10,0.78) 0%, transparent 100%);
+    }
+
+    /* HUD本体（枠サイズに比例して縮小拡大） */
+    .wheel-hud {
+      top: clamp(4px, 1.8cqmin, 10px);
+      left: clamp(4px, 1.8cqmin, 10px);
+      right: clamp(4px, 1.8cqmin, 10px);
+      gap: clamp(3px, 1.2cqmin, 6px);
+    }
+    .hud-row-hero {
+      grid-template-columns: 0.72fr 1.28fr;
+      gap: clamp(3px, 1.2cqmin, 6px);
+    }
+    .hud-row-pair {
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(3px, 1.2cqmin, 6px);
+    }
+    .hud-card {
+      border-radius: clamp(7px, 2.4cqmin, 12px);
+      padding: clamp(2px, 1cqmin, 6px) clamp(5px, 2.2cqmin, 11px);
+    }
+    .hud-card.ball-card {
+      padding: clamp(2px, 1cqmin, 5px) clamp(4px, 1.8cqmin, 8px);
+    }
+    .hud-card.ball-card .hud-lbl { font-size: clamp(0.46rem, 2.1cqmin, 0.66rem); }
+    .hud-card.ball-card .hud-val { font-size: clamp(0.74rem, 3.8cqmin, 1.12rem); line-height: 1.05; }
+    .hud-card.jp-card {
+      gap: 4px;
+      padding: clamp(3px, 1.2cqmin, 6px) clamp(6px, 2.4cqmin, 12px);
+    }
+    .hud-card.jp-card .hud-lbl { font-size: clamp(0.5rem, 2.4cqmin, 0.76rem); }
+    .hud-card.jp-card .hud-val { font-size: clamp(0.84rem, 4.8cqmin, 1.44rem); line-height: 1; }
+    .jp-step-mini {
+      font-size: clamp(0.44rem, 2.1cqmin, 0.66rem);
+      padding: 1px clamp(4px, 1.3cqmin, 6px);
+      line-height: 1.2;
+    }
+    .hud-card.pair-card {
+      gap: 4px;
+      padding: clamp(2px, 1cqmin, 5px) clamp(5px, 2.2cqmin, 11px);
+      border-radius: clamp(7px, 2.2cqmin, 10px);
+    }
+    .hud-card.pair-card .hud-lbl { font-size: clamp(0.48rem, 2.2cqmin, 0.72rem); }
+    .hud-card.pair-card .hud-val { font-size: clamp(0.74rem, 3.8cqmin, 1.12rem); line-height: 1.05; }
+
+    /* インフォメーション欄（枠サイズに比例して縮小拡大） */
+    .status-banner {
+      bottom: clamp(4px, 1.8cqmin, 10px);
+      left: clamp(4px, 1.8cqmin, 10px);
+      right: clamp(4px, 1.8cqmin, 10px);
+      min-height: clamp(24px, 8.5cqmin, 40px);
+      padding: clamp(3px, 1.2cqmin, 7px) clamp(6px, 2.4cqmin, 12px);
+      border-radius: clamp(8px, 2.4cqmin, 12px);
+      gap: clamp(4px, 1.4cqmin, 7px);
+    }
+    .status-text-inner {
+      font-size: clamp(0.62rem, 2.7cqmin, 0.88rem);
+      line-height: 1.2;
+    }
+    .bonus-tag,
+    .sansan-tag {
+      font-size: clamp(0.5rem, 2cqmin, 0.72rem);
+      padding: 1px clamp(5px, 1.6cqmin, 9px);
+    }
+
+    /* 横長枠（スマホ縦画面の上段など）：中央の円盤を避けて四隅へ自動配置 */
+    @container wheel (min-aspect-ratio: 6/5) {
+      .wheel-wrap::before,
+      .wheel-wrap::after {
+        opacity: 0.45;
+      }
+      .wheel-hud {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0;
+      }
+      .hud-row-hero {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(3px, 1.6cqh, 6px);
+        width: clamp(82px, 26cqw, 160px);
+      }
+      .hud-row-pair {
+        display: flex;
+        flex-direction: column;
+        gap: clamp(3px, 1.6cqh, 6px);
+        width: clamp(78px, 24cqw, 150px);
+      }
+      .hud-card.ball-card {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .hud-card.jp-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+      }
+      .hud-card.jp-card .hud-val { align-self: flex-end; }
+      .hud-card.pair-card {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 1px;
+      }
+      .hud-card.pair-card .hud-lbl { align-self: flex-start; }
+
+      /* インフォメーションを左下隅に退避（円盤下部と被らない） */
+      .status-banner {
+        left: clamp(4px, 1.6cqmin, 9px);
+        right: auto;
+        bottom: clamp(4px, 1.6cqmin, 9px);
+        width: clamp(106px, 30cqw, 220px);
+        max-width: 34cqw;
+        min-height: clamp(22px, 11cqh, 34px);
+        padding: clamp(2px, 1cqh, 5px) clamp(6px, 1.8cqw, 10px);
+        justify-content: flex-start;
+      }
+      .status-text-wrap {
+        text-align: left;
+      }
+    }
+
+    /* 高さが極端に低い枠：さらに省スペース化 */
+    @container wheel (max-height: 220px) {
+      .wheel-hud { gap: 2px; }
+      .hud-card { padding: 2px 5px; }
+      .jp-step-mini { padding: 0 4px; }
+      .status-banner { min-height: 22px; padding: 2px 6px; }
+    }
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
