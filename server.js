@@ -1173,7 +1173,7 @@ function buildSnapshot() {
     spTeasing: game.spTeasing, spRevealed: game.spRevealed, jpStepConditions: JP_STEP_CONDITIONS, jpStepDetail: JP_STEP_DETAIL, stepTargets: STEP_TARGETS,
     suitHits: game.suitHits, suitCombos: game.suitCombos, towerSuitStreaks: game.towerSuitStreaks, towerOddsMult: game.towerOddsMult, towerOddsUpSeq: game.towerOddsUpSeq, lastTowerOddsUp: game.lastTowerOddsUp, pairHits: game.pairHits,
     balloon: { stage: game.balloon.stage, levelUpSeq: game.balloon.levelUpSeq, popSeq: game.balloon.popSeq, lastPopEvents: game.balloon.lastPopEvents, totalRateA: game.balloon.totalRateA, totalRateB: game.balloon.totalRateB, poppedCount: game.balloon.poppedCount, current: game.balloon.current, next: game.balloon.next },
-    bingoNextNums: game.bingoNextNums, baccarat: game.baccarat,
+    bingoNextNums: game.bingoNextNumsA, bingoNextNumsA: game.bingoNextNumsA, bingoNextNumsB: game.bingoNextNumsB, baccarat: game.baccarat,
     jpc: { active: game.jpc.active, stations: game.jpc.stations.map((s) => ({ num: s.num, ownerId: s.ownerId, ownerName: s.ownerName, count: s.count, seated: Boolean(s.seated), eligible: Boolean(s.eligible), miniBetTotal: miniByStation[s.num] || 0 })), challengerNum: game.jpc.challengerNum, miniWinners: game.jpc.miniWinners, winnerStation: game.jpc.winnerStation, winnerName: game.jpc.winnerName, winnerJpMult: game.jpc.winnerJpMult },
     bonusMult: game.bonusMult, history: game.history, statusMessage: game.statusMessage, bets: betsList,
     roundJpcLogs: game.roundJpcLogs.map((l) => ({ ballCount: l.ballCount, winnerStation: l.winnerStation, winnerName: l.winnerName, jpMult: l.jpMult, miniWinnerCount: Object.keys(l.miniWins || {}).length })),
