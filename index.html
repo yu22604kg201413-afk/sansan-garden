@@ -3730,16 +3730,23 @@
           const clearBonusMedals = Math.floor(refBet * (ba.clearBonusRate || 0) * st.bonusMult);
           setRollTarget("ba_clear_bonus", clearBonusMedals, 0);
           const isHighClear = ba.stage >= 7;
+          const ctLeft = Math.max(0, Number(ba.chanceTimeLeft) || 0);
+          const isChance = ctLeft > 0;
+          const spPairHtml = ba.spPairId ? suitHtml(ba.spPairId) : "—";
           const slotBoxCls = balloonASlotPhase === "spinning" ? "spinning" : (balloonASlotPhase === "result" && balloonASlotData) ? `res-${balloonASlotData.kind}` : "";
           const slotInner = balloonASlotPhase === "spinning"
-            ? `<div class="ss-slot-reel-track"><div class="ss-slot-item">ハズレ</div><div class="ss-slot-item">${gemSvg("sun")} 太陽1個HIT！</div><div class="ss-slot-item">✨ ODDS UP！</div><div class="ss-slot-item">⭐ JP STEP GET!</div><div class="ss-slot-item">ハズレ</div><div class="ss-slot-item">${gemSvg("drop")} しずく1個HIT！</div></div>`
+            ? `<div class="ss-slot-reel-track"><div class="ss-slot-item">ハズレ</div><div class="ss-slot-item">${gemSvg("sun")} 太陽1個HIT！</div><div class="ss-slot-item">✨ ODDS UP！</div><div class="ss-slot-item">⚡ チャンスタイム+3</div><div class="ss-slot-item">⭐ JP STEP GET!</div><div class="ss-slot-item">ハズレ</div></div>`
             : (balloonASlotPhase === "result" && balloonASlotData)
               ? `<div class="ss-slot-result ${balloonASlotData.kind}">${balloonASlotData.suit ? gemSvg(balloonASlotData.suit) : ""}<span>${escapeHtml(balloonASlotData.label)}</span></div>`
-              : `<div class="ss-slot-idle">NO HITでスロット回転！</div>`;
+              : `<div class="ss-slot-idle">${isChance ? "NO HITでスロット2連！" : "NO HITでスロット回転！"}</div>`;
           const baDetail = { method1: "ステージ7到達で +1", method2: "SANSAN SLOTで JP STEP GET! で +1" };
           html = `
             <div class="pane-head"><span class="font-casino">STAGE ${ba.stage}</span><span>Type A</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="balloon_pay"></span></span></div>
             ${renderStepPathsHtml(baDetail, Boolean(spBl.method1Done), `${ba.stage}/${targets.balloonStockStage}`, Boolean(spBl.method2Done), "SLOT")}
+            <div class="ba-sp-strip ${isChance ? "is-chance" : ""}">
+              <span>SP 2色：${spPairHtml} で +3回</span>
+              <span class="ba-chance-pill num-3d">${isChance ? `⚡ HIT×2 残り${ctLeft}回` : "CHANCE 待機"}</span>
+            </div>
             <div class="balloon-wrap">
               ${showClearAAnim ? `<div class="lvup-float">STAGE CLEAR!!</div>` : ""}
               <div class="balloon-arena-4">
