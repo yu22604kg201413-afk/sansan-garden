@@ -2429,7 +2429,15 @@
       border: 1.5px solid var(--neon); color: #d8fff2;
       font-size: 0.8rem; font-weight: 900;
     }
-  </style>
+    .notice-bar { z-index: 10050; }
+    @media (max-width: 410px) {
+      .icon-sq-btn { width: 27px; height: 27px; }
+      .icon-sq-btn svg { width: 15px; height: 15px; }
+      .level-hud-btn { width: 56px; flex: 0 0 56px; padding: 2px 5px; }
+      .level-hud-top { font-size: 0.58rem; }
+      .balance-fixed { width: 76px; flex: 0 0 76px; padding: 0 4px !important; }
+      .balance-fixed .bal-num { font-size: 0.64rem; }
+    }
     
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
