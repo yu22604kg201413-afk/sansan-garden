@@ -985,6 +985,449 @@
       .jp-step-mini { padding: 0 4px; }
       .status-banner { min-height: 22px; padding: 2px 6px; }
     }
+
+    /* ===== 1画面収め・9:20横画面モード・条件交互・風船横並び ===== */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    /* JPステップ獲得条件（M1 ⇔ M2）を1行で交互表示 */
+    .step-paths {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      margin-bottom: 4px;
+    }
+    .step-paths .step-chip.step-m2 { display: none; }
+    body.step-show-m2 .step-paths .step-chip.step-m1 { display: none; }
+    body.step-show-m2 .step-paths .step-chip.step-m2 { display: flex; }
+    body:not(.step-show-m2) .step-paths .step-chip.step-m1 { display: flex; }
+    .step-chip.step-anim { animation: infoReveal 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+    /* バルーン：2個以上のときは横に2つまたは3つ並べる */
+    .balloon-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+      position: relative;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    .balloon-arena-5 {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding-top: 9px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+      align-items: stretch;
+    }
+    .balloon-col {
+      min-width: 0;
+      min-height: 0;
+      padding: 5px 3px 4px;
+      justify-content: space-between;
+      overflow: visible;
+    }
+    .balloon-col > div:not(.col-top-tag):not(.pop-burst-fx):not(.balloon-cluster) {
+      flex: 0 0 auto;
+      line-height: 1;
+    }
+    .balloon-cluster {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      gap: 1px;
+      overflow: hidden;
+    }
+    .balloon-cluster.cnt-1 {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .balloon-cluster.cnt-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .balloon-cluster.cnt-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .balloon-cluster.cnt-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+    }
+    .balloon-cluster.cnt-more {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+    }
+    .balloon-cluster .balloon-svg,
+    .balloon-cluster .balloon-svg.sm {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .balloon-cluster.cnt-1 .balloon-svg,
+    .balloon-cluster.cnt-1 .balloon-svg.sm {
+      max-width: 48px;
+      max-height: 66px;
+    }
+    .balloon-cluster.cnt-2 .balloon-svg,
+    .balloon-cluster.cnt-2 .balloon-svg.sm,
+    .balloon-cluster.cnt-4 .balloon-svg,
+    .balloon-cluster.cnt-4 .balloon-svg.sm {
+      max-width: 40px;
+      max-height: 54px;
+    }
+    .balloon-cluster.cnt-3 .balloon-svg,
+    .balloon-cluster.cnt-3 .balloon-svg.sm,
+    .balloon-cluster.cnt-more .balloon-svg,
+    .balloon-cluster.cnt-more .balloon-svg.sm {
+      max-width: 34px;
+      max-height: 46px;
+    }
+    .balloon-next-layer {
+      flex: 0 0 auto;
+      margin-top: 0;
+      padding: 4px 6px;
+    }
+
+    /* ビンゴ盤：枠内に収まる最大正方形を自動維持 */
+    .bingo-stage {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      max-height: none;
+      aspect-ratio: auto;
+      overflow: hidden;
+      container-type: size;
+      container-name: bingostage;
+    }
+    .bingo-board-wrap {
+      width: min(100cqw, 100cqh);
+      height: min(100cqw, 100cqh);
+      max-width: 100%;
+      max-height: 100%;
+      margin: auto;
+      aspect-ratio: 1 / 1;
+    }
+    .bingo-grid { gap: clamp(2px, 0.8cqmin, 4px); }
+    .bingo-cell {
+      border-radius: clamp(5px, 2cqmin, 9px);
+      font-size: clamp(0.62rem, 6.2cqmin, 1.35rem);
+    }
+    .bingo-cell.free { font-size: clamp(0.44rem, 3.6cqmin, 0.84rem); }
+    .bingo-star { font-size: clamp(0.46rem, 3cqmin, 0.78rem); top: 1px; right: 2px; }
+    .bingo-cell-tag { font-size: clamp(0.36rem, 2.2cqmin, 0.54rem); padding: 0 2px; top: 1px; left: 1px; }
+    .bingo-sub { margin-top: 1px; line-height: 0; }
+    .bingo-sub .gem-ico { width: clamp(9px, 4.6cqmin, 18px); height: clamp(9px, 4.6cqmin, 18px); }
+
+    /* 全ゲーム共通：スクロールせず1画面に収める土台 */
+    .bet-mask-box { flex: 1 1 auto; min-height: 0; padding: 8px; }
+    .tower-main-col { min-height: 0; overflow: hidden; }
+    .tower-visual-box { flex: 1 1 auto; min-height: 0; overflow: hidden; justify-content: flex-end; }
+    .tower-stack { flex: 1 1 auto; min-height: 0; max-width: 100%; justify-content: flex-start; }
+    .tower-stack .gem-ico.lg { width: clamp(12px, 2.6dvh, 22px); height: clamp(10px, 2.2dvh, 18px); }
+    .tower-block { max-width: 96%; }
+    .tower-base { width: 100%; max-width: 210px; flex: 0 0 auto; }
+    .bac-arena { flex: 1 1 auto; min-height: 0; margin-bottom: 0; }
+    .bac-side { min-height: 0; overflow: hidden; }
+    .bac-draw { flex: 0 0 auto; margin-top: 0; }
+    .odds-panel { min-height: 0; overflow: hidden; }
+    .jpc-grid { flex: 1 1 auto; min-height: 0; overflow: hidden; margin-bottom: 0; }
+    .jpc-st { min-height: 0; overflow: hidden; }
+    .top-bar::-webkit-scrollbar, header::-webkit-scrollbar { display: none; }
+
+    /* ===== 横画面モード（PC＋9:20スマホ横向きすべてに対応） ===== */
+    @media (orientation: landscape) {
+      .layout {
+        grid-template-columns: minmax(210px, min(37vw, 78dvh)) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: clamp(5px, 0.9vw, 12px);
+      }
+      .game-pane {
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 4px;
+      }
+      .split-with-odds {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(110px, 16vw, 172px);
+        gap: 6px;
+        align-items: stretch;
+      }
+      .split-with-odds > * { min-width: 0; min-height: 0; }
+      .odds-panel {
+        width: 100%;
+        height: 100%;
+        padding: 4px 5px;
+        gap: 2px;
+        justify-content: space-evenly;
+      }
+      .odds-title { font-size: 0.72rem; margin-bottom: 1px; line-height: 1.15; }
+      .odds-row { padding: 4px 6px; font-size: 0.8rem; border-width: 1.5px; }
+      .odds-medals { font-size: 0.88rem; }
+      .tower-main-col { gap: 4px; }
+      .tower-block { height: clamp(8px, 2.2dvh, 20px); font-size: 0.72rem; }
+      .tower-base { height: clamp(5px, 1.2dvh, 10px); }
+      .bac-arena { gap: 6px; margin-bottom: 4px; }
+      .bac-side { padding: 6px; gap: 4px; justify-content: space-between; }
+      .bac-draw { padding: 7px 12px; }
+      .jpc-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+        align-content: stretch;
+        gap: 5px;
+      }
+      .jpc-st {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 4px 3px;
+      }
+      .step-chip { padding: 3px 7px; font-size: 0.7rem; }
+      .tower-streak-strip { padding: 3px 7px; margin-bottom: 0; font-size: 0.7rem; }
+    }
+
+    /* スマホ（9:20等）を横向きにしたときの1画面コンパクト最適化 */
+    @media (orientation: landscape) and (max-height: 520px) {
+      body { padding: 3px 6px; }
+      header {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        padding: 2px 6px;
+        margin-bottom: 3px;
+        gap: 4px;
+        border-radius: 10px;
+      }
+      header::after { display: none; }
+      .brand { flex-wrap: nowrap; flex: 0 0 auto; gap: 4px; }
+      .brand-title { font-size: 0.82rem; }
+      .station-badge, .sjp-pool-badge { font-size: 0.64rem; padding: 1px 6px; }
+      .brand small { font-size: 0.56rem; }
+      .top-bar { flex-wrap: nowrap; flex: 0 0 auto; gap: 3px; }
+      .top-bar .badge, .top-bar .btn-small { padding: 2px 6px; font-size: 0.64rem; white-space: nowrap; }
+      .badge.medal-box, .badge.ticket-box { font-size: 0.7rem; padding: 1px 7px; white-space: nowrap; }
+      .medal-plus-btn { width: 17px; height: 17px; font-size: 0.78rem; }
+      .card { padding: 4px 5px; border-radius: 12px; }
+      .right-top-row { gap: 2px; margin-bottom: 3px; }
+      .tabs { gap: 4px; }
+      .tab-btn {
+        flex-direction: row;
+        gap: 3px;
+        padding: 2px 3px;
+        font-size: 0.68rem;
+        border-radius: 8px;
+        box-shadow: 0 2px 0 rgba(0,0,0,0.6);
+      }
+      .tab-bet-tag { font-size: 0.62rem; min-height: 0; }
+      .bulk-bet-bar { gap: 4px; }
+      .bulk-btn {
+        min-width: 0;
+        padding: 2px 4px;
+        font-size: 0.64rem;
+        border-radius: 7px;
+        box-shadow: 0 2px 0 rgba(0,0,0,0.6);
+      }
+      .game-pane { padding: 4px 6px; gap: 3px; border-radius: 10px; }
+      .pane-head { font-size: 0.74rem; margin-bottom: 0; gap: 4px; flex-wrap: nowrap; }
+      .pane-head > span.num-3d { font-size: 0.82rem !important; }
+      .type-btn { padding: 1px 6px; font-size: 0.64rem; }
+      .step-paths { margin-bottom: 0; }
+      .step-chip { padding: 1px 5px; font-size: 0.6rem; border-radius: 6px; }
+      .step-cat { font-size: 0.54rem; padding: 0 4px; }
+      .step-prog { font-size: 0.58rem; }
+      .balloon-wrap { gap: 3px; }
+      .balloon-arena-5 { padding-top: 7px; gap: 4px; }
+      .balloon-col { padding: 3px 2px 2px; border-radius: 8px; }
+      .col-top-tag { font-size: 0.5rem; padding: 0 4px; top: -6px; }
+      .balloon-prize { font-size: 0.64rem; }
+      .balloon-next-layer { padding: 2px 5px; border-radius: 7px; }
+      .next-layer-head { font-size: 0.58rem; margin-bottom: 2px; }
+      .next-layer-grid-5 { gap: 3px; }
+      .next-mini-cell { padding: 1px 2px; font-size: 0.56rem; border-radius: 5px; flex-direction: row; justify-content: center; gap: 3px; }
+      .next-mini-pay, .next-mini-pay.next-tag, .next-mini-pay.jp-tag { font-size: 0.58rem; }
+      .suit-next-bar { gap: 4px; margin-bottom: 0; }
+      .next-num-chip { padding: 1px 4px; border-radius: 6px; }
+      .next-num-val { font-size: 0.82rem; }
+      .tower-streak-strip { padding: 1px 5px; font-size: 0.58rem; flex-wrap: nowrap; overflow-x: auto; }
+      .st-chip { padding: 0 4px; font-size: 0.58rem; white-space: nowrap; }
+      .odds-boost-pill { padding: 0 5px; font-size: 0.56rem; white-space: nowrap; }
+      .tower-main-col { gap: 2px; }
+      .tower-visual-box { padding: 3px 5px; border-radius: 8px; }
+      .tower-info-top { top: 2px; left: 4px; right: 4px; font-size: 0.66rem; }
+      .tower-target-pill { font-size: 0.54rem; padding: 0 5px; }
+      .tower-stack { padding-top: 16px; gap: 1px; }
+      .tower-block { height: clamp(5px, 1.8dvh, 11px); font-size: 0.5rem; border-width: 1px; border-radius: 3px; }
+      .tower-base { height: 4px; margin-top: 1px; }
+      .suit-board, .pair-board { gap: 2px; flex: 0 0 auto; }
+      .tower-item { padding: 1px; border-radius: 6px; }
+      .tower-item .gem-ico.lg { width: 1.05em; height: 1.05em; }
+      .odds-panel { padding: 2px 3px; gap: 1px; border-radius: 8px; }
+      .odds-title { font-size: 0.56rem; margin-bottom: 0; }
+      .odds-row { padding: 1px 4px; font-size: 0.6rem; border-width: 1px; border-radius: 4px; }
+      .odds-medals { font-size: 0.66rem; }
+      .bac-arena { gap: 5px; margin-bottom: 0; }
+      .bac-side { padding: 3px 4px; gap: 2px; border-radius: 9px; }
+      .bac-side-title { font-size: 0.72rem; }
+      .poker-rail-wrap { padding: 2px 3px; gap: 1px; border-radius: 6px; }
+      .poker-card { height: clamp(20px, 7.2dvh, 30px); border-radius: 4px; }
+      .bac-hand { font-size: 0.66rem; }
+      .bac-pay { font-size: 0.92rem; line-height: 1; }
+      .bac-draw { padding: 3px 10px; font-size: 0.74rem; border-radius: 8px; }
+      .bac-draw .num-3d { font-size: 0.88rem !important; }
+      .bet-bar-new { flex-wrap: nowrap; margin-top: 0; padding-top: 3px; gap: 3px; }
+      .bet-cur-badge { padding: 2px 7px; font-size: 0.62rem; white-space: nowrap; flex: 0 0 auto; }
+      .add-bet-group { flex-wrap: nowrap; gap: 3px; min-width: 0; }
+      .add-bet-btn { min-width: 0; max-width: none; padding: 3px 4px; font-size: 0.68rem; border-width: 2px; box-shadow: 0 2px 0 #4d3004; white-space: nowrap; }
+      .cancel-btn { padding: 3px 7px; font-size: 0.64rem; white-space: nowrap; flex: 0 0 auto; }
+      .jpc-st { padding: 2px; gap: 1px; border-radius: 8px; }
+      .jpc-st > div { font-size: clamp(0.54rem, 2.2dvh, 0.76rem) !important; line-height: 1.1; max-width: 100%; }
+      .mini-status-box { padding: 3px 8px; font-size: 0.72rem; }
+    }
+
+    /* ===== 縦画面モード：抽選機の縦を少し狭く＋ゲーム画面をスクロールなしで1画面収め ===== */
+    @media (orientation: portrait) {
+      body { padding: 4px 5px; }
+      header {
+        padding: 3px 6px;
+        margin-bottom: 4px;
+        gap: 2px 4px;
+        border-radius: 10px;
+      }
+      .brand { gap: 4px; }
+      .brand-title { font-size: 0.88rem; }
+      .station-badge, .sjp-pool-badge { font-size: 0.66rem; padding: 1px 6px; }
+      .brand small { font-size: 0.58rem; }
+      .top-bar {
+        gap: 3px;
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+      }
+      .top-bar .badge, .top-bar .btn-small { padding: 2px 6px; font-size: 0.65rem; white-space: nowrap; flex: 0 0 auto; }
+      .badge.medal-box, .badge.ticket-box { font-size: 0.72rem; padding: 1px 7px; white-space: nowrap; flex: 0 0 auto; }
+      .medal-plus-btn { width: 18px; height: 18px; font-size: 0.8rem; }
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(168px, 34dvh) minmax(0, 1fr);
+        gap: 5px;
+      }
+      .card { padding: 5px; border-radius: 13px; }
+      .right-top-row { gap: 3px; margin-bottom: 3px; }
+      .tabs { gap: 4px; }
+      .tab-btn { padding: 4px 2px; font-size: 0.74rem; gap: 1px; border-radius: 9px; box-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+      .tab-bet-tag { font-size: 0.64rem; min-height: 11px; }
+      .bulk-bet-bar { gap: 4px; }
+      .bulk-btn { min-width: 0; padding: 3px 4px; font-size: 0.68rem; border-radius: 8px; box-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+      .game-pane {
+        overflow: hidden;
+        padding: 5px 6px;
+        gap: 4px;
+        justify-content: space-between;
+        border-radius: 11px;
+      }
+      .pane-head { font-size: 0.78rem; margin-bottom: 0; gap: 4px; flex-wrap: nowrap; }
+      .pane-head > span.num-3d { font-size: 0.86rem !important; }
+      .type-btn { padding: 2px 6px; font-size: 0.68rem; }
+      .step-paths { margin-bottom: 0; }
+      .step-chip { padding: 2px 6px; font-size: 0.62rem; }
+      .step-cat { font-size: 0.56rem; padding: 0 4px; }
+      .step-prog { font-size: 0.62rem; }
+      .balloon-wrap { gap: 4px; }
+      .balloon-arena-5 { padding-top: 8px; gap: 3px; }
+      .balloon-col { padding: 4px 2px 3px; border-radius: 9px; }
+      .col-top-tag { font-size: 0.5rem; padding: 0 4px; top: -7px; }
+      .balloon-prize { font-size: 0.66rem; }
+      .balloon-next-layer { padding: 3px 5px; border-radius: 8px; }
+      .next-layer-head { font-size: 0.6rem; margin-bottom: 2px; }
+      .next-layer-grid-5 { gap: 3px; }
+      .next-mini-cell { padding: 2px 1px; font-size: 0.56rem; border-radius: 6px; }
+      .next-mini-pay, .next-mini-pay.next-tag, .next-mini-pay.jp-tag { font-size: 0.6rem; }
+      .suit-next-bar { gap: 4px; margin-bottom: 0; }
+      .next-num-chip { padding: 2px 4px; border-radius: 7px; }
+      .next-num-val { font-size: 0.9rem; }
+      .split-with-odds {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(88px, 28vw);
+        gap: 5px;
+        align-items: stretch;
+        width: 100%;
+      }
+      .split-with-odds > * { min-width: 0; min-height: 0; }
+      .tower-streak-strip { padding: 2px 5px; margin-bottom: 0; font-size: 0.6rem; flex-wrap: nowrap; overflow-x: auto; }
+      .st-chip { padding: 1px 4px; font-size: 0.6rem; white-space: nowrap; }
+      .odds-boost-pill { padding: 1px 5px; font-size: 0.58rem; white-space: nowrap; }
+      .tower-main-col { gap: 3px; }
+      .tower-visual-box { padding: 4px 5px; border-radius: 9px; }
+      .tower-info-top { top: 3px; left: 5px; right: 5px; font-size: 0.72rem; gap: 3px; flex-wrap: nowrap; }
+      .tower-target-pill { font-size: 0.58rem; padding: 1px 5px; max-width: 64%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tower-stack { padding-top: 20px; gap: 2px; }
+      .tower-block { height: clamp(6px, 1.5dvh, 14px); font-size: 0.54rem; border-width: 1px; border-radius: 4px; }
+      .tower-base { height: 5px; margin-top: 1px; }
+      .suit-board, .pair-board { gap: 3px; flex: 0 0 auto; }
+      .tower-item { padding: 2px; border-radius: 7px; }
+      .tower-item .gem-ico.lg { width: 1.2em; height: 1.2em; }
+      .odds-panel { width: 100%; height: 100%; padding: 3px; gap: 2px; justify-content: space-evenly; border-radius: 9px; }
+      .odds-title { font-size: 0.6rem; margin-bottom: 0; line-height: 1.1; }
+      .odds-row { padding: 2px 4px; font-size: 0.62rem; border-width: 1px; border-radius: 5px; }
+      .odds-medals { font-size: 0.68rem; }
+      .bac-arena { gap: 5px; margin-bottom: 0; }
+      .bac-side { padding: 5px 4px; gap: 3px; justify-content: space-between; border-radius: 10px; }
+      .bac-side-title { font-size: 0.76rem; flex-wrap: wrap; gap: 2px; }
+      .poker-rail-wrap { padding: 3px 3px; gap: 2px; border-radius: 7px; }
+      .poker-track { gap: 2px; }
+      .poker-card { height: clamp(22px, 4dvh, 38px); border-radius: 5px; }
+      .bac-hand { font-size: 0.72rem; }
+      .bac-pay { font-size: clamp(0.88rem, 2.2dvh, 1.28rem); line-height: 1.05; }
+      .bac-draw { padding: 5px 10px; font-size: 0.78rem; border-radius: 9px; }
+      .bac-draw .num-3d { font-size: 0.94rem !important; }
+      .bet-bar-new { flex-wrap: nowrap; gap: 3px; margin-top: 0; padding-top: 4px; }
+      .bet-cur-badge { padding: 3px 6px; font-size: 0.62rem; white-space: nowrap; flex: 0 0 auto; }
+      .add-bet-group { flex-wrap: nowrap; gap: 3px; min-width: 0; }
+      .add-bet-btn { min-width: 0; max-width: none; padding: 5px 3px; font-size: 0.7rem; border-width: 2px; box-shadow: 0 3px 0 #4d3004; white-space: nowrap; }
+      .cancel-btn { padding: 5px 6px; font-size: 0.64rem; white-space: nowrap; flex: 0 0 auto; }
+      .jpc-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+        align-content: stretch;
+      }
+      .jpc-st {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        padding: 2px 4px;
+        border-radius: 9px;
+      }
+      .jpc-st > div { font-size: clamp(0.58rem, 1.6dvh, 0.84rem) !important; line-height: 1.15; max-width: 100%; }
+      .mini-status-box { padding: 4px 8px; font-size: 0.76rem; }
+      @container wheel (min-aspect-ratio: 6/5) {
+        .status-banner {
+          width: clamp(120px, 35cqw, 240px);
+          max-width: 38cqw;
+        }
+      }
+    }
+  </style>
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
