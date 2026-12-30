@@ -948,7 +948,7 @@
       const pulse = 0.5 + 0.5 * Math.sin(tSec * (isExcitingMode ? 10 : 3.0) + i * 0.9);
       nd.coreMat.color.copy(i % 2 === 0 ? tmpColCurA : tmpColCurB).lerp(tmpColWhite, flashMix);
       nd.beamMat.color.copy(nd.coreMat.color);
-      nd.beamMat.opacity = hitFlash ? (fastBlink ? 0.42 : 0.14) : (0.08 + pulse * (isExcitingMode ? 0.24 : 0.12));
+      nd.beamMat.opacity = hitFlash ? (fastBlink ? 0.22 : 0.10) : (0.08 + pulse * (isExcitingMode ? 0.24 : 0.12));
     }
 
     if (particlePoints) {
