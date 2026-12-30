@@ -2221,17 +2221,67 @@
       }
     });
 
-    // インフォメーション欄アニメーション＆自動スライド
-    function setStatusMessage(text) {
-      if (text === lastStatusMsg) return;
-      lastStatusMsg = text;
+    // インフォメーション欄：実況とHISTORYを一定間隔で交互表示＆自動スライド
+    const INFO_SWAP_MS = 4500; // 切り替え間隔（ミリ秒）
+    let latestStatusText = "サーバーに接続中…";
+    let latestHistoryText = "";
+    let infoShowHistory = false;
+    let infoSwapTimer = null;
+    let lastRenderedBannerKey = "";
+
+    function renderInfoBanner() {
+      const showHist = infoShowHistory && Boolean(latestHistoryText);
+      const text = showHist ? latestHistoryText : latestStatusText;
+      const key = `${showHist ? "H" : "S"}:${text}`;
+      if (key === lastRenderedBannerKey) return;
+      lastRenderedBannerKey = key;
+
       const el = document.getElementById("statusText");
       const wrap = document.getElementById("statusWrap");
+      const histTag = document.getElementById("historyTag");
+      if (histTag) histTag.style.display = showHist ? "inline-block" : "none";
+      if (!el || !wrap) return;
+      el.classList.toggle("is-history", showHist);
       el.textContent = text || "";
       el.classList.remove("anim-in");
       void el.offsetWidth;
       el.classList.add("anim-in");
       refreshMarquees(wrap.parentElement);
+    }
+
+    function restartInfoSwapTimer() {
+      clearInterval(infoSwapTimer);
+      infoSwapTimer = setInterval(() => {
+        if (!latestHistoryText) {
+          if (infoShowHistory) { infoShowHistory = false; renderInfoBanner(); }
+          return;
+        }
+        infoShowHistory = !infoShowHistory;
+        renderInfoBanner();
+      }, INFO_SWAP_MS);
+    }
+
+    function setStatusMessage(text) {
+      const next = text || "";
+      if (next === lastStatusMsg) return;
+      lastStatusMsg = next;
+      latestStatusText = next;
+      infoShowHistory = false;
+      renderInfoBanner();
+      restartInfoSwapTimer();
+    }
+
+    function setHistoryBanner(historyArr) {
+      const nextHist = Array.isArray(historyArr) && historyArr.length ? historyArr.join(" ") : "";
+      if (nextHist === latestHistoryText) return;
+      latestHistoryText = nextHist;
+      if (!nextHist && infoShowHistory) {
+        infoShowHistory = false;
+        renderInfoBanner();
+      } else if (infoShowHistory) {
+        renderInfoBanner();
+      }
+      if (nextHist && !infoSwapTimer) restartInfoSwapTimer();
     }
 
     // SANSAN JACKPOT 5リール描画
