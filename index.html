@@ -829,8 +829,17 @@
       }
     }
   /* ===== 抽選機HUD・インフォメーション：比率連動サイズ＆画角回避レイアウト ===== */
-    .layout {
-      grid-template-rows: minmax(0, 1fr);
+    /* ===== 抽選機HUD・インフォメーション：比率連動サイズ＆画角回避レイアウト ===== */
+    @media (min-width: 921px) and (orientation: landscape) {
+      .layout {
+        grid-template-rows: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 920px), (orientation: portrait) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(240px, 42dvh) minmax(0, 1fr);
+      }
     }
     .wheel-wrap {
       container-type: size;
