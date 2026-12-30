@@ -2247,26 +2247,29 @@
   </div>
 
   <header>
-    <div class="brand">
-      <span class="font-casino text-3d-gold brand-title">SANSAN GARDEN</span>
-      <span class="station-badge num-3d">ST.<span id="stationText">-</span></span>
-      <span class="sjp-pool-badge">👑 JP <span class="num-3d" data-roll="sansan_jp_pool">1,000</span></span>
-      <small id="modeBadge">接続中…</small>
+    <div class="header-left">
+      <button type="button" class="icon-sq-btn" id="menuBtn" title="メニューを開く" aria-label="メニュー">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-sq-btn" id="chatBtn" title="チャットを開く" aria-label="チャット">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span class="unread-dot" id="chatUnread">0</span>
+      </button>
     </div>
-    <div class="top-bar">
-      <button type="button" class="badge clickable" id="playersBtn" title="参加プレイヤー一覧を表示">👥 <span class="num-3d" id="onlineText">0</span>人</button>
-      <span class="badge name-chip" id="myNameChip" title="名前は「設定」から変更できます">—</span>
-      <button class="btn-small" id="rankingBtn" title="ランキング・統計を表示">🏆 ランキング</button>
-      <button class="btn-small" id="accountBtn" title="設定（名前変更・ユーザーID・端末共有）">⚙️ 設定</button>
-      <div class="badge medal-box">🪙 <span class="num-3d" data-roll="me_medals">1,000</span></div>
-      <div class="badge ticket-box" title="さんさんチケット（今後使用できるゲーム内クレジット）">
-        <span>🎫 <span class="num-3d" data-roll="me_tickets">0</span></span>
+    <div class="header-right">
+      <div class="badge ticket-box balance-fixed" title="さんさんチケット残高">
+        <span>🎫</span>
+        <span class="num-3d bal-num" data-roll="me_tickets">0</span>
         <button type="button" class="medal-plus-btn" id="openShopBtn" title="さんさんチケットを購入">＋</button>
       </div>
-      <button class="btn-small" id="chatBtn">💬 チャット<span class="unread-dot" id="chatUnread">0</span></button>
-      <button class="btn-small" id="mixerBtn">🎚️ 音量</button>
-      <button class="btn-small" id="bgmBtn">🎵 BGM:ON</button>
-      <button class="btn-small" id="soundBtn">🔊 SE:ON</button>
+      <div class="badge medal-box balance-fixed" title="メダル残高">
+        <span>🪙</span>
+        <span class="num-3d bal-num" data-roll="me_medals">1,000</span>
+      </div>
     </div>
   </header>
 
