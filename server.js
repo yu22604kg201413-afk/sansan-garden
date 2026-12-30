@@ -1096,7 +1096,7 @@ function getBgmScene() {
   if (game.phase === "SANSAN_JP") return game.sansanJp.subPhase === "WINNER" ? "jpc_win" : "sansan_jp";
   if (game.phase === "REVIVAL_SILENCE") return "silence";
   if (game.phase === "BETTING") return "betting";
-  if (game.phase === "RESULT") return "result";
+  if (game.phase === "RESULT") return game.isPerfectRound ? "perfect" : "result";
   if (game.phase === "PERFECT_HOLD") return "perfect";
   if (game.phase === "JPC_PREP") return "jpc_start";
   if (game.phase === "JPC_RESULT") return "jpc_win";
