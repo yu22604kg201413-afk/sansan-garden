@@ -4173,6 +4173,7 @@
         bgmPlayer.stop();
         return;
       }
+      if (serverNow) clockOffsetMs = serverNow - Date.now();
       // sansan_jp（YouTube等）などプールに無い曲は元のプレイヤーで再生
       if (!bgmPool[scene]) {
         if (currentBgmKey && bgmPool[currentBgmKey]) {
@@ -4183,7 +4184,11 @@
         _origSyncToServer(scene, startedAt, serverNow, epoch, force);
         return;
       }
-      if (!force && currentBgmKey === scene && currentBgmEpoch === epoch && (!bgmPool[scene].paused || bgmPool[scene].ended)) return;
+      const next = bgmPool[scene];
+      next._pendingSeekStartedAt = startedAt || 0;
+      const sameTrack = currentBgmKey === scene && currentBgmEpoch === (epoch || 0);
+      if (!force && sameTrack && (!next.paused || next.ended || bgmPlayer.needsUnlock)) return;
+
       _origStop();
       if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== scene) {
         bgmPool[currentBgmKey].pause();
@@ -4192,26 +4197,39 @@
       currentBgmKey = scene;
       currentBgmEpoch = epoch || 0;
       bgmPlayer.currentScene = scene;
-      const next = bgmPool[scene];
       const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
       const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
       next.volume = Math.max(0, Math.min(1, baseVol * ratio));
-      if (serverNow) clockOffsetMs = serverNow - Date.now();
+
       const applyServerSeek = () => {
-        if (currentBgmKey !== scene) return;
+        if (currentBgmKey !== scene) return false;
+        const targetStart = next._pendingSeekStartedAt || 0;
         const nowSrv = Date.now() + clockOffsetMs;
-        const elapsed = startedAt ? Math.max(0, (nowSrv - startedAt) / 1000) : 0;
+        const elapsed = targetStart ? Math.max(0, (nowSrv - targetStart) / 1000) : 0;
         const dur = Number.isFinite(next.duration) && next.duration > 0 ? next.duration : 0;
         if (dur > 0 && elapsed > 0.3) {
+          if (!next.loop && elapsed >= dur - 0.1) {
+            next.pause();
+            next.currentTime = Math.max(0, dur - 0.05);
+            return false;
+          }
           next.currentTime = next.loop ? (elapsed % dur) : Math.min(elapsed, dur - 0.1);
         } else if (elapsed <= 0.3) {
           next.currentTime = 0;
         }
+        return true;
       };
+      if (!next._seekListenerBound) {
+        next._seekListenerBound = true;
+        next.addEventListener("loadedmetadata", () => {
+          if (currentBgmKey === scene) applyServerSeek();
+        });
+      }
       if (Number.isFinite(next.duration) && next.duration > 0) {
-        applyServerSeek();
-      } else {
-        next.addEventListener("loadedmetadata", applyServerSeek, { once: true });
+        if (applyServerSeek() === false) {
+          bgmPlayer.needsUnlock = false;
+          return;
+        }
       }
       next.play().then(() => {
         bgmPlayer.needsUnlock = false;
