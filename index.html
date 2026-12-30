@@ -2212,6 +2212,7 @@
     });
     ws.addEventListener("close", () => {
       bgmPlayer.stop(); setConfetti(false);
+      setHistoryBanner([]);
       setStatusMessage("接続が切れました（再読み込みしてください）");
       showServerDownModal("サーバーとの接続が切れました。");
     });
