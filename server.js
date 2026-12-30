@@ -125,7 +125,9 @@ app.post(["/api/stripe/webhook", "/.proxy/api/stripe/webhook"], express.raw({ ty
         const pack = TICKET_SHOP_PACKS.find((pk) => pk.id === meta.packId);
         const pl = players.get(meta.playerId) || findPlayerByUserId(meta.userId);
         if (pack && pl) {
-          pl.tickets = Math.max(0, Math.floor(Number(pl.tickets) || 0)) + pack.tickets;
+          pl.ticketsPaid = Math.max(0, Math.floor(Number(pl.ticketsPaid ?? pl.tickets) || 0)) + pack.tickets;
+pl.ticketsFree = Math.max(0, Math.floor(Number(pl.ticketsFree) || 0));
+pl.tickets = pl.ticketsPaid + pl.ticketsFree;
           serverStats.processedPayments.push(session.id);
           if (serverStats.processedPayments.length > 2000) serverStats.processedPayments.splice(0, serverStats.processedPayments.length - 2000);
           scheduleSaveAll();
