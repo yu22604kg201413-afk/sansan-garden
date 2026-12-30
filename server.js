@@ -1082,11 +1082,13 @@ function initBingoNextNums(resetQueueB = false) {
 
 function consumeBingoNumberForSuit(suit, type = "A") {
   if (type === "B") {
-    let picked = game.bingoNextNumsB[suit];
-    if (picked === null || game.bingoCalledB.includes(picked)) picked = pickNextBingoNumberForSuitB(suit);
-    if (picked === null) { game.bingoNextNumsB[suit] = null; return null; }
+    const sIdx = SUITS.indexOf(suit);
+    if (sIdx < 0) return null;
+    const start = sIdx * BINGO_B_SLOT_MAX;
+    if (!Array.isArray(game.bingoQueueB) || start >= game.bingoQueueB.length) return null;
+    const [picked] = game.bingoQueueB.splice(start, 1);
     game.bingoCalledB.push(picked);
-    game.bingoNextNumsB[suit] = pickNextBingoNumberForSuitB(suit);
+    syncBingoBState();
     return picked;
   }
   let picked = game.bingoNextNumsA[suit];
