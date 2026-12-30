@@ -996,7 +996,7 @@ const game = {
   spVariant: "hidden", spRevealed: false, spTeasing: false, revivalUsed: false, betsLocked: false, bonusMult: 1.0,
   suitHits: { sun: 0, drop: 0, leaf: 0, flower: 0 }, suitCombos: { sun: 0, drop: 0, leaf: 0, flower: 0 }, towerSuitStreaks: { sun: 0, drop: 0, leaf: 0, flower: 0 },
   towerOddsMult: 1.0, towerOddsUpSeq: 0, lastTowerOddsUp: null, pairHits: {},
-  balloon: { stage: 1, levelUpSeq: 0, popSeq: 0, lastPopEvents: [], totalRateA: 0, totalRateB: 0, poppedCount: 0, current: null, next: null },
+  balloon: { stage: 1, levelUpSeq: 0, popSeq: 0, lastPopEvents: [], totalRateA: 0, totalRateB: 0, poppedCount: 0, current: null, next: null, modeA: createInitialBalloonAState() },
   bingoCalledA: [], bingoCalledB: [],
   bingoNextNumsA: { sun: null, drop: null, leaf: null, flower: null },
   bingoNextNumsB: { sun: null, drop: null, leaf: null, flower: null },
