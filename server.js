@@ -288,7 +288,7 @@ function rollSansanJpMedal(tierNum) { const t = SANSAN_JP_TIERS.find((x) => x.ti
 const BALLOON_JP_COL_RATE = 0.06, BALLOON_PAIR_COL_RATE = 0.14;
 const STEP_TARGETS = { balloonStockStage: 7, bingoStockCellsA: 16, bingoStockCellsB: 20, bingoLuckLinesA: 1, bingoLuckLinesB: 2, towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, baccaratStockUpdates: 13, baccaratDrawStockBall: 31 };
 const JP_STEP_CONDITIONS = {
-  balloon:  "⭐【方法1】St.7到達で+1 ／ 【方法2】JPバルーン破壊で+1（各1回/R）",
+  balloon:  "⭐【方法1】St.7到達で+1 ／ 【方法2】A:SLOTでJP STEP / B:JPバルーン破壊で+1（各1回/R）",
   bingo:    "⭐【方法1】16(A)/20(B)マス開放で+1 ／ 【方法2】⭐2個開放＆1(A)/2(B)LINEで+1（各1回/R）",
   tower:    "⭐【方法1】8段(ペア合算13段)で+1 ／ 【方法2】外周3連続(ペア1段)で+1（各1回/R）",
   baccarat: "⭐【方法1】13回更新(D:31球)で+1 ／ 【方法2】ファイブ成立orフォー以上勝利(D:両フル以上引分)で+1（各1回/R）",
