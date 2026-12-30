@@ -883,12 +883,12 @@
       outerFlowMatB.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix * 0.75);
       const outerHit = Boolean(hitFlash && hitFlash.mode === "outer");
       outerFlowMatA.opacity = outerHit
-        ? (fastBlink ? 0.96 : 0.36)
+        ? (fastBlink ? 0.48 : 0.22)
         : isExcitingMode
           ? (0.46 + slowPulse * 0.28 + cf * 0.28)
           : (0.28 + ballStageBoost * 0.18 + slowPulse * 0.14 + cf * 0.32);
       outerFlowMatB.opacity = outerHit
-        ? (fastBlink ? 0.88 : 0.28)
+        ? (fastBlink ? 0.42 : 0.18)
         : isExcitingMode
           ? (0.34 + (1 - slowPulse) * 0.24 + cf * 0.24)
           : (0.16 + ballStageBoost * 0.12 + (1 - slowPulse) * 0.12 + cf * 0.22);
