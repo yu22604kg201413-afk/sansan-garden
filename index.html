@@ -4931,31 +4931,48 @@
       });
     });
 
-    // メニューモーダル制御
+    // メニュー・イベント・チーム・離脱ボタン制御
     const menuModal = document.getElementById("menuModal");
-    function setMenuTab(tabName) {
-      document.querySelectorAll("#menuTabs .menu-tab-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.menuTab === tabName);
+    const eventModal = document.getElementById("eventModal");
+
+    function setMenuView(viewName) {
+      document.querySelectorAll("#menuModal .menu-view").forEach((v) => {
+        v.classList.toggle("active", v.dataset.menuView === viewName);
       });
-      document.querySelectorAll("#menuModal .menu-tab-pane").forEach((p) => {
-        p.classList.toggle("active", p.dataset.menuPane === tabName);
-      });
+      syncRollDomValues();
     }
     document.getElementById("menuBtn").addEventListener("click", () => {
       document.getElementById("mixerPanel").classList.remove("open");
       document.getElementById("playersPanel").classList.remove("open");
-      syncRollDomValues();
+      setMenuView("home");
       menuModal.classList.add("show");
     });
     document.getElementById("closeMenuBtn").addEventListener("click", () => menuModal.classList.remove("show"));
-    menuModal.addEventListener("click", (e) => { if (e.target === menuModal) menuModal.classList.remove("show"); });
-    document.getElementById("menuTabs").addEventListener("click", (e) => {
-      const btn = e.target.closest(".menu-tab-btn");
-      if (!btn) return;
-      setMenuTab(btn.dataset.menuTab);
+    menuModal.addEventListener("click", (e) => {
+      if (e.target === menuModal) { menuModal.classList.remove("show"); return; }
+      const openBtn = e.target.closest("[data-menu-open]");
+      if (openBtn) { setMenuView(openBtn.dataset.menuOpen); return; }
+      const soonBtn = e.target.closest("[data-menu-soon]");
+      if (soonBtn) { showNotice(`${soonBtn.dataset.menuSoon} は現在準備中です`); return; }
     });
     document.getElementById("menuOpenShopBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openShopModal(); });
     document.getElementById("menuMyStatsBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openStatsModal("", false); });
+
+    document.getElementById("eventBtn").addEventListener("click", () => {
+      document.getElementById("mixerPanel").classList.remove("open");
+      document.getElementById("playersPanel").classList.remove("open");
+      syncRollDomValues();
+      eventModal.classList.add("show");
+    });
+    document.getElementById("closeEventBtn").addEventListener("click", () => eventModal.classList.remove("show"));
+    eventModal.addEventListener("click", (e) => { if (e.target === eventModal) eventModal.classList.remove("show"); });
+
+    document.getElementById("teamBtn").addEventListener("click", () => {
+      showNotice("チーム機能は現在準備中です");
+    });
+    document.getElementById("leaveBtn").addEventListener("click", () => {
+      showNotice("ロビーに戻る機能は現在準備中です");
+    });
 
     requestAnimationFrame(drawWheel);
   </script>
