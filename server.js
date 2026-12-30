@@ -658,7 +658,7 @@ function restoreActiveRound(saved) {
   game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.towerSuitStreaks || {}) };
   game.pairHits = Object.fromEntries(PAIR_IDS.map((id) => [id, 0]));
   Object.assign(game.pairHits, saved.pairHits || {});
-  if (saved.balloon) game.balloon = { ...game.balloon, ...saved.balloon, lastPopEvents: [] };
+  if (saved.balloon) game.balloon = { ...game.balloon, ...saved.balloon, lastPopEvents: [], modeA: saved.balloon.modeA || createInitialBalloonAState() };
   game.bingoCalledA = Array.isArray(saved.bingoCalledA) ? saved.bingoCalledA.slice() : [];
   game.bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [];
   game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsA || {}) };
