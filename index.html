@@ -2918,7 +2918,7 @@
 
     function setHistoryBanner(historyArr) {
       const nextHist = Array.isArray(historyArr) && historyArr.length
-        ? historyArr.slice().reverse().join(" ")
+        ? historyArr.join(" ")
         : "";
       const histChanged = nextHist !== latestHistoryText;
       latestHistoryText = nextHist;
