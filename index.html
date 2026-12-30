@@ -2220,50 +2220,179 @@
     </div>
   </div>
 
+  <div class="comp-modal" id="eventModal">
+    <div class="comp-box">
+      <div class="comp-title font-casino text-3d-gold">EVENT</div>
+      <div class="menu-info-card" style="text-align:left;">
+        <div class="menu-info-lbl">開催中イベント</div>
+        <div style="font-size:1.05rem;font-weight:900;color:#fff3c4;margin-top:4px;">さんさんJACKPOT</div>
+        <div class="menu-info-val num-3d" style="margin-top:6px;">POOL <span data-roll="sansan_jp_pool">1,000</span></div>
+        <div class="notice-list-body" style="margin-top:6px;">1日1回突発発動！オンライン中の全プレイヤーが参加し、5リール抽選でプール獲得を目指します。</div>
+      </div>
+      <div style="margin-top:12px;"><button type="button" class="btn-small" id="closeEventBtn" style="padding:7px 24px;font-size:0.86rem;">閉じる</button></div>
+    </div>
+  </div>
+
   <div class="comp-modal" id="menuModal">
     <div class="comp-box menu-box">
       <div class="comp-title font-casino text-3d-gold" style="text-align:center;">MENU</div>
-      <div class="menu-tabs" id="menuTabs">
-        <button type="button" class="menu-tab-btn active" data-menu-tab="event"><span>👑</span><span>イベント</span></button>
-        <button type="button" class="menu-tab-btn" data-menu-tab="ranking"><span>🏆</span><span>ランキング</span></button>
-        <button type="button" class="menu-tab-btn" data-menu-tab="purchase"><span>🎫</span><span>購入情報</span></button>
-        <button type="button" class="menu-tab-btn" data-menu-tab="account"><span>👤</span><span>アカウント</span></button>
-        <button type="button" class="menu-tab-btn" data-menu-tab="settings"><span>⚙️</span><span>設定</span></button>
+
+      <!-- メニュートップ（全10アイコン） -->
+      <div class="menu-view active" data-menu-view="home">
+        <div class="menu-grid">
+          <!-- 利用可能5項目 -->
+          <button type="button" class="menu-tile" data-menu-open="notice">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="menu-tile-lbl">お知らせ</span>
+          </button>
+
+          <button type="button" class="menu-tile" id="rankingBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+              <path d="M4 22h16"/>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/>
+            </svg>
+            <span class="menu-tile-lbl">ランキング</span>
+          </button>
+
+          <button type="button" class="menu-tile" data-menu-open="info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <span class="menu-tile-lbl">各種情報</span>
+          </button>
+
+          <button type="button" class="menu-tile" data-menu-open="options">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/>
+              <line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/>
+              <line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2"/>
+            </svg>
+            <span class="menu-tile-lbl">オプション</span>
+          </button>
+
+          <button type="button" class="menu-tile" data-menu-open="profile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/>
+            </svg>
+            <span class="menu-tile-lbl">プロフィール</span>
+          </button>
+
+          <!-- 準備中5項目 -->
+          <button type="button" class="menu-tile is-locked" data-menu-soon="ガチャ">
+            <span class="menu-soon-tag">準備中</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <circle cx="12" cy="12" r="2.5"/>
+            </svg>
+            <span class="menu-tile-lbl">ガチャ</span>
+          </button>
+
+          <button type="button" class="menu-tile is-locked" data-menu-soon="アイテム">
+            <span class="menu-soon-tag">準備中</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/>
+              <path d="M3.3 7.2L12 12l8.7-4.8"/>
+              <line x1="12" y1="12" x2="12" y2="21"/>
+            </svg>
+            <span class="menu-tile-lbl">アイテム</span>
+          </button>
+
+          <button type="button" class="menu-tile is-locked" data-menu-soon="アルバム">
+            <span class="menu-soon-tag">準備中</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2"/>
+              <circle cx="9" cy="9" r="1.5"/>
+              <path d="M20 15l-4.5-4.5L7 19"/>
+            </svg>
+            <span class="menu-tile-lbl">アルバム</span>
+          </button>
+
+          <button type="button" class="menu-tile is-locked" data-menu-soon="ミュージック">
+            <span class="menu-soon-tag">準備中</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <span class="menu-tile-lbl">ミュージック</span>
+          </button>
+
+          <button type="button" class="menu-tile is-locked" data-menu-soon="受信箱（アイテム等の受け取り期限：受信から30日間）">
+            <span class="menu-soon-tag">準備中</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+              <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+            </svg>
+            <span class="menu-tile-lbl">受信箱</span>
+          </button>
+        </div>
       </div>
 
-      <div class="menu-tab-pane active" data-menu-pane="event">
-        <div class="menu-info-card">
-          <div class="menu-info-lbl">👑 さんさんJACKPOT配当プール</div>
-          <div class="menu-info-val num-3d"><span data-roll="sansan_jp_pool">1,000</span></div>
+      <!-- お知らせ -->
+      <div class="menu-view" data-menu-view="notice">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">お知らせ</span>
+          <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
         </div>
-        <div class="menu-info-card">
-          <div class="menu-info-lbl">接続モード</div>
-          <div style="font-size:0.95rem;font-weight:900;color:var(--neon);margin-top:4px;"><span id="modeBadge">接続中…</span></div>
+        <div class="notice-list-item">
+          <div class="notice-list-title">UI・メニューをリニューアルしました</div>
+          <div class="notice-list-body">イベント情報は左上のイベントボタンへ移動しました。ガチャ・アイテム・アルバム・ミュージック・受信箱・チーム機能は順次公開予定です。</div>
+        </div>
+        <div class="notice-list-item">
+          <div class="notice-list-title">受信箱の受け取り期限について</div>
+          <div class="notice-list-body">今後アイテム等が贈られた際は受信箱へ届きます。受け取り期限は受信から30日間となる予定です。</div>
         </div>
       </div>
 
-      <div class="menu-tab-pane" data-menu-pane="ranking">
+      <!-- 各種情報 -->
+      <div class="menu-view" data-menu-view="info">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">各種情報</span>
+          <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
+        </div>
         <div class="menu-info-card">
-          <div class="menu-info-lbl" style="margin-bottom:8px;">プレイヤーランキング・戦績統計</div>
           <div class="menu-action-row">
-            <button type="button" class="menu-action-btn" id="rankingBtn">🏆 ランキングを開く</button>
+            <button type="button" class="menu-action-btn" data-menu-open="purchase">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"/>
+                <line x1="2" y1="10" x2="22" y2="10"/>
+              </svg>
+              <span>購入情報</span>
+            </button>
           </div>
+          <div class="modal-subnote">※各種情報で確認できる項目は今後追加予定です。</div>
         </div>
       </div>
 
-      <div class="menu-tab-pane" data-menu-pane="purchase">
+      <!-- 購入情報（各種情報の中から遷移） -->
+      <div class="menu-view" data-menu-view="purchase">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">購入情報</span>
+          <button type="button" class="btn-small" data-menu-open="info">← 各種情報へ</button>
+        </div>
         <div class="menu-ticket-grid">
           <div class="menu-info-card" style="margin-bottom:0;">
-            <div class="menu-info-lbl">無償チケット</div>
+            <div class="menu-info-lbl">無償さんさんチケット</div>
             <div class="menu-info-val num-3d" style="color:var(--neon);">🎫 <span data-roll="me_free_tickets">0</span></div>
           </div>
           <div class="menu-info-card" style="margin-bottom:0;">
-            <div class="menu-info-lbl">有償チケット</div>
+            <div class="menu-info-lbl">有償さんさんチケット</div>
             <div class="menu-info-val num-3d">🎫 <span data-roll="me_paid_tickets">0</span></div>
           </div>
         </div>
         <div class="menu-info-card">
-          <div class="menu-info-lbl">合計チケット残高</div>
+          <div class="menu-info-lbl">合計さんさんチケット残高</div>
           <div class="menu-info-val num-3d" style="font-size:1.18rem;">🎫 <span data-roll="me_tickets">0</span></div>
         </div>
         <div class="menu-action-row">
@@ -2271,18 +2400,12 @@
         </div>
       </div>
 
-      <div class="menu-tab-pane" data-menu-pane="account">
-        <div class="menu-info-card">
-          <div class="menu-info-lbl">現在のプレイヤー名</div>
-          <div style="font-size:1.05rem;font-weight:900;margin-top:4px;" id="myNameChip">—</div>
+      <!-- オプション（旧：設定） -->
+      <div class="menu-view" data-menu-view="options">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">オプション</span>
+          <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
         </div>
-        <div class="menu-action-row">
-          <button type="button" class="menu-action-btn" id="accountBtn">⚙️ アカウント情報・ID共有</button>
-          <button type="button" class="menu-action-btn" id="menuMyStatsBtn">📊 自分の統計を見る</button>
-        </div>
-      </div>
-
-      <div class="menu-tab-pane" data-menu-pane="settings">
         <div class="menu-info-card">
           <div class="menu-info-lbl" style="margin-bottom:8px;">サウンド設定</div>
           <div class="menu-action-row">
@@ -2290,6 +2413,25 @@
             <button type="button" class="menu-action-btn" id="soundBtn">🔊 SE:ON</button>
             <button type="button" class="menu-action-btn" id="mixerBtn">🎚️ 音量ミキサー</button>
           </div>
+        </div>
+      </div>
+
+      <!-- プロフィール（旧：アカウント） -->
+      <div class="menu-view" data-menu-view="profile">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">プロフィール</span>
+          <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
+        </div>
+        <div class="menu-info-card">
+          <div class="menu-info-lbl">現在のプレイヤー名</div>
+          <div style="font-size:1.05rem;font-weight:900;margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="myNameChip">—</span>
+            <small id="modeBadge" style="font-size:0.72rem;color:var(--neon);">接続中…</small>
+          </div>
+        </div>
+        <div class="menu-action-row">
+          <button type="button" class="menu-action-btn" id="accountBtn">アカウント設定・ID共有</button>
+          <button type="button" class="menu-action-btn" id="menuMyStatsBtn">自分の統計を見る</button>
         </div>
       </div>
 
