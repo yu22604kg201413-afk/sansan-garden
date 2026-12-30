@@ -3103,6 +3103,17 @@
         clearTimeout(popAnimTimerA);
         popAnimTimerA = setTimeout(() => { activePopColsA = new Set(); lastPaneHtml = ""; updateGamePane(); }, 720);
         lastPaneHtml = ""; updateGamePane();
+      } else if (msg.type === "balloonASlotBatch") {
+        const evs = Array.isArray(msg.events) ? msg.events : [];
+        if (msg.seq) lastBalloonASlotSeq = Math.max(lastBalloonASlotSeq, msg.seq);
+        if (evs.length > 0) {
+          balloonASlotQueue.push(...evs);
+          playNextBalloonASlot();
+        }
+      } else if (msg.type === "balloonAChance") {
+        playSfx("special");
+        showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
+        lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "towerOddsUp") {
         showTowerOddsToast(msg.suits, msg.maxStreak); lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "jpGain") {
