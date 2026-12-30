@@ -3631,6 +3631,12 @@
       const el = e.target.closest("[data-action]"); if (!el || el.disabled) return;
       if (el.classList.contains("add-bet-btn")) { el.classList.remove("rippling"); void el.offsetWidth; el.classList.add("rippling"); }
       const act = el.dataset.action;
+      if (act === "nextHowto") {
+        howtoStepIdx += 1;
+        lastPaneHtml = "";
+        updateGamePane();
+        return;
+      }
       if (act === "setType") {
         if (el.dataset.game === "bingo") {
           bingoOddsSwapping = true;
