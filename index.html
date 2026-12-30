@@ -3528,13 +3528,21 @@
         history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : ""));
       }
     })();
-    window.addEventListener("pointerdown", () => {
+    const handleAudioUnlockGesture = () => {
       ensureAudio(() => {
         if (bgmOn && serverState && bgmPlayer.needsUnlock) {
           bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
         }
       });
-    }, { passive: true });
+    };
+    ["pointerdown", "touchstart", "touchend", "click"].forEach((evName) => {
+      window.addEventListener(evName, handleAudioUnlockGesture, { passive: true, capture: true });
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && audioCtx && audioCtx.state !== "running") {
+        ensureAudio();
+      }
+    });
 
     // 既存の bgmPlayer を17曲事前待機プール（ゼロ遅延版）に一括差し替え
     const _origStop = bgmPlayer.stop.bind(bgmPlayer);
