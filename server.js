@@ -919,18 +919,30 @@ function restoreActiveRound(saved) {
 
   sceneStartedAtMap.clear();
   sceneElapsedMsMap.clear();
+  const bgmNowMs = Date.now();
   if (saved.bgm && Array.isArray(saved.bgm.elapsedEntries)) {
-    const nowMs = Date.now();
     for (const entry of saved.bgm.elapsedEntries) {
       if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string") {
         const ms = Math.max(0, Number(entry[1]) || 0);
         sceneElapsedMsMap.set(entry[0], ms);
-        sceneStartedAtMap.set(entry[0], nowMs - ms);
+        sceneStartedAtMap.set(entry[0], bgmNowMs - ms);
       }
     }
-    if (typeof saved.bgm.activeScene === "string") activeBgmScene = saved.bgm.activeScene;
-    lastBgmTickMs = nowMs;
   }
+  const restoredScene = getBgmScene();
+  activeBgmScene = (saved.bgm && typeof saved.bgm.activeScene === "string" && saved.bgm.activeScene) ? saved.bgm.activeScene : restoredScene;
+  if (activeBgmScene !== restoredScene) {
+    if (restoredScene === "jpc_inner") sceneElapsedMsMap.set("jpc_inner", 0);
+    activeBgmScene = restoredScene;
+  }
+  const restoredElapsed = sceneElapsedMsMap.get(activeBgmScene) || 0;
+  sceneStartedAtMap.set(activeBgmScene, bgmNowMs - restoredElapsed);
+  activeBgmStartedAt = (activeBgmScene === "sansan_jp" && game.sansanJp && game.sansanJp.active)
+    ? (game.sansanJp.startedAt + 1200)
+    : (bgmNowMs - restoredElapsed);
+  activeBgmEpoch += 1;
+  lastBgmTickMs = bgmNowMs;
+  bgmClockWasActive = false;
   return true;
 }
 
