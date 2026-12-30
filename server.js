@@ -1373,7 +1373,7 @@ function onPocketLanded(isOuter, idx) {
   if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "🔥 リバイバル【成功】ポケットに入賞！" : "🍂 リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `🌟 JPC【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！` : game.outerMode === "sansan" ? (key === "special" ? `第 ${game.ballCount} 球：🌈 SANSAN継続抽選ポケットに入賞！` : `第 ${game.ballCount} 球：🌻 2色スートに入賞！`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).emoji}${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
   else { const res = getCurrentInnerPockets()[idx]; game.statusMessage = `${game.innerMode === "jpc" ? "👑 JPC内周" : game.innerMode === "sansan_continue" ? "🌻 SANSAN継続" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${res.emoji}】に入賞！`; }
 }
-function onBallCollected() { ball.active = false; ball.lockedIndex = null; collectFlash = 1.0; sendSfx("collect"); const hit = game.pendingHit; game.pendingHit = null; if (!hit) return; if (hit.isOuter) resolveOuterHit(hit.idx); else resolveInnerHit(hit.idx); }
+function onBallCollected() { ball.active = false; ball.lockedIndex = null; collectFlash = 0.35; sendSfx("collect"); const hit = game.pendingHit; game.pendingHit = null; if (!hit) return; if (hit.isOuter) resolveOuterHit(hit.idx); else resolveInnerHit(hit.idx); }
 function launchOuterBall(mode = "normal") {
   if (mode === "normal") {
     if (!game.betsLocked) lockBetsForRoundStart();
