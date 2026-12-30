@@ -2315,6 +2315,122 @@
       .menu-tile svg { width: 22px; height: 22px; }
       .menu-tile-lbl { font-size: 0.68rem; }
     }
+/* ===== メニュー全画面表示 ===== */
+    #menuModal { padding: 8px; }
+    #menuModal .comp-box.menu-box {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      border-radius: 16px;
+      padding: clamp(12px, 2.2dvh, 22px) clamp(12px, 2.4vw, 28px);
+      display: flex;
+      flex-direction: column;
+    }
+    #menuModal .menu-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    #menuModal .menu-grid {
+      max-width: 980px;
+      width: 100%;
+      margin: 6px auto 0;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: clamp(8px, 1.8vmin, 14px);
+    }
+    #menuModal .menu-tile { padding: clamp(14px, 2.8dvh, 24px) 8px; gap: 8px; }
+    #menuModal .menu-tile svg { width: clamp(24px, 4.2vmin, 34px); height: clamp(24px, 4.2vmin, 34px); }
+    #menuModal .menu-tile-lbl { font-size: clamp(0.74rem, 1.8vmin, 0.9rem); }
+    @media (max-width: 560px) {
+      #menuModal .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    /* ===== 上バナー：レベル＆EXPゲージ（チケット残高の左） ===== */
+    .level-hud-btn {
+      width: 122px;
+      flex: 0 0 122px;
+      height: 40px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(57, 217, 163, 0.62);
+      background: linear-gradient(180deg, rgba(16, 40, 44, 0.94), rgba(7, 18, 22, 0.96));
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .level-hud-btn:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .level-hud-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 900;
+      line-height: 1;
+      color: #fff3c4;
+    }
+    .level-hud-exp-txt { font-size: 0.58rem; color: #a8f5db; font-weight: 800; }
+    .exp-bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .exp-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #39d9a3, #ffe066);
+      transition: width 0.35s ease;
+    }
+    @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+      .icon-sq-btn { width: 29px; height: 29px; }
+      .icon-sq-btn svg { width: 16px; height: 16px; }
+      .level-hud-btn { width: 68px; flex: 0 0 68px; height: 31px; padding: 3px 6px; gap: 2px; }
+      .level-hud-top { font-size: 0.64rem; }
+      .level-hud-exp-txt { display: none; }
+      .exp-bar-track { height: 5px; }
+      .balance-fixed { width: 84px; flex: 0 0 84px; height: 31px; padding: 0 5px !important; }
+      .balance-fixed .bal-num { font-size: 0.68rem; }
+    }
+
+    /* ===== プロフィール詳細レベル＆ミッション画面 ===== */
+    .prof-exp-bar { height: 11px; margin: 8px 0 6px; }
+    .prof-exp-detail { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.8rem; font-weight: 800; color: #cde6de; }
+    .mission-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+    .mission-tab-btn {
+      padding: 8px 6px; border-radius: 10px;
+      border: 1.5px solid rgba(216, 178, 94, 0.34);
+      background: #102022; color: var(--muted);
+      font-size: 0.82rem; font-weight: 900; cursor: pointer;
+    }
+    .mission-tab-btn.active {
+      background: linear-gradient(180deg, #ffe07d, #c98212);
+      color: #191103; border-color: #fff3b0;
+    }
+    .mission-note { font-size: 0.74rem; color: var(--muted); font-weight: 800; margin-bottom: 8px; }
+    .mission-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 12px;
+      background: rgba(12, 24, 28, 0.94);
+      border: 1.5px solid rgba(216, 178, 94, 0.32);
+    }
+    .mission-card.claimable { border-color: var(--neon); background: rgba(16, 48, 40, 0.92); }
+    .mission-card.claimed { opacity: 0.56; }
+    .mission-prog-wrap { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+    .mission-prog-bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); overflow: hidden; }
+    .mission-prog-fill { height: 100%; background: linear-gradient(90deg, #39d9a3, #ffe066); }
+    .clover-active-bar {
+      padding: 8px 12px; border-radius: 10px; margin-bottom: 10px;
+      background: linear-gradient(90deg, rgba(16, 78, 56, 0.94), rgba(24, 52, 34, 0.94));
+      border: 1.5px solid var(--neon); color: #d8fff2;
+      font-size: 0.8rem; font-weight: 900;
+    }
+  </style>
+    
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
