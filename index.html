@@ -3333,6 +3333,113 @@
       if (html !== lastResultHtml) { document.getElementById("resultFrame").innerHTML = html; lastResultHtml = html; syncRollDomValues(); }
     }
 
+    // ベットタイム専用：アニメーション付き遊び方ガイド
+    const HOWTO_SLIDE_MS = 4200;
+    let howtoStepIdx = 0;
+
+    function getHowToSlides(gameKey) {
+      if (gameKey === "balloon") {
+        return [
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-balloon"></span><span class="ht-balloon b2"></span><span class="ht-ring"></span></div>`,
+            title: "同じスート入賞で風船を割ろう",
+            desc: "外周・内周で出たスートの風船HPが減少。割り切ると配当やJPステップを獲得！",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">NEXT 破壊</span><span>➡</span><span class="ht-pill neon">STAGE UP</span></div>`,
+            title: "NEXT破壊で次の階層へ進む",
+            desc: "場にない色が当たると次階層の配当がLEVEL UP！高ステージほど高配当。",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">Type A 安定</span><span class="ht-pill neon">Type B 一撃</span></div>`,
+            title: "Type A / Type B を選んでBET",
+            desc: "Type Aは序盤からコツコツ回収、Type BはLvUPを重ねて後半に大きく伸ばす波型。",
+          },
+        ];
+      }
+      if (gameKey === "bingo") {
+        return [
+          {
+            visual: `<div class="ht-bingo-mini"><div class="ht-bcell">3</div><div class="ht-bcell">9</div><div class="ht-bcell">15</div><div class="ht-bcell lit1">7</div><div class="ht-bcell free">F</div><div class="ht-bcell lit2">22</div><div class="ht-bcell">11</div><div class="ht-bcell">19</div><div class="ht-bcell">25</div><div class="ht-beam"></div></div>`,
+            title: "1〜25の盤面でラインを揃えよう",
+            desc: "中央はFREE固定。スート入賞ごとに表示中の予定数字が開き、揃ったLINE数で配当UP！",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">Type A 重複あり</span><span class="ht-pill neon">Type B 重複なし</span></div>`,
+            title: "Type A（高倍率）と Type B（堅実）",
+            desc: "Type Aは既出数字も再出現する代わりに最大100倍！Type Bは一度出た数字が出ず揃いやすい。",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">★ ×2 開放</span><span>＋</span><span class="ht-pill neon">LINE達成</span></div>`,
+            title: "★マスと開放数でJPステップ獲得",
+            desc: "規定マス開放や★2個開放＆ライン成立でJPステップ+1。CHANCE表示マスに注目！",
+          },
+        ];
+      }
+      if (gameKey === "tower") {
+        return [
+          {
+            visual: `<div class="ht-tower-mini"><div class="ht-tblock t1"></div><div class="ht-tblock t2"></div><div class="ht-tblock t3"></div><div class="ht-tblock t4"></div></div>`,
+            title: "1色 または 2色ペアを選んでBET",
+            desc: "選んだスートが当たるたびにタワーが1段積み上がり、段数に応じて配当アップ！",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">同色 3連続HIT</span><span>➡</span><span class="ht-pill neon">ODDS BOOST</span></div>`,
+            title: "同じ色が3連続すると全体ODDS上昇",
+            desc: "どの色でも3連続入賞するたびにタワー配当倍率が加算！ペア選択は直撃で一気に高倍率。",
+          },
+          {
+            visual: `<div class="ht-pop-wrap"><span class="ht-pill">8段 / 合算13段</span><span class="ht-pill neon">STEP +1</span></div>`,
+            title: "段数到達や連続HITでJPステップ",
+            desc: "下のボタンから狙うスート（またはペア）をタップして、メダルをBETしよう！",
+          },
+        ];
+      }
+      return [
+        {
+          visual: `<div class="ht-cards-mini"><div class="ht-card">${gemSvg("sun")}</div><div class="ht-card">${gemSvg("drop")}</div><span>➡</span><span class="ht-pill neon">PLAYER</span></div>`,
+          title: "PLAYER・BANKER・DRAWを予想",
+          desc: "太陽/しずくでPLAYER、わかば/はなびらでBANKERの5枚役が更新！最終役が強い方が勝利。",
+        },
+        {
+          visual: `<div class="ht-cards-mini"><div class="ht-card">${gemSvg("leaf")}</div><div class="ht-card">${gemSvg("flower")}</div><span>➡</span><span class="ht-pill">倍率UP</span></div>`,
+          title: "役が更新されるほど配当倍率アップ",
+          desc: "フォーカードやファイブカード等の強い役が出るほど倍率急上昇！引き分けはDRAWが総取り。",
+        },
+      ];
+    }
+
+    function renderHowToGuideHtml(gameKey, compact = false) {
+      const slides = getHowToSlides(gameKey);
+      const idx = howtoStepIdx % slides.length;
+      const cur = slides[idx];
+      const dots = slides.map((_, i) => `<span class="howto-dot ${i === idx ? "active" : ""}"></span>`).join("");
+      return `
+        <div class="howto-guide ${compact ? "compact" : ""}" data-action="nextHowto" title="タップで次のルール説明へ">
+          <div class="howto-top">
+            <span class="howto-kicker font-casino">HOW TO PLAY · ${idx + 1}/${slides.length}</span>
+            <span class="howto-dots">${dots}</span>
+          </div>
+          <div class="howto-body">
+            <div class="howto-stage">${cur.visual}</div>
+            <div class="howto-text-col">
+              <div class="howto-title">${cur.title}</div>
+              <div class="howto-desc">${cur.desc}</div>
+            </div>
+          </div>
+          <div class="howto-foot">タップで次へ ▸</div>
+        </div>
+      `;
+    }
+
+    setInterval(() => {
+      if (!serverState || serverState.phase !== "BETTING") return;
+      if (serverState.jpc && serverState.jpc.active) return;
+      howtoStepIdx += 1;
+      lastPaneHtml = "";
+      updateGamePane();
+    }, HOWTO_SLIDE_MS);
+
     // 右ゲームパネル（data-rollの中身を固定化することでロール中のDOM再構築・フリーズを完全排除）
     function updateGamePane() {
       const st = serverState; if (!st) return;
