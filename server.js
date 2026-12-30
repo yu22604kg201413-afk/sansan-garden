@@ -34,6 +34,108 @@ const upstashConfig = {
 };
 const useUpstash = Boolean(upstashConfig.url && upstashConfig.token);
 const NAME_CHANGE_COOLDOWN_MS = 90 * 24 * 60 * 60 * 1000;
+const INBOX_EXPIRE_MS = 30 * 24 * 60 * 60 * 1000;
+const ITEM_DEFS = {
+  medal_pouch_100: { id: "medal_pouch_100", name: "メダル袋(100)", desc: "使用するとメダルを100枚獲得します。", usable: true, effect: { medals: 100 } },
+  medal_pouch_500: { id: "medal_pouch_500", name: "メダル袋(500)", desc: "使用するとメダルを500枚獲得します。", usable: true, effect: { medals: 500 } },
+  medal_pouch_1000: { id: "medal_pouch_1000", name: "メダル袋(1,000)", desc: "使用するとメダルを1,000枚獲得します。", usable: true, effect: { medals: 1000 } },
+  free_ticket_box_10: { id: "free_ticket_box_10", name: "無償チケット引換券(10)", desc: "使用すると無償さんさんチケットを10枚獲得します。", usable: true, effect: { ticketsFree: 10 } },
+  garden_clover: { id: "garden_clover", name: "幸運のクローバー", desc: "記念コレクションアイテム。今後の機能で使用予定です。", usable: false, effect: null },
+};
+
+function normalizePlayerItems(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const qty = Math.max(0, Math.floor(Number(v) || 0));
+    if (qty > 0 && typeof k === "string" && k.trim()) out[k.trim()] = qty;
+  }
+  return out;
+}
+function normalizePlayerInbox(raw, nowMs = Date.now()) {
+  if (!Array.isArray(raw)) return [];
+  const list = [];
+  for (const it of raw) {
+    if (!it || typeof it !== "object" || !it.id) continue;
+    const createdAt = Math.max(0, Math.floor(Number(it.createdAt) || nowMs));
+    const expiresAt = Math.max(createdAt, Math.floor(Number(it.expiresAt) || (createdAt + INBOX_EXPIRE_MS)));
+    if (expiresAt <= nowMs) continue;
+    const amount = Math.max(1, Math.floor(Number(it.amount) || 1));
+    list.push({
+      id: String(it.id),
+      title: String(it.title || "プレゼント").slice(0, 40),
+      message: String(it.message || "").slice(0, 120),
+      kind: ["medals", "ticketsFree", "ticketsPaid", "item"].includes(it.kind) ? it.kind : "medals",
+      itemId: it.itemId ? String(it.itemId) : "",
+      amount,
+      createdAt,
+      expiresAt,
+    });
+  }
+  return list.slice(-100);
+}
+function prunePlayerInbox(p, nowMs = Date.now()) {
+  if (!p) return false;
+  if (!Array.isArray(p.inbox)) { p.inbox = []; return false; }
+  const before = p.inbox.length;
+  p.inbox = p.inbox.filter((it) => it && Number(it.expiresAt) > nowMs);
+  return p.inbox.length !== before;
+}
+function addInboxReward(p, { title, message = "", kind = "medals", itemId = "", amount = 1 }, nowMs = Date.now()) {
+  if (!p) return null;
+  prunePlayerInbox(p, nowMs);
+  const entry = {
+    id: `inb_${nowMs}_${crypto.randomBytes(4).toString("hex")}`,
+    title: String(title || "プレゼント").slice(0, 40),
+    message: String(message || "").slice(0, 120),
+    kind: ["medals", "ticketsFree", "ticketsPaid", "item"].includes(kind) ? kind : "medals",
+    itemId: itemId ? String(itemId) : "",
+    amount: Math.max(1, Math.floor(Number(amount) || 1)),
+    createdAt: nowMs,
+    expiresAt: nowMs + INBOX_EXPIRE_MS,
+  };
+  p.inbox.push(entry);
+  if (p.inbox.length > 100) p.inbox.shift();
+  return entry;
+}
+function applyInboxRewardToPlayer(p, entry) {
+  if (!p || !entry) return "";
+  const amt = Math.max(1, Math.floor(Number(entry.amount) || 1));
+  if (entry.kind === "medals") {
+    p.medals += amt;
+    return `メダル +${amt.toLocaleString()}`;
+  }
+  if (entry.kind === "ticketsFree") {
+    p.ticketsFree = Math.max(0, Math.floor(Number(p.ticketsFree) || 0)) + amt;
+    p.ticketsPaid = Math.max(0, Math.floor(Number(p.ticketsPaid ?? p.tickets) || 0));
+    p.tickets = p.ticketsFree + p.ticketsPaid;
+    return `無償チケット +${amt.toLocaleString()}`;
+  }
+  if (entry.kind === "ticketsPaid") {
+    p.ticketsPaid = Math.max(0, Math.floor(Number(p.ticketsPaid ?? p.tickets) || 0)) + amt;
+    p.ticketsFree = Math.max(0, Math.floor(Number(p.ticketsFree) || 0));
+    p.tickets = p.ticketsFree + p.ticketsPaid;
+    return `有償チケット +${amt.toLocaleString()}`;
+  }
+  if (entry.kind === "item" && entry.itemId) {
+    if (!p.items || typeof p.items !== "object") p.items = {};
+    p.items[entry.itemId] = Math.max(0, Math.floor(Number(p.items[entry.itemId]) || 0)) + amt;
+    const def = ITEM_DEFS[entry.itemId];
+    return `${def ? def.name : entry.itemId} ×${amt}`;
+  }
+  return "";
+}
+function buildClientItemsList(p) {
+  const bag = (p && p.items && typeof p.items === "object") ? p.items : {};
+  const list = [];
+  for (const [itemId, qty] of Object.entries(bag)) {
+    const count = Math.max(0, Math.floor(Number(qty) || 0));
+    if (count <= 0) continue;
+    const def = ITEM_DEFS[itemId] || { id: itemId, name: itemId, desc: "所持アイテム", usable: false };
+    list.push({ id: itemId, name: def.name, desc: def.desc, usable: Boolean(def.usable), count });
+  }
+  return list;
+}
 const stripeConfig = {
   secretKey: cleanEnv(process.env.STRIPE_SECRET_KEY || localConfig.STRIPE_SECRET_KEY),
   webhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET || localConfig.STRIPE_WEBHOOK_SECRET),
