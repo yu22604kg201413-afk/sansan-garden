@@ -590,16 +590,28 @@ function restoreStatsFromObject(raw) {
   if (typeof raw.sansanJpDoneDay === "string") serverStats.sansanJpDoneDay = raw.sansanJpDoneDay;
   if (Array.isArray(raw.processedPayments)) serverStats.processedPayments = raw.processedPayments.filter((x) => typeof x === "string").slice(-2000);
 }
+function hasActiveRoundState() {
+  if (game.betsLocked || game.phase !== "BETTING" || game.jpc.active || game.sansanJp.active) return true;
+  for (const rec of game.bets.values()) {
+    if (rec && (rec.balloon || rec.bingo || rec.tower || rec.baccarat)) return true;
+  }
+  return false;
+}
+
 function serializeActiveRound() {
-  if (!game.betsLocked || game.bets.size === 0 || game.phase === "BETTING" || game.phase === "RESULT") return null;
+  if (!hasActiveRoundState()) return null;
   const betsObj = {}; for (const [pid, rec] of game.bets.entries()) betsObj[pid] = rec;
   const cardsObj = {}; for (const [pid, card] of game.bingoCards.entries()) cardsObj[pid] = card;
   const stepTrackObj = {}; for (const [pid, tr] of game.roundStepTrack.entries()) stepTrackObj[pid] = tr;
   const miniTotalObj = {}; for (const [pid, amt] of game.roundMiniTotalBets.entries()) miniTotalObj[pid] = amt;
   const miniBetsObj = {}; for (const [pid, mb] of game.jpc.miniBets.entries()) miniBetsObj[pid] = mb;
+  const jpcEnteredIds = [];
+  for (const p of players.values()) if (p.jpcEnteredThisRound) jpcEnteredIds.push(p.id);
   return {
     savedAt: Date.now(),
     phase: game.phase,
+    countdown: Math.max(0, Number(game.countdown) || 0),
+    betsLocked: Boolean(game.betsLocked),
     ballCount: game.ballCount,
     firstThreeOuts: game.firstThreeOuts,
     patternIndex: game.patternIndex,
@@ -612,6 +624,7 @@ function serializeActiveRound() {
     revivalRetPatternIdx: game.revivalRetPatternIdx,
     spVariant: game.spVariant,
     spRevealed: game.spRevealed,
+    spTeasing: Boolean(game.spTeasing),
     revivalUsed: game.revivalUsed,
     bonusMult: game.bonusMult,
     towerOddsMult: game.towerOddsMult,
@@ -627,10 +640,31 @@ function serializeActiveRound() {
     bingoQueueB: game.bingoQueueB,
     bingoNextNumsA: game.bingoNextNumsA,
     bingoNextNumsB: game.bingoNextNumsB,
-    isPerfectRound: game.isPerfectRound,
+    isPerfectRound: Boolean(game.isPerfectRound),
     baccarat: game.baccarat,
     history: game.history,
     roundJpcLogs: game.roundJpcLogs,
+    pendingHit: game.pendingHit ? { ...game.pendingHit } : null,
+    nextAction: game.nextAction || null,
+    pendingEndText: game.pendingEndText || "",
+    pendingReturnMult: Number(game.pendingReturnMult) || 0,
+    lastReturnMult: Number(game.lastReturnMult) || 0,
+    lastResults: Array.isArray(game.lastResults) ? game.lastResults : [],
+    statusMessage: game.statusMessage,
+    outerAngle,
+    innerAngle,
+    ball: {
+      active: Boolean(ball.active),
+      mode: ball.mode,
+      x: ball.x,
+      y: ball.y,
+      vx: ball.vx,
+      vy: ball.vy,
+      age: ball.age,
+      stickDuration: ball.stickDuration,
+      lockedIndex: ball.lockedIndex,
+      lockAge: ball.lockAge,
+    },
     jpc: {
       active: game.jpc.active,
       stations: game.jpc.stations,
@@ -641,15 +675,54 @@ function serializeActiveRound() {
       winnerName: game.jpc.winnerName,
       winnerJpMult: game.jpc.winnerJpMult,
     },
+    sansanJp: game.sansanJp && game.sansanJp.active ? game.sansanJp : null,
+    jpcEnteredIds,
+    stationSeats: Array.from(stationSeats.entries()),
+    bgm: {
+      activeScene: activeBgmScene,
+      elapsedEntries: Array.from(sceneElapsedMsMap.entries()),
+    },
     bets: betsObj,
     bingoCards: cardsObj,
     roundStepTrack: stepTrackObj,
     roundMiniTotalBets: miniTotalObj,
   };
 }
+
+function restoreBingoNextNumsFromSave(saved) {
+  game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsA || {}) };
+  for (const s of SUITS) {
+    const v = Number(game.bingoNextNumsA[s]);
+    if (!Number.isInteger(v) || v < BINGO_SUIT_RANGES[s].min || v > BINGO_SUIT_RANGES[s].max) {
+      game.bingoNextNumsA[s] = pickNextBingoNumberForSuitA(s);
+    }
+  }
+  game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsB || {}) };
+  if (!Array.isArray(game.bingoQueueB) || (game.bingoQueueB.length === 0 && game.bingoCalledB.length === 0)) {
+    const calledSet = new Set(game.bingoCalledB || []);
+    const rem = [];
+    for (let n = 1; n <= BINGO_MAX_NUM; n++) if (!calledSet.has(n)) rem.push(n);
+    game.bingoQueueB = shuffleArray(rem);
+  }
+  syncBingoBState();
+}
+
 function restoreActiveRound(saved) {
-  if (!saved || !saved.bets || typeof saved.bets !== "object") return false;
-  game.betsLocked = true;
+  if (!saved || typeof saved !== "object") return false;
+  const savedAt = Number(saved.savedAt) || Date.now();
+  const downtimeMs = Math.max(0, Date.now() - savedAt);
+  const VALID_PHASES = new Set([
+    "BETTING", "OUTER_DELAY", "INNER_DELAY", "ZOOM_OUT_DELAY", "LAUNCH_PAUSE",
+    "ROLLING_OUTER", "ROLLING_SPECIAL", "ROLLING_SANSAN_INNER",
+    "ROLLING_REVIVAL_OUTER", "ROLLING_REVIVAL_INNER",
+    "ROLLING_JPC_OUTER", "ROLLING_JPC_INNER",
+    "COLLECTING", "REVIVAL_SILENCE", "JPC_PREP", "JPC_RESULT",
+    "PERFECT_HOLD", "RESULT", "SANSAN_JP",
+  ]);
+
+  const savedPhase = VALID_PHASES.has(saved.phase) ? saved.phase : (saved.betsLocked === false ? "BETTING" : "OUTER_DELAY");
+  game.phase = savedPhase;
+  game.betsLocked = saved.betsLocked !== undefined ? Boolean(saved.betsLocked) : (savedPhase !== "BETTING");
   game.ballCount = Math.max(0, Math.floor(Number(saved.ballCount) || 0));
   game.firstThreeOuts = Math.max(0, Math.floor(Number(saved.firstThreeOuts) || 0));
   game.patternIndex = Number.isInteger(saved.patternIndex) ? saved.patternIndex : 0;
@@ -662,7 +735,7 @@ function restoreActiveRound(saved) {
   game.revivalRetPatternIdx = Number.isInteger(saved.revivalRetPatternIdx) ? saved.revivalRetPatternIdx : 0;
   game.spVariant = saved.spVariant || "hidden";
   game.spRevealed = Boolean(saved.spRevealed);
-  game.spTeasing = false;
+  game.spTeasing = Boolean(saved.spTeasing);
   game.revivalUsed = Boolean(saved.revivalUsed);
   game.bonusMult = Number(saved.bonusMult) || 1.0;
   game.towerOddsMult = Number(saved.towerOddsMult) || 1.0;
@@ -673,32 +746,61 @@ function restoreActiveRound(saved) {
   game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.towerSuitStreaks || {}) };
   game.pairHits = Object.fromEntries(PAIR_IDS.map((id) => [id, 0]));
   Object.assign(game.pairHits, saved.pairHits || {});
+
   if (saved.balloon) {
     const restoredA = saved.balloon.modeA ? { ...createInitialBalloonAState(), ...saved.balloon.modeA } : createInitialBalloonAState();
     if (!PAIR_IDS.includes(restoredA.spPairId)) restoredA.spPairId = PAIR_IDS[Math.floor(Math.random() * PAIR_IDS.length)];
     restoredA.chanceTimeLeft = Math.max(0, Math.floor(Number(restoredA.chanceTimeLeft) || 0));
-    game.balloon = { ...game.balloon, ...saved.balloon, lastPopEvents: [], modeA: restoredA };
+    game.balloon = {
+      ...game.balloon,
+      ...saved.balloon,
+      current: saved.balloon.current || createBalloonLayer(saved.balloon.stage || 1),
+      next: saved.balloon.next || createBalloonLayer((saved.balloon.stage || 1) + 1),
+      lastPopEvents: Array.isArray(saved.balloon.lastPopEvents) ? saved.balloon.lastPopEvents : [],
+      modeA: restoredA,
+    };
+  } else {
+    game.balloon = { stage: 1, levelUpSeq: 0, popSeq: 0, lastPopEvents: [], totalRateA: 0, totalRateB: 0, poppedCount: 0, current: createBalloonLayer(1), next: createBalloonLayer(2), modeA: createInitialBalloonAState() };
   }
-  game.isPerfectRound = Boolean(saved.isPerfectRound);
+
+  game.isPerfectRound = Boolean(saved.isPerfectRound || savedPhase === "PERFECT_HOLD");
   game.bingoCalledA = Array.isArray(saved.bingoCalledA) ? saved.bingoCalledA.slice() : [];
   game.bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [];
   game.bingoQueueB = Array.isArray(saved.bingoQueueB) ? saved.bingoQueueB.slice() : [];
-  game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsA || {}) };
-  game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsB || {}) };
-  initBingoNextNums(false);
   if (saved.baccarat) game.baccarat = { ...game.baccarat, ...saved.baccarat };
   updateBaccaratWinner();
   game.history = Array.isArray(saved.history) ? saved.history.slice(-60) : [];
   game.roundJpcLogs = Array.isArray(saved.roundJpcLogs) ? saved.roundJpcLogs.slice() : [];
 
   game.bets.clear();
-  for (const [pid, rec] of Object.entries(saved.bets)) game.bets.set(pid, rec);
+  for (const [pid, rec] of Object.entries(saved.bets || {})) game.bets.set(pid, rec);
   game.bingoCards.clear();
   for (const [pid, card] of Object.entries(saved.bingoCards || {})) game.bingoCards.set(pid, card);
+  restoreBingoNextNumsFromSave(saved);
+
   game.roundStepTrack.clear();
   for (const [pid, tr] of Object.entries(saved.roundStepTrack || {})) game.roundStepTrack.set(pid, tr);
   game.roundMiniTotalBets.clear();
   for (const [pid, amt] of Object.entries(saved.roundMiniTotalBets || {})) game.roundMiniTotalBets.set(pid, Number(amt) || 0);
+
+  for (const p of players.values()) p.jpcEnteredThisRound = false;
+  if (Array.isArray(saved.jpcEnteredIds)) {
+    for (const pid of saved.jpcEnteredIds) {
+      const p = players.get(pid);
+      if (p) p.jpcEnteredThisRound = true;
+    }
+  }
+
+  stationSeats.clear();
+  if (Array.isArray(saved.stationSeats)) {
+    for (const entry of saved.stationSeats) {
+      if (Array.isArray(entry) && entry.length === 2) {
+        const stNo = Math.floor(Number(entry[0]) || 0);
+        const pid = String(entry[1] || "");
+        if (stNo >= 1 && stNo <= 10 && pid) stationSeats.set(stNo, pid);
+      }
+    }
+  }
 
   const savedJpc = saved.jpc || {};
   const miniBetsMap = new Map();
@@ -714,125 +816,199 @@ function restoreActiveRound(saved) {
     winnerJpMult: Number(savedJpc.winnerJpMult) || 1,
   };
 
-  ball.active = false;
-  ball.lockedIndex = null;
-  game.pendingHit = null;
-  if (game.jpc.active && game.jpc.winnerStation === null) {
-    game.phase = "JPC_PREP";
-    game.countdown = JPC_PREP_SEC;
-    game.nextAction = "jpc_outer";
-  } else if (game.ballCount >= MAX_BALLS) {
-    game.isPerfectRound = true; game.phase = "PERFECT_HOLD";
-    game.countdown = PERFECT_HOLD_SEC;
-    game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+  if (saved.sansanJp && saved.sansanJp.active && saved.sansanJp.playersState) {
+    const sj = saved.sansanJp;
+    const prev = sj.prevState ? { ...sj.prevState, pausedAt: (Number(sj.prevState.pausedAt) || savedAt) + downtimeMs } : null;
+    game.sansanJp = {
+      ...sj,
+      active: true,
+      startedAt: (Number(sj.startedAt) || Date.now()) + downtimeMs,
+      winnerReadyAt: sj.winnerReadyAt ? Number(sj.winnerReadyAt) + downtimeMs : 0,
+      winnerEndAt: sj.winnerEndAt ? Number(sj.winnerEndAt) + downtimeMs : 0,
+      prevState: prev,
+    };
   } else {
-    game.phase = "OUTER_DELAY";
-    game.countdown = OUTER_DELAY_SEC;
-    game.nextAction = "outer";
+    game.sansanJp.active = false;
   }
-  game.statusMessage = `♻️ サーバー復帰：第 ${game.ballCount} 球の状態を復元しました`;
-  return true;
-}
-async function persistActiveRound(snapshotObj) {
-  if (useUpstash) { try { if (snapshotObj) await upstashCommand(["SET", UPSTASH_ACTIVE_ROUND_KEY, JSON.stringify(snapshotObj)]); else await upstashCommand(["DEL", UPSTASH_ACTIVE_ROUND_KEY]); } catch (e) {} }
-  else { try { if (snapshotObj) fs.writeFileSync(ACTIVE_ROUND_PATH, JSON.stringify(snapshotObj), "utf8"); else if (fs.existsSync(ACTIVE_ROUND_PATH)) fs.unlinkSync(ACTIVE_ROUND_PATH); } catch (e) {} }
-}
-function simulateInterruptedRound(saved) {
-  if (!saved || !saved.bets || typeof saved.bets !== "object") return 0;
-  let ballCount = saved.ballCount || 0, bonusMult = saved.bonusMult || 1.0, towerOddsMult = saved.towerOddsMult || 1.0;
-  const suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.suitHits || {}) }, pairHits = { ...(saved.pairHits || {}) }, streaks = { sun: 0, drop: 0, leaf: 0, flower: 0, ...(saved.towerSuitStreaks || {}) };
-  const balloon = saved.balloon || { stage: 1, totalRateA: 0, totalRateB: 0, current: createBalloonLayer(1), next: createBalloonLayer(2) };
-  const bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [], bingoCards = saved.bingoCards || {};
-  const bac = saved.baccarat || { playerCards: generatePokerHand(), bankerCards: generatePokerHand(), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1 };
-  while (ballCount < MAX_BALLS) {
-    ballCount += 1; const roll = Math.random(); if (roll < 0.10) { if (ballCount >= 4) break; continue; }
-    let hitSuits = [], hitPairId = null;
-    if (roll < 0.20) { if (Math.random() < 0.85) { const pair = TWO_SUIT_PAIRS[Math.floor(Math.random() * TWO_SUIT_PAIRS.length)]; hitSuits = pair.suits; hitPairId = pair.id; } else { bonusMult = round2(bonusMult + (Math.random() < 0.5 ? 0.1 : 0.5)); continue; } }
-    else hitSuits = [randomSuit()];
-    for (const s of hitSuits) suitHits[s] = (suitHits[s] || 0) + 1;
-    if (hitPairId) pairHits[hitPairId] = (pairHits[hitPairId] || 0) + 1;
-    for (const s of SUITS) { if (hitSuits.includes(s)) { streaks[s] = (streaks[s] || 0) + 1; if (streaks[s] >= 3) towerOddsMult = round2(towerOddsMult + rollTowerOddsUp()); } else streaks[s] = 0; }
-    if (balloon.current && balloon.current.slots) {
-      for (const s of hitSuits) {
-        const matching = balloon.current.slots.filter((sl) => !sl.popped && sl.hp > 0 && sl.suit === s);
-        if (matching.length === 0 && balloon.next) upgradeBalloonNextLayer(balloon.next);
-        else { let nextPop = false; for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; if (sl.role === "next") nextPop = true; else if (sl.role === "prize") { balloon.totalRateA = round2((balloon.totalRateA || 0) + sl.rateA); balloon.totalRateB = round2((balloon.totalRateB || 0) + sl.rateB); } } } if (nextPop && balloon.next) { balloon.current = balloon.next; balloon.stage = balloon.current.stage; balloon.next = createBalloonLayer(balloon.stage + 1); } }
+
+  if (Number.isFinite(Number(saved.outerAngle))) outerAngle = Number(saved.outerAngle);
+  if (Number.isFinite(Number(saved.innerAngle))) innerAngle = Number(saved.innerAngle);
+
+  if (saved.ball && typeof saved.ball === "object") {
+    ball.active = Boolean(saved.ball.active);
+    ball.mode = saved.ball.mode === "inner" ? "inner" : "outer";
+    ball.x = Number.isFinite(Number(saved.ball.x)) ? Number(saved.ball.x) : CX;
+    ball.y = Number.isFinite(Number(saved.ball.y)) ? Number(saved.ball.y) : CY;
+    ball.vx = Number.isFinite(Number(saved.ball.vx)) ? Number(saved.ball.vx) : 0;
+    ball.vy = Number.isFinite(Number(saved.ball.vy)) ? Number(saved.ball.vy) : 0;
+    ball.age = Math.max(0, Number(saved.ball.age) || 0);
+    ball.stickDuration = Math.max(0.5, Number(saved.ball.stickDuration) || 13.0);
+    ball.lockedIndex = Number.isInteger(saved.ball.lockedIndex) ? saved.ball.lockedIndex : null;
+    ball.lockAge = Math.max(0, Number(saved.ball.lockAge) || 0);
+    ball.lastRimSound = 0;
+  } else {
+    ball.active = false;
+    ball.lockedIndex = null;
+  }
+
+  game.pendingHit = (saved.pendingHit && typeof saved.pendingHit === "object")
+    ? { isOuter: Boolean(saved.pendingHit.isOuter), idx: Math.max(0, Math.floor(Number(saved.pendingHit.idx) || 0)) }
+    : null;
+  game.nextAction = saved.nextAction ?? null;
+  game.pendingEndText = typeof saved.pendingEndText === "string" ? saved.pendingEndText : "";
+  game.pendingReturnMult = Number.isFinite(Number(saved.pendingReturnMult)) ? Number(saved.pendingReturnMult) : 0;
+  game.lastReturnMult = Number.isFinite(Number(saved.lastReturnMult)) ? Number(saved.lastReturnMult) : 0;
+  game.lastResults = Array.isArray(saved.lastResults) ? saved.lastResults.slice() : [];
+  if (typeof saved.statusMessage === "string" && saved.statusMessage) game.statusMessage = saved.statusMessage;
+
+  if (Number.isFinite(Number(saved.countdown))) {
+    game.countdown = Math.max(0, Number(saved.countdown));
+  } else {
+    game.countdown =
+      savedPhase === "BETTING" ? BETTING_SEC :
+      savedPhase === "JPC_PREP" ? JPC_PREP_SEC :
+      savedPhase === "JPC_RESULT" ? JPC_RESULT_SEC :
+      savedPhase === "PERFECT_HOLD" ? PERFECT_HOLD_SEC :
+      savedPhase === "RESULT" ? RESULT_SEC :
+      savedPhase === "INNER_DELAY" ? INNER_DELAY_SEC :
+      savedPhase === "ZOOM_OUT_DELAY" ? ZOOM_OUT_SEC :
+      savedPhase === "LAUNCH_PAUSE" ? LAUNCH_PAUSE_SEC :
+      savedPhase === "REVIVAL_SILENCE" ? REVIVAL_SILENCE_SEC :
+      OUTER_DELAY_SEC;
+  }
+
+  // 旧セーブデータ（ballやnextActionが未保存だった形式）からの安全フォールバック
+  if (game.phase.startsWith("ROLLING_") && !ball.active) {
+    if (game.phase === "ROLLING_REVIVAL_OUTER") { game.phase = "OUTER_DELAY"; game.nextAction = "revival_outer"; game.countdown = OUTER_DELAY_SEC; }
+    else if (game.phase === "ROLLING_JPC_OUTER") { game.phase = "OUTER_DELAY"; game.nextAction = "jpc_outer"; game.countdown = OUTER_DELAY_SEC; }
+    else if (game.phase === "ROLLING_SPECIAL") { game.phase = "INNER_DELAY"; game.nextAction = "special"; game.countdown = INNER_DELAY_SEC; }
+    else if (game.phase === "ROLLING_SANSAN_INNER") { game.phase = "INNER_DELAY"; game.nextAction = "sansan_inner"; game.countdown = INNER_DELAY_SEC; }
+    else if (game.phase === "ROLLING_REVIVAL_INNER") { game.phase = "INNER_DELAY"; game.nextAction = "revival_inner"; game.countdown = INNER_DELAY_SEC; }
+    else if (game.phase === "ROLLING_JPC_INNER") { game.phase = "INNER_DELAY"; game.nextAction = "jpc_inner"; game.countdown = INNER_DELAY_SEC; }
+    else { game.phase = "OUTER_DELAY"; game.nextAction = "outer"; game.countdown = OUTER_DELAY_SEC; }
+  } else if (game.phase === "COLLECTING" && (!game.pendingHit || ball.lockedIndex === null)) {
+    game.phase = "OUTER_DELAY";
+    game.nextAction = game.outerMode === "jpc" ? "jpc_outer" : game.outerMode === "revival" ? "revival_outer" : "outer";
+    game.countdown = OUTER_DELAY_SEC;
+    ball.active = false;
+    ball.lockedIndex = null;
+  } else if (game.phase === "SANSAN_JP" && !game.sansanJp.active) {
+    game.phase = "OUTER_DELAY";
+    game.nextAction = "outer";
+    game.countdown = OUTER_DELAY_SEC;
+  }
+  if (!game.nextAction) {
+    if (game.phase === "OUTER_DELAY" || game.phase === "LAUNCH_PAUSE" || game.phase === "ZOOM_OUT_DELAY") {
+      game.nextAction = game.outerMode === "jpc" ? "jpc_outer" : game.outerMode === "revival" ? "revival_outer" : "outer";
+    } else if (game.phase === "INNER_DELAY") {
+      game.nextAction = game.innerMode === "jpc" ? "jpc_inner" : game.innerMode === "sansan_continue" ? "sansan_inner" : (game.innerMode === "revival_continue" || game.innerMode === "revival_return") ? "revival_inner" : "special";
+    } else if (game.phase === "JPC_PREP") {
+      game.nextAction = "jpc_outer";
+    }
+  }
+
+  sceneStartedAtMap.clear();
+  sceneElapsedMsMap.clear();
+  if (saved.bgm && Array.isArray(saved.bgm.elapsedEntries)) {
+    const nowMs = Date.now();
+    for (const entry of saved.bgm.elapsedEntries) {
+      if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string") {
+        const ms = Math.max(0, Number(entry[1]) || 0);
+        sceneElapsedMsMap.set(entry[0], ms);
+        sceneStartedAtMap.set(entry[0], nowMs - ms);
       }
     }
-    const drawnA = [], drawnB = [];
-    for (const s of hitSuits) {
-      const { min, max } = BINGO_SUIT_RANGES[s];
-      drawnA.push(min + Math.floor(Math.random() * (max - min + 1)));
-      const candB = []; for (let n = min; n <= max; n++) if (!bingoCalledB.includes(n)) candB.push(n);
-      if (candB.length > 0) { const pickB = candB[Math.floor(Math.random() * candB.length)]; bingoCalledB.push(pickB); drawnB.push(pickB); }
-    }
-    for (const card of Object.values(bingoCards)) {
-      if (!card || !card.cells) continue;
-      const drawn = card.type === "B" ? drawnB : drawnA;
-      for (const c of card.cells) if (c.num > 0 && drawn.includes(c.num)) c.opened = true;
-      card.lines = getWinningBingoLines(card.cells).length;
-    }
-    bac.drawMult = Math.min(9.9, round1((bac.drawMult || 1.1) + 0.2));
-    if (hitSuits.includes("sun") || hitSuits.includes("drop")) { bac.playerCards.shift(); bac.playerCards.push(randomSuit()); bac.playerHand = evaluatePokerHand(bac.playerCards); bac.playerMult = Math.min(9.9, round1((bac.playerMult || 0.7) + bac.playerHand.add)); }
-    if (hitSuits.includes("leaf") || hitSuits.includes("flower")) { bac.bankerCards.shift(); bac.bankerCards.push(randomSuit()); bac.bankerHand = evaluatePokerHand(bac.bankerCards); bac.bankerMult = Math.min(9.9, round1((bac.bankerMult || 0.7) + bac.bankerHand.add)); }
+    if (typeof saved.bgm.activeScene === "string") activeBgmScene = saved.bgm.activeScene;
+    lastBgmTickMs = nowMs;
   }
-  const pRank = evaluatePokerHand(bac.playerCards).rank, bRank = evaluatePokerHand(bac.bankerCards).rank, bacWinner = pRank > bRank ? "player" : bRank > pRank ? "banker" : "draw";
-  let compensatedPlayers = 0;
-  for (const [pid, rec] of Object.entries(saved.bets)) {
-    const pl = players.get(pid); if (!pl || !rec) continue;
-    let totalPay = 0;
-    if (rec.balloon) totalPay += Math.floor(rec.balloon.bet * (rec.balloon.type === "B" ? (balloon.totalRateB || 0) : (balloon.totalRateA || 0)) * bonusMult);
-    if (rec.bingo) totalPay += Math.floor(rec.bingo.bet * calcBingoLineRate(bingoCards[pid] ? bingoCards[pid].lines : 0, rec.bingo.type || "A") * bonusMult);
-    if (rec.tower) { const ch = rec.tower.choice, isPair = PAIR_IDS.includes(ch), stp = isPair ? (pairHits[ch] || 0) : (suitHits[ch] || 0); totalPay += Math.floor(rec.tower.bet * (isPair ? calcTowerPairRate(stp) : calcTowerSingleRate(stp)) * towerOddsMult * bonusMult); }
-    if (rec.baccarat && rec.baccarat.choice === bacWinner) totalPay += Math.floor(rec.baccarat.bet * (bacWinner === "player" ? bac.playerMult : bacWinner === "banker" ? bac.bankerMult : bac.drawMult) * bonusMult);
-    if (totalPay > 0) { pl.medals += totalPay; pl.pendingCompensation = (pl.pendingCompensation || 0) + totalPay; compensatedPlayers++; }
-  }
-  return compensatedPlayers;
+  return true;
 }
+
+async function persistActiveRound(snapshotObj) {
+  if (useUpstash) {
+    try { await upstashCommand(["SET", UPSTASH_ACTIVE_ROUND_KEY, JSON.stringify(snapshotObj)]); } catch (e) { console.error("Upstashラウンド保存エラー:", e.message || e); }
+  } else {
+    try {
+      if (snapshotObj) {
+        const tmpPath = `${ACTIVE_ROUND_PATH}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(snapshotObj), "utf8");
+        fs.renameSync(tmpPath, ACTIVE_ROUND_PATH);
+      } else if (fs.existsSync(ACTIVE_ROUND_PATH)) fs.unlinkSync(ACTIVE_ROUND_PATH);
+    } catch (e) { console.error("ローカルラウンド保存エラー:", e.message || e); }
+  }
+}
+
 async function loadAllData() {
   let savedRound = null;
   if (useUpstash) {
     try {
-      const pRes = await upstashCommand(["GET", UPSTASH_PLAYERS_KEY]); if (pRes) restorePlayersFromObject(typeof pRes === "string" ? JSON.parse(pRes) : pRes);
-      const sRes = await upstashCommand(["GET", UPSTASH_STATS_KEY]); if (sRes) restoreStatsFromObject(typeof sRes === "string" ? JSON.parse(sRes) : sRes);
-      const rRes = await upstashCommand(["GET", UPSTASH_ACTIVE_ROUND_KEY]); if (rRes) savedRound = typeof rRes === "string" ? JSON.parse(rRes) : rRes;
-    } catch (e) {}
+      const [pRes, sRes, rRes] = await upstashCommand(["MGET", UPSTASH_PLAYERS_KEY, UPSTASH_STATS_KEY, UPSTASH_ACTIVE_ROUND_KEY]);
+      if (pRes) restorePlayersFromObject(typeof pRes === "string" ? JSON.parse(pRes) : pRes);
+      if (sRes) restoreStatsFromObject(typeof sRes === "string" ? JSON.parse(sRes) : sRes);
+      if (rRes) {
+        const parsed = typeof rRes === "string" ? JSON.parse(rRes) : rRes;
+        if (parsed && typeof parsed === "object") savedRound = parsed;
+      }
+    } catch (e) { console.error("Upstash読込エラー:", e.message || e); }
   } else {
-    if (fs.existsSync(DATA_PATH)) try { restorePlayersFromObject(JSON.parse(fs.readFileSync(DATA_PATH, "utf8"))); } catch (e) {}
-    if (fs.existsSync(STATS_PATH)) try { restoreStatsFromObject(JSON.parse(fs.readFileSync(STATS_PATH, "utf8"))); } catch (e) {}
-    if (fs.existsSync(ACTIVE_ROUND_PATH)) try { savedRound = JSON.parse(fs.readFileSync(ACTIVE_ROUND_PATH, "utf8")); } catch (e) {}
-  }
-  const MAX_RESUME_AGE_MS = 5 * 60 * 1000;
-  if (savedRound) {
-    const savedAt = Number(savedRound.savedAt) || 0;
-    const elapsedMs = savedAt > 0 ? Math.max(0, Date.now() - savedAt) : MAX_RESUME_AGE_MS + 1;
-    const isAlreadyFinishedPhase = savedRound.phase === "RESULT" || savedRound.phase === "PERFECT_HOLD";
-    if (!isAlreadyFinishedPhase && elapsedMs <= MAX_RESUME_AGE_MS && restoreActiveRound(savedRound)) {
-      console.log(`♻️ ゲーム中状態を復元（第 ${game.ballCount} 球 / 経過 ${Math.round(elapsedMs / 1000)}秒）`);
-    } else {
-      const cnt = simulateInterruptedRound(savedRound);
-      await persistActiveRound(null);
-      await saveAllDataNow();
-      console.log(`🛠️ 終了後判定のため補填完了（${cnt}名）`);
+    if (fs.existsSync(DATA_PATH)) try { restorePlayersFromObject(JSON.parse(fs.readFileSync(DATA_PATH, "utf8"))); } catch (e) { console.error("players読込エラー:", e.message || e); }
+    if (fs.existsSync(STATS_PATH)) try { restoreStatsFromObject(JSON.parse(fs.readFileSync(STATS_PATH, "utf8"))); } catch (e) { console.error("stats読込エラー:", e.message || e); }
+    if (fs.existsSync(ACTIVE_ROUND_PATH)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(ACTIVE_ROUND_PATH, "utf8"));
+        if (parsed && typeof parsed === "object") savedRound = parsed;
+      } catch (e) { console.error("active_round読込エラー:", e.message || e); }
     }
   }
+  if (savedRound && restoreActiveRound(savedRound)) {
+    roundRestored = true;
+    console.log(`♻️ 停止時点の状態を完全復元（phase: ${game.phase} / 第 ${game.ballCount} 球 / BET記録: ${game.bets.size}名）`);
+  }
 }
-async function saveAllDataNow() {
-  if (isSaving) { savePending = true; return; }
+
+function saveAllDataNow() {
+  if (isSaving) {
+    savePending = true;
+    return currentSavePromise || Promise.resolve();
+  }
   isSaving = true;
-  try {
-    do {
-      savePending = false;
-      const pObj = {};
-      for (const [id, p] of players.entries()) {
-        if (!p.userId) p.userId = generateUniqueUserId();
-        pObj[id] = { userId: p.userId, nameChangedAt: p.nameChangedAt || 0, name: p.name, medals: p.medals, tickets: Math.max(0, Math.floor(Number(p.tickets) || 0)), isDiscord: Boolean(p.isDiscord), jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(p.pendingCompensation || 0)), bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", lastRoundBets: p.lastRoundBets || null, stats: ensurePlayerStats(p) };
-      }
-      const pStr = JSON.stringify(pObj), sStr = JSON.stringify({ recentIn: serverStats.recentIn, recentOut: serverStats.recentOut, ballsSinceLastJpc: serverStats.ballsSinceLastJpc, sansanJpPool: serverStats.sansanJpPool, sansanJpCarry: serverStats.sansanJpCarry, sansanJpDayKey: serverStats.sansanJpDayKey || "", sansanJpTriggerAt: serverStats.sansanJpTriggerAt || 0, sansanJpDoneDay: serverStats.sansanJpDoneDay || "", processedPayments: (serverStats.processedPayments || []).slice(-2000) });
-        if (useUpstash) { try { await upstashCommand(["SET", UPSTASH_PLAYERS_KEY, pStr]); await upstashCommand(["SET", UPSTASH_STATS_KEY, sStr]); } catch (e) {} }
-      else { try { fs.writeFileSync(DATA_PATH, JSON.stringify(pObj, null, 2), "utf8"); fs.writeFileSync(STATS_PATH, sStr, "utf8"); } catch (e) {} }
-    } while (savePending);
-  } finally { isSaving = false; }
+  currentSavePromise = (async () => {
+    try {
+      do {
+        savePending = false;
+        const pObj = {};
+        for (const [id, p] of players.entries()) {
+          if (!p.userId) p.userId = generateUniqueUserId();
+          pObj[id] = { userId: p.userId, nameChangedAt: p.nameChangedAt || 0, name: p.name, medals: p.medals, tickets: Math.max(0, Math.floor(Number(p.tickets) || 0)), isDiscord: Boolean(p.isDiscord), jpSteps: p.jpSteps || 0, jpValue: (p.jpSteps || 0) > 0 ? Math.max(0, Math.floor(p.jpValue || 0)) : 0, pendingCompensation: Math.max(0, Math.floor(p.pendingCompensation || 0)), bingoType: p.bingoType || "A", balloonType: p.balloonType || "A", lastRoundBets: p.lastRoundBets || null, stats: ensurePlayerStats(p) };
+        }
+        const pStr = JSON.stringify(pObj);
+        const sStr = JSON.stringify({ recentIn: serverStats.recentIn, recentOut: serverStats.recentOut, ballsSinceLastJpc: serverStats.ballsSinceLastJpc, sansanJpPool: serverStats.sansanJpPool, sansanJpCarry: serverStats.sansanJpCarry, sansanJpDayKey: serverStats.sansanJpDayKey || "", sansanJpTriggerAt: serverStats.sansanJpTriggerAt || 0, sansanJpDoneDay: serverStats.sansanJpDoneDay || "", processedPayments: (serverStats.processedPayments || []).slice(-2000) });
+        const snap = serializeActiveRound();
+        const rStr = JSON.stringify(snap);
+        if (useUpstash) {
+          try {
+            await upstashCommand(["MSET", UPSTASH_PLAYERS_KEY, pStr, UPSTASH_STATS_KEY, sStr, UPSTASH_ACTIVE_ROUND_KEY, rStr]);
+          } catch (e) { console.error("Upstash保存エラー:", e.message || e); }
+        } else {
+          try {
+            const writeAtomic = (filePath, content) => {
+              const tmpPath = `${filePath}.tmp`;
+              fs.writeFileSync(tmpPath, content, "utf8");
+              fs.renameSync(tmpPath, filePath);
+            };
+            writeAtomic(DATA_PATH, JSON.stringify(pObj, null, 2));
+            writeAtomic(STATS_PATH, sStr);
+            if (snap) writeAtomic(ACTIVE_ROUND_PATH, rStr);
+            else if (fs.existsSync(ACTIVE_ROUND_PATH)) fs.unlinkSync(ACTIVE_ROUND_PATH);
+          } catch (e) { console.error("ローカル保存エラー:", e.message || e); }
+        }
+      } while (savePending);
+    } finally {
+      isSaving = false;
+      currentSavePromise = null;
+    }
+  })();
+  return currentSavePromise;
 }
 const scheduleSaveAll = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveAllDataNow(), 300); };
 
