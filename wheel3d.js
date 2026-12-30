@@ -966,19 +966,19 @@
       }
       posAttr.needsUpdate = true;
       particleMat.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix);
-      particleMat.opacity = hitFlash ? (fastBlink ? 1.0 : 0.55) : (0.52 + slowPulse * 0.32);
+      particleMat.opacity = hitFlash ? (fastBlink ? 0.60 : 0.36) : (0.52 + slowPulse * 0.32);
     }
 
     pillars.forEach((pMat, idx) => {
       pMat.emissive.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.6);
-      pMat.emissiveIntensity = hitFlash ? (fastBlink ? 1.8 : 0.5) : (0.38 + 0.38 * Math.sin(tSec * 2.2 + idx * 0.8));
+      pMat.emissiveIntensity = hitFlash ? (fastBlink ? 0.90 : 0.35) : (0.38 + 0.38 * Math.sin(tSec * 2.2 + idx * 0.8));
     });
 
     for (let i = 0; i < ledMeshes.length; i++) {
       const m = ledMeshes[i].material;
       const chase = 0.5 + 0.5 * Math.sin(tSec * (hitFlash ? 16 : 4.2) - i * 0.65);
-      m.emissive.setHex(hitFlash && fastBlink ? 0xffffff : th.led);
-      m.emissiveIntensity = hitFlash ? (fastBlink ? 3.4 : 0.65) : 0.72 + chase * 1.5;
+      m.emissive.setHex(th.led);
+      m.emissiveIntensity = hitFlash ? (fastBlink ? 1.65 : 0.55) : 0.72 + chase * 1.5;
     }
 
     hubDomeMat.color.setHex(isSansanInner ? 0xffbe0b : isRevivalInner ? 0xff793f : isJpcInner ? 0xffd46b : isInnerActive ? 0xf6c453 : 0x575240);
