@@ -901,12 +901,12 @@
       innerFlowMatB.color.copy(isInnerActive ? tmpColCurA : tmpColCurB).lerp(tmpColWhite, flashMix * 0.75);
       const innerHit = Boolean(hitFlash && hitFlash.mode === "inner");
       innerFlowMatA.opacity = innerHit
-        ? (fastBlink ? 0.98 : 0.40)
+        ? (fastBlink ? 0.50 : 0.24)
         : isInnerActive
           ? (0.58 + slowPulse * 0.30 + cf * 0.25)
           : (0.14 + slowPulse * 0.08);
       innerFlowMatB.opacity = innerHit
-        ? (fastBlink ? 0.90 : 0.32)
+        ? (fastBlink ? 0.44 : 0.20)
         : isInnerActive
           ? (0.42 + (1 - slowPulse) * 0.26 + cf * 0.20)
           : (0.08 + (1 - slowPulse) * 0.06);
