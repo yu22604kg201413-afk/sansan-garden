@@ -1036,21 +1036,61 @@ function pickNextBingoNumberForSuitA(suit) {
   const { min, max } = BINGO_SUIT_RANGES[suit];
   return min + Math.floor(Math.random() * (max - min + 1));
 }
-// タイプB（非復元抽出）：一度出た数字は再出現しない（スート範囲が出切ったら終了）
-function pickNextBingoNumberForSuitB(suit) {
-  const usedSet = new Set(game.bingoCalledB);
-  for (const s of SUITS) if (s !== suit && game.bingoNextNumsB[s] !== null) usedSet.add(game.bingoNextNumsB[s]);
-  const { min, max } = BINGO_SUIT_RANGES[suit], cand = [];
-  for (let n = min; n <= max; n++) if (!usedSet.has(n)) cand.push(n);
-  return cand.length === 0 ? null : cand[Math.floor(Math.random() * cand.length)];
-}
-function initBingoNextNums() {
-  game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null };
-  game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null };
-  for (const s of SUITS) {
-    game.bingoNextNumsA[s] = pickNextBingoNumberForSuitA(s);
-    game.bingoNextNumsB[s] = pickNextBingoNumberForSuitB(s);
+// タイプB（左詰め最大6個ずつ・非復元抽出）：残り数字を左スートから最大6個ずつ詰める
+function getBingoBSuitMap() {
+  const map = new Map();
+  const q = Array.isArray(game.bingoQueueB) ? game.bingoQueueB : [];
+  for (let i = 0; i < q.length; i++) {
+    const bucketIdx = Math.min(3, Math.floor(i / BINGO_B_SLOT_MAX));
+    map.set(q[i], SUITS[bucketIdx]);
   }
+  return map;
+}
+function syncBingoBCardSuits(card) {
+  if (!card || card.type !== "B" || !Array.isArray(card.cells)) return;
+  const map = getBingoBSuitMap();
+  for (const c of card.cells) {
+    if (c.num > 0 && !c.opened && map.has(c.num)) c.suit = map.get(c.num);
+  }
+}
+function syncBingoBState() {
+  const q = Array.isArray(game.bingoQueueB) ? game.bingoQueueB : [];
+  game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null };
+  game.bingoCountsB = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+  SUITS.forEach((s, idx) => {
+    const start = idx * BINGO_B_SLOT_MAX;
+    game.bingoNextNumsB[s] = start < q.length ? q[start] : null;
+    game.bingoCountsB[s] = Math.min(BINGO_B_SLOT_MAX, Math.max(0, q.length - start));
+  });
+  for (const card of game.bingoCards.values()) syncBingoBCardSuits(card);
+}
+function initBingoNextNums(resetQueueB = false) {
+  game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null };
+  for (const s of SUITS) game.bingoNextNumsA[s] = pickNextBingoNumberForSuitA(s);
+  if (resetQueueB || !Array.isArray(game.bingoQueueB) || (game.bingoQueueB.length === 0 && game.bingoCalledB.length === 0)) {
+    const calledSet = new Set(game.bingoCalledB || []);
+    const rem = [];
+    for (let n = 1; n <= BINGO_MAX_NUM; n++) if (!calledSet.has(n)) rem.push(n);
+    game.bingoQueueB = shuffleArray(rem);
+  }
+  syncBingoBState();
+}
+function consumeBingoNumberForSuit(suit, type = "A") {
+  if (type === "B") {
+    const sIdx = SUITS.indexOf(suit);
+    if (sIdx < 0) return null;
+    const start = sIdx * BINGO_B_SLOT_MAX;
+    if (!Array.isArray(game.bingoQueueB) || start >= game.bingoQueueB.length) return null;
+    const [picked] = game.bingoQueueB.splice(start, 1);
+    game.bingoCalledB.push(picked);
+    syncBingoBState();
+    return picked;
+  }
+  let picked = game.bingoNextNumsA[suit];
+  if (picked === null) picked = pickNextBingoNumberForSuitA(suit);
+  if (!game.bingoCalledA.includes(picked)) game.bingoCalledA.push(picked);
+  game.bingoNextNumsA[suit] = pickNextBingoNumberForSuitA(suit);
+  return picked;
 }
 function consumeBingoNumberForSuit(suit, type = "A") {
   if (type === "B") {
