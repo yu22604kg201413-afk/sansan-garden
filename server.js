@@ -987,7 +987,8 @@ function getOrCreateBingoCard(pid, preferredType = null) {
   const pl = players.get(pid), targetType = preferredType || (pl && pl.bingoType) || "A", existing = game.bingoCards.get(pid);
   if (!existing || (preferredType && existing.type !== targetType && game.phase === "BETTING")) {
     const card = createBingoCard(targetType);
-    if (game.bingoCalled.length > 0) { const set = new Set(game.bingoCalled); for (const c of card.cells) if (c.num > 0 && set.has(c.num)) c.opened = true; card.winningLines = getWinningBingoLines(card.cells); card.lines = card.winningLines.length; }
+    const calledList = targetType === "B" ? game.bingoCalledB : game.bingoCalledA;
+    if (calledList.length > 0) { const set = new Set(calledList); for (const c of card.cells) if (c.num > 0 && set.has(c.num)) c.opened = true; card.winningLines = getWinningBingoLines(card.cells); card.lines = card.winningLines.length; }
     game.bingoCards.set(pid, card);
   }
   return game.bingoCards.get(pid);
