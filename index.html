@@ -1914,6 +1914,160 @@
       font-size: 0.58rem; font-weight: 900; color: #b9dcd4;
       background: rgba(255, 255, 255, 0.08); vertical-align: 1px;
     }
+    /* ===== 新ヘッダー配置（左：正方形アイコン／右：固定幅残高） ===== */
+    header {
+      flex-wrap: nowrap !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      gap: 8px !important;
+      padding: 6px 10px !important;
+      overflow: visible !important;
+    }
+    .header-left,
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .header-left { flex: 0 0 auto; }
+    .header-right { flex: 0 0 auto; margin-left: auto; }
+
+    /* 正方形アイコンボタン（メニュー／チャット） */
+    .icon-sq-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1.5px solid rgba(216, 178, 94, 0.55);
+      background: linear-gradient(180deg, #223834, #101e1c);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.65);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .icon-sq-btn:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .icon-sq-btn svg { width: 22px; height: 22px; display: block; }
+    .icon-sq-btn .unread-dot {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      font-size: 0.66rem;
+    }
+
+    /* 桁数に依存しない固定幅の残高枠（チケット／メダル） */
+    .balance-fixed {
+      width: 148px;
+      height: 40px;
+      padding: 0 10px !important;
+      border-radius: 999px;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 4px !important;
+      overflow: hidden;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      flex: 0 0 148px;
+    }
+    .balance-fixed .bal-num {
+      flex: 1 1 auto;
+      min-width: 0;
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.96rem;
+      font-weight: 900;
+    }
+    .balance-fixed .medal-plus-btn {
+      flex: 0 0 22px;
+      width: 22px;
+      height: 22px;
+      font-size: 0.92rem;
+    }
+
+    /* 抽選機HUD：BET下のST.〇 / PAYOUT下の参加人数 */
+    .hud-card.pair-card {
+      flex-direction: column !important;
+      align-items: stretch !important;
+      justify-content: center !important;
+      gap: 2px !important;
+    }
+    .hud-pair-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      width: 100%;
+    }
+    .hud-pair-sub {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      font-size: clamp(0.56rem, 2.1cqmin, 0.7rem);
+      font-weight: 800;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+    .hud-sub-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: inherit;
+      font-weight: 900;
+      padding: 0;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .hud-sub-btn:hover { color: var(--brass-hi); }
+
+    /* メニューモーダル */
+    .comp-box.menu-box { width: min(560px, 100%); max-height: 88dvh; display: flex; flex-direction: column; text-align: left; }
+    .menu-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-bottom: 12px; }
+    .menu-tab-btn {
+      padding: 7px 4px; border-radius: 10px;
+      border: 1px solid rgba(216, 178, 94, 0.34);
+      background: #102022; color: var(--muted);
+      font-size: 0.72rem; font-weight: 900; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+    .menu-tab-btn.active {
+      background: linear-gradient(180deg, #ffe07d, #c98212);
+      color: #191103; border-color: #fff3b0;
+    }
+    .menu-tab-pane { display: none; flex: 1 1 auto; overflow-y: auto; }
+    .menu-tab-pane.active { display: block; }
+    .menu-info-card {
+      background: rgba(15, 28, 32, 0.92);
+      border: 1.5px solid rgba(216, 178, 94, 0.34);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+    }
+    .menu-info-lbl { font-size: 0.76rem; color: var(--muted); font-weight: 800; }
+    .menu-info-val { font-size: 1.38rem; font-weight: 900; color: #ffe07d; margin-top: 2px; }
+    .menu-ticket-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .menu-action-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .menu-action-btn {
+      flex: 1 1 140px; padding: 10px 12px; border-radius: 10px;
+      border: 1.5px solid rgba(216, 178, 94, 0.45);
+      background: linear-gradient(180deg, #223834, #101e1c);
+      color: var(--text); font-size: 0.86rem; font-weight: 900; cursor: pointer;
+    }
+    .menu-action-btn:hover { border-color: #fff3b0; }
+
+    @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+      .icon-sq-btn { width: 34px; height: 34px; border-radius: 8px; }
+      .icon-sq-btn svg { width: 19px; height: 19px; }
+      .balance-fixed { width: 118px; flex: 0 0 118px; height: 34px; padding: 0 7px !important; }
+      .balance-fixed .bal-num { font-size: 0.8rem; }
+      .menu-tab-btn { font-size: 0.62rem; padding: 6px 2px; }
+    }
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
