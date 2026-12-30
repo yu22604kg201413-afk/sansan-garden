@@ -1435,26 +1435,52 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
   }
   if (popEvents.length > 0) { game.balloon.popSeq += 1; game.balloon.lastPopEvents = popEvents; broadcast({ type: "balloonPop", popSeq: game.balloon.popSeq, events: popEvents, stage: game.balloon.stage }); }
 
-  // バルーン Type A（4色全消し＋クリアボーナス＋NO HIT時 SANSAN SLOT）
+  // バルーン Type A（4色全消し＋SP2色チャンスタイム＋NO HIT時 SANSAN SLOT）
   if (!game.balloon.modeA) game.balloon.modeA = createInitialBalloonAState();
   const modeA = game.balloon.modeA;
-  const popColsA = [], clearEventsA = [];
+  const prevStageA = modeA.stage;
+  const wasChanceA = (modeA.chanceTimeLeft || 0) > 0;
+  const hitRepeatA = wasChanceA ? 2 : 1;
+  if (wasChanceA) modeA.chanceTimeLeft = Math.max(0, modeA.chanceTimeLeft - 1);
+
+  const popColsA = [], clearEventsA = [], slotEventsA = [];
   for (const s of suits) {
-    const slA = modeA.slots.find((sl) => sl.suit === s);
-    if (slA && !slA.popped && slA.hp > 0) {
-      applyBalloonAHitSlot(modeA, slA, popColsA, clearEventsA);
-    } else {
-      const slotRes = spinBalloonASansanSlot(modeA, popColsA, clearEventsA);
-      if (slotRes.kind === "jp_step") {
-        for (const rec of game.bets.values()) {
-          if (rec.balloon && rec.balloon.type === "A") {
-            grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, 1.0, "🎰SANSAN SLOT");
+    for (let rep = 0; rep < hitRepeatA; rep++) {
+      const slA = modeA.slots.find((sl) => sl.suit === s);
+      if (slA && !slA.popped && slA.hp > 0) {
+        applyBalloonAHitSlot(modeA, slA, popColsA, clearEventsA);
+      } else {
+        const slotRes = spinBalloonASansanSlot(modeA, popColsA, clearEventsA);
+        slotEventsA.push(slotRes);
+        if (slotRes.kind === "chance_time") {
+          modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
+          modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
+          modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
+          modeA.lastChanceSource = "slot";
+          broadcast({ type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "slot" });
+        } else if (slotRes.kind === "jp_step") {
+          for (const rec of game.bets.values()) {
+            if (rec.balloon && rec.balloon.type === "A") {
+              grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, 1.0, "🎰SANSAN SLOT");
+            }
           }
         }
       }
     }
   }
-  if (clearEventsA.length > 0 && modeA.stage >= STEP_TARGETS.balloonStockStage) {
+  // 指定2色スートがHITしたら、通常の2色ヒット後にチャンスタイム +3回（期間中も+3回追加）
+  if (pairId && pairId === modeA.spPairId) {
+    modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
+    modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
+    modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
+    modeA.lastChanceSource = "sp_pair";
+    broadcast({ type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "sp_pair", pairId });
+  }
+  if (slotEventsA.length > 0) {
+    modeA.lastSlotEvents = slotEventsA;
+    broadcast({ type: "balloonASlotBatch", seq: modeA.slotSeq, events: slotEventsA });
+  }
+  if (modeA.stage > prevStageA && modeA.stage >= STEP_TARGETS.balloonStockStage) {
     for (const rec of game.bets.values()) {
       if (rec.balloon && rec.balloon.type === "A") {
         grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達");
