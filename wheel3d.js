@@ -862,16 +862,16 @@
     // 周囲ネオン方眼・床グロウ・回転アーク・放射ライン・波紋・ノード・粒子を更新
     neonGridMat.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.75);
     neonGridMat.opacity = hitFlash
-      ? (fastBlink ? 0.92 : 0.42)
+      ? (fastBlink ? 0.48 : 0.28)
       : isExcitingMode
         ? (0.50 + slowPulse * 0.28 + (fastBlink && isSpecialTension ? 0.16 : 0))
         : (0.36 + slowPulse * 0.16 + cf * 0.25);
 
     neonGlowFloorMat.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.5);
-    neonGlowFloorMat.opacity = hitFlash ? (fastBlink ? 0.95 : 0.45) : (0.42 + slowPulse * 0.26 + cf * 0.3);
+    neonGlowFloorMat.opacity = hitFlash ? (fastBlink ? 0.52 : 0.32) : (0.42 + slowPulse * 0.26 + cf * 0.3);
 
     baseNeonRingMat.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix);
-    baseNeonRingMat.opacity = hitFlash ? (fastBlink ? 1.0 : 0.5) : (0.62 + slowPulse * 0.32);
+    baseNeonRingMat.opacity = hitFlash ? (fastBlink ? 0.65 : 0.38) : (0.62 + slowPulse * 0.32);
 
     // 外周・内周の盤面ネオン光流（球数・特別モード・入賞フラッシュで加速＆色変化）
     const ballStageBoost = Math.min(1, (st ? (st.ballCount || 0) : 0) / 50);
