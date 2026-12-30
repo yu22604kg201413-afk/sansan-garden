@@ -192,7 +192,7 @@ function normalizePlayerInbox(raw, nowMs = Date.now()) {
       id: String(it.id),
       title: String(it.title || "プレゼント").slice(0, 40),
       message: String(it.message || "").slice(0, 120),
-      kind: ["medals", "ticketsFree", "ticketsPaid", "item"].includes(it.kind) ? it.kind : "medals",
+      kind: ["medals", "ticketsFree", "ticketsPaid", "item", "exp"].includes(
       itemId: it.itemId ? String(it.itemId) : "",
       amount,
       createdAt,
