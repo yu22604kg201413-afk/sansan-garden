@@ -1978,15 +1978,24 @@ wss.on("connection", (ws, req) => {
 
 const TICK_DT = 1 / 60; let tickCount = 0;
 
-                                                                                                                                                                  setInterval(() => {
+setInterval(() => {
   const loopNow = Date.now();
+  const prevPhase = game.phase;
   if (game.phase !== "SANSAN_JP") {
     if (tickCount % 60 === 0 || !serverStats.sansanJpDayKey) ensureDailySansanJpSchedule(loopNow);
     if (serverStats.sansanJpDoneDay !== serverStats.sansanJpDayKey && serverStats.sansanJpTriggerAt > 0 && loopNow >= serverStats.sansanJpTriggerAt && wss.clients.size > 0) {
       startSansanJackpotGame(loopNow);
     }
   }
-  if (game.phase === "SANSAN_JP") { stepSansanJp(); tickCount += 1; if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot()); return; }if (["BETTING","OUTER_DELAY","INNER_DELAY","ZOOM_OUT_DELAY","LAUNCH_PAUSE","REVIVAL_SILENCE","JPC_PREP","JPC_RESULT","PERFECT_HOLD","RESULT"].includes(game.phase)) {
+  if (game.phase === "SANSAN_JP") {
+    stepSansanJp();
+    tickCount += 1;
+    if (game.phase !== prevPhase && hasActiveRoundState()) scheduleSaveAll();
+    else if (tickCount % 300 === 0 && hasActiveRoundState()) saveAllDataNow();
+    if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot());
+    return;
+  }
+  if (["BETTING","OUTER_DELAY","INNER_DELAY","ZOOM_OUT_DELAY","LAUNCH_PAUSE","REVIVAL_SILENCE","JPC_PREP","JPC_RESULT","PERFECT_HOLD","RESULT"].includes(game.phase)) {
     game.countdown -= TICK_DT;
     if (game.phase === "INNER_DELAY" && game.nextAction === "special") {
       if (!game.spTeasing && !game.spRevealed && game.countdown <= 3.0 && game.countdown > 2.0) { game.spTeasing = true; sendSfx("sp_tease"); }
@@ -2005,17 +2014,31 @@ const TICK_DT = 1 / 60; let tickCount = 0;
       else if (game.phase === "RESULT") { resetForNextRound(); }
     }
   }
-  stepPhysics(TICK_DT); tickCount += 1; if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot());
+  stepPhysics(TICK_DT); tickCount += 1;
+  if (game.phase !== prevPhase && hasActiveRoundState()) scheduleSaveAll();
+  else if (tickCount % 300 === 0 && hasActiveRoundState()) saveAllDataNow();
+  if (tickCount % 2 === 0 && wss.clients.size > 0) broadcast(buildSnapshot());
 }, 1000 / 60);
 
-async function shutdown() { await saveAllDataNow(); process.exit(0); }
-process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);
+let isShuttingDown = false;
+async function shutdown(reason = "SIGTERM") {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`💾 停止前セーブ実行（${reason}）`);
+  clearTimeout(saveTimer);
+  try { await saveAllDataNow(); } catch (e) { console.error("停止前セーブ失敗:", e); }
+  process.exit(reason === "uncaughtException" ? 1 : 0);
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("uncaughtException", (err) => { console.error("uncaughtException:", err); shutdown("uncaughtException"); });
+process.on("unhandledRejection", (err) => { console.error("unhandledRejection:", err); });
 
- async function startServer() {
+async function startServer() {
   await loadAllData();
   ensureDailySansanJpSchedule(Date.now());
-  if (!game.betsLocked) resetForNextRound();
-  else { initBingoNextNums(); syncAllPlayers(); }
+  if (!roundRestored) resetForNextRound();
+  else syncAllPlayers();
   server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
 }
 startServer();
