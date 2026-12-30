@@ -3666,16 +3666,59 @@
 
       let html = "";
       if (activeTab === "balloon") {
-        const b = st.balloon, curLayer = b.current, nextLayer = displayedNextLayer || b.next;
+        const b = st.balloon, ba = b.modeA || null, curLayer = b.current, nextLayer = displayedNextLayer || b.next;
         const bType = mySummary.balloon.bet > 0 ? mySummary.balloon.type : (me.balloonType || "A");
         const hasBet = mySummary.balloon.bet > 0, refBet = hasBet ? mySummary.balloon.bet : 100;
         const curMedals = hasBet ? Math.floor(mySummary.balloon.bet * (bType === "B" ? b.totalRateB : b.totalRateA) * st.bonusMult) : 0;
         setRollTarget("balloon_pay", curMedals, delayMs);
         const spBl = allProg.balloon || {};
+        const headStage = (bType === "A" && ba) ? ba.stage : b.stage;
         if (isBetting) {
           html = `
-            <div class="pane-head"><span class="font-casino">STAGE ${b.stage}</span><div class="type-toggle"><button class="type-btn ${bType === "A" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="A">Type A</button><button class="type-btn ${bType === "B" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.balloon.bet.toLocaleString()}</span></div>
+            <div class="pane-head"><span class="font-casino">STAGE ${headStage}</span><div class="type-toggle"><button class="type-btn ${bType === "A" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="A">Type A</button><button class="type-btn ${bType === "B" ? "active" : ""}" data-action="setType" data-game="balloon" data-val="B">Type B</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.balloon.bet.toLocaleString()}</span></div>
             ${renderHowToGuideHtml("balloon")}
+            ${renderAddBetBarHtml("balloon", isBetting, mySummary.balloon.bet)}
+          `;
+        } else if (bType === "A" && ba) {
+          const clearBonusMedals = Math.floor(refBet * (ba.clearBonusRate || 0) * st.bonusMult);
+          setRollTarget("ba_clear_bonus", clearBonusMedals, 0);
+          const isHighClear = ba.stage >= 7;
+          const slotBoxCls = balloonASlotPhase === "spinning" ? "spinning" : (balloonASlotPhase === "result" && balloonASlotData) ? `res-${balloonASlotData.kind}` : "";
+          const slotInner = balloonASlotPhase === "spinning"
+            ? `<div class="ss-slot-reel-track"><div class="ss-slot-item">ハズレ</div><div class="ss-slot-item">${gemSvg("sun")} 太陽1個HIT！</div><div class="ss-slot-item">✨ ODDS UP！</div><div class="ss-slot-item">⭐ JP STEP GET!</div><div class="ss-slot-item">ハズレ</div><div class="ss-slot-item">${gemSvg("drop")} しずく1個HIT！</div></div>`
+            : (balloonASlotPhase === "result" && balloonASlotData)
+              ? `<div class="ss-slot-result ${balloonASlotData.kind}">${balloonASlotData.suit ? gemSvg(balloonASlotData.suit) : ""}<span>${escapeHtml(balloonASlotData.label)}</span></div>`
+              : `<div class="ss-slot-idle">NO HITでスロット回転！</div>`;
+          const baDetail = { method1: "ステージ7到達で +1", method2: "SANSAN SLOTで JP STEP GET! で +1" };
+          html = `
+            <div class="pane-head"><span class="font-casino">STAGE ${ba.stage}</span><span>Type A</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="balloon_pay"></span></span></div>
+            ${renderStepPathsHtml(baDetail, Boolean(spBl.method1Done), `${ba.stage}/${targets.balloonStockStage}`, Boolean(spBl.method2Done), "SLOT")}
+            <div class="balloon-wrap">
+              ${showClearAAnim ? `<div class="lvup-float">STAGE CLEAR!!</div>` : ""}
+              <div class="balloon-arena-4">
+                ${(ba.slots || []).map((sl, colIdx) => {
+                  const isPopped = sl.popped || sl.hp <= 0;
+                  const prize = Math.floor(refBet * sl.rate * st.bonusMult);
+                  if (!isPopped) setRollTarget(`bcur_a_${colIdx}`, prize, 0);
+                  const clusterCount = isPopped ? 1 : Math.max(1, Number(sl.hp) || 1);
+                  const clusterCls = clusterCount === 1 ? "cnt-1" : clusterCount === 2 ? "cnt-2" : clusterCount === 3 ? "cnt-3" : clusterCount === 4 ? "cnt-4" : "cnt-more";
+                  const cluster = isPopped ? crownSvg() : Array.from({ length: sl.hp }, (_, i) => balloonSvg(SUIT_COLOR[sl.suit] || "#f39c12", sl.hp >= 3, null, `cura_${ba.stage}_${colIdx}_${i}`)).join("");
+                  const foot = isPopped ? `<div class="balloon-prize">CLEARED</div>` : `<div class="balloon-prize num-3d"><span data-roll="bcur_a_${colIdx}"></span></div>`;
+                  const showPop = activePopColsA.has(sl.col);
+                  return `<div class="balloon-col ${isPopped ? "popped" : ""} ${balloonAOddsUpCol === sl.col ? "ba-odds-up" : ""}">${sl.oddsUpCount > 0 && !isPopped ? `<div class="ba-up-badge">UP×${sl.oddsUpCount}</div>` : ""}${showPop ? renderPopBurstHtml(SUIT_COLOR[sl.suit] || "#ffe066") : ""}<div>${gemSvg(sl.suit)}</div><div class="balloon-cluster ${clusterCls}">${cluster}</div>${foot}</div>`;
+                }).join("")}
+              </div>
+              <div class="balloon-a-footer">
+                <div class="ba-clear-box ${isHighClear ? "high-tier" : ""}">
+                  <div class="ba-clear-lbl"><span>CLEAR BONUS</span><span class="ba-clear-tag">${isHighClear ? "St.7+ 大UP!" : "St.7〜急上昇"}</span></div>
+                  <div class="ba-clear-val num-3d">+<span data-roll="ba_clear_bonus"></span></div>
+                </div>
+                <div class="ss-slot-box ${slotBoxCls}">
+                  <div class="ss-slot-head font-casino"><span>🎰 SANSAN SLOT</span><span>${balloonASlotPhase === "spinning" ? "SPINNING…" : "NO HIT"}</span></div>
+                  <div class="ss-slot-window">${slotInner}</div>
+                </div>
+              </div>
+            </div>
             ${renderAddBetBarHtml("balloon", isBetting, mySummary.balloon.bet)}
           `;
         } else {
