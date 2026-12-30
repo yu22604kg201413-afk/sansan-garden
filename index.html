@@ -5478,6 +5478,7 @@
     }
     function formatInboxRewardLabel(it) {
       const amt = Number(it.amount || 0).toLocaleString();
+      if (it.kind === "exp") return `EXP +${amt}`;
       if (it.kind === "medals") return `メダル ×${amt}`;
       if (it.kind === "ticketsFree") return `無償チケット ×${amt}`;
       if (it.kind === "ticketsPaid") return `有償チケット ×${amt}`;
@@ -5487,11 +5488,11 @@
       const inbox = Array.isArray(me.inbox) ? me.inbox : [];
       const items = Array.isArray(me.items) ? me.items : [];
       const cnt = inbox.length;
-      [document.getElementById("menuInboxDot"), document.getElementById("inboxUnreadBadge")].forEach((dot) => {
-        if (!dot) return;
-        if (cnt > 0) { dot.textContent = cnt > 99 ? "99+" : String(cnt); dot.classList.add("show"); }
-        else dot.classList.remove("show");
-      });
+      const inboxDot = document.getElementById("inboxUnreadBadge");
+      if (inboxDot) {
+        if (cnt > 0) { inboxDot.textContent = cnt > 99 ? "99+" : String(cnt); inboxDot.classList.add("show"); }
+        else inboxDot.classList.remove("show");
+      }
 
       const inboxEl = document.getElementById("inboxList");
       const claimAllBtn = document.getElementById("claimAllInboxBtn");
