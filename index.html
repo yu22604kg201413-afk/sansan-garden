@@ -2295,12 +2295,20 @@
         </div>
         <div class="hud-row-pair">
           <div class="hud-card pair-card">
-            <span class="hud-lbl font-casino">BET</span>
-            <span class="hud-val num-3d"><span data-roll="total_bet">0</span></span>
+            <div class="hud-pair-main">
+              <span class="hud-lbl font-casino">BET</span>
+              <span class="hud-val num-3d"><span data-roll="total_bet">0</span></span>
+            </div>
+            <div class="hud-pair-sub num-3d">ST.<span id="stationText">-</span></div>
           </div>
           <div class="hud-card pair-card">
-            <span class="hud-lbl font-casino">PAYOUT</span>
-            <span class="hud-val num-3d" style="color:var(--neon);"><span data-roll="total_payout">0</span></span>
+            <div class="hud-pair-main">
+              <span class="hud-lbl font-casino">PAYOUT</span>
+              <span class="hud-val num-3d" style="color:var(--neon);"><span data-roll="total_payout">0</span></span>
+            </div>
+            <div class="hud-pair-sub">
+              <button type="button" class="hud-sub-btn num-3d" id="playersBtn" title="参加プレイヤー一覧を表示">👥 <span id="onlineText">0</span>人</button>
+            </div>
           </div>
         </div>
       </div>
