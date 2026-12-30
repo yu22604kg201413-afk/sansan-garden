@@ -662,11 +662,13 @@ function restoreActiveRound(saved) {
   game.pairHits = Object.fromEntries(PAIR_IDS.map((id) => [id, 0]));
   Object.assign(game.pairHits, saved.pairHits || {});
   if (saved.balloon) game.balloon = { ...game.balloon, ...saved.balloon, lastPopEvents: [], modeA: saved.balloon.modeA || createInitialBalloonAState() };
+  game.isPerfectRound = Boolean(saved.isPerfectRound);
   game.bingoCalledA = Array.isArray(saved.bingoCalledA) ? saved.bingoCalledA.slice() : [];
   game.bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [];
+  game.bingoQueueB = Array.isArray(saved.bingoQueueB) ? saved.bingoQueueB.slice() : [];
   game.bingoNextNumsA = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsA || {}) };
   game.bingoNextNumsB = { sun: null, drop: null, leaf: null, flower: null, ...(saved.bingoNextNumsB || {}) };
-  initBingoNextNums();
+  initBingoNextNums(false);
   if (saved.baccarat) game.baccarat = { ...game.baccarat, ...saved.baccarat };
   updateBaccaratWinner();
   game.history = Array.isArray(saved.history) ? saved.history.slice(-60) : [];
