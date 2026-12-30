@@ -2848,27 +2848,7 @@
       }
     }
 
-    function restartInfoSwapTimer() {
-      clearInterval(infoSwapTimer);
-      infoSwapTimer = setInterval(() => {
-        if (!latestHistoryText) {
-          if (infoShowHistory) { infoShowHistory = false; renderInfoBanner(); }
-          return;
-        }
-        infoShowHistory = !infoShowHistory;
-        renderInfoBanner();
-      }, INFO_SWAP_MS);
-    }
-
-    function setStatusMessage(text) {
-      const next = text || "";
-      if (next === lastStatusMsg) return;
-      lastStatusMsg = next;
-      latestStatusText = next;
-      infoShowHistory = false;
-      renderInfoBanner();
-      restartInfoSwapTimer();
-    }
+    
 
     function setHistoryBanner(historyArr) {
       const nextHist = Array.isArray(historyArr) && historyArr.length ? historyArr.join(" ") : "";
