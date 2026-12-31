@@ -6226,6 +6226,11 @@
     itemExpiryModal.addEventListener("click", (e) => { if (e.target === itemExpiryModal) itemExpiryModal.classList.remove("show"); });
     getTransparentAssetUrl("/assets/happy_clover.png", "dark");
     getTransparentAssetUrl("/assets/exp.jpg", "light");
+    const itemExpiryModal = document.getElementById("itemExpiryModal");
+    document.getElementById("closeItemExpiryBtn").addEventListener("click", () => itemExpiryModal.classList.remove("show"));
+    itemExpiryModal.addEventListener("click", (e) => { if (e.target === itemExpiryModal) itemExpiryModal.classList.remove("show"); });
+    getTransparentAssetUrl("/assets/happy_clover.png", "dark");
+    getTransparentAssetUrl("/assets/exp.jpg", "light");
     document.getElementById("menuOpenShopBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openShopModal(); });
     document.getElementById("menuMyStatsBtn").addEventListener("click", () => { menuModal.classList.remove("show"); openStatsModal("", false); });
 
