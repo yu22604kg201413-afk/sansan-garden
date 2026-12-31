@@ -5781,6 +5781,10 @@
         return;
       }
       const next = bgmPool[scene];
+      ensureBgmLoaded(next);
+      const upcomingKey = BGM_NEXT_PRELOAD[scene];
+      if (upcomingKey && bgmPool[upcomingKey]) ensureBgmLoaded(bgmPool[upcomingKey]);
+
       next._pendingSeekStartedAt = startedAt || 0;
       const sameTrack = currentBgmKey === scene && currentBgmEpoch === (epoch || 0);
       if (!force && sameTrack && (!next.paused || next.ended || bgmPlayer.needsUnlock)) return;
@@ -5829,7 +5833,19 @@
       }
       next.play().then(() => {
         bgmPlayer.needsUnlock = false;
-      }).catch(() => {
+      }).catch((err) => {
+        if (err && err.name === "NotAllowedError") {
+          bgmPlayer.needsUnlock = true;
+          return;
+        }
+        console.warn(`BGM再生エラー (${scene}):`, err);
+        if (scene.endsWith("_b")) {
+          const fallbackA = scene.slice(0, -2);
+          if (bgmPool[fallbackA]) {
+            bgmPlayer.syncToServer(fallbackA, startedAt, serverNow, epoch, true);
+            return;
+          }
+        }
         bgmPlayer.needsUnlock = true;
       });
     };
