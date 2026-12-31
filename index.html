@@ -5738,12 +5738,12 @@
     })();
     const handleAudioUnlockGesture = () => {
       ensureAudio(() => {
-        if (bgmOn && serverState && bgmPlayer.needsUnlock) {
+        if (bgmOn && serverState && bgmPlayer.needsUnlock && !bgmPlayInFlight) {
           bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
         }
       });
     };
-    ["pointerdown", "touchstart", "touchend", "click"].forEach((evName) => {
+    ["pointerdown", "click"].forEach((evName) => {
       window.addEventListener(evName, handleAudioUnlockGesture, { passive: true, capture: true });
     });
     document.addEventListener("visibilitychange", () => {
@@ -5752,52 +5752,31 @@
       }
     });
 
-    // 既存の bgmPlayer を固定6スロット HTML <audio> 先読みプール（雑音ゼロ・開幕遅延ゼロ）に差し替え
+    // 既存の bgmPlayer を固定6スロット HTML <audio> 先読みプール（雑音ループ防止・開幕遅延ゼロ）に差し替え
     const _origStop = bgmPlayer.stop.bind(bgmPlayer);
     const _origSyncToServer = bgmPlayer.syncToServer.bind(bgmPlayer);
     _origStop();
     bgmPlayer.needsUnlock = true;
 
     bgmPlayer.stop = () => {
+      bgmPlayToken += 1;
+      bgmPlayInFlight = false;
       _origStop();
       if (currentBgmSlot) {
         currentBgmSlot.audio.pause();
         currentBgmSlot.audio.currentTime = 0;
         currentBgmSlot = null;
       }
+      requestedBgmKey = null;
+      requestedBgmEpoch = 0;
       currentBgmKey = null;
       currentBgmEpoch = 0;
       bgmPlayer.currentScene = "silence";
     };
 
-    bgmPlayer.syncToServer = (scene, startedAt, serverNow, epoch, force = false) => {
-      if (!bgmOn || !scene || scene === "silence") {
-        bgmPlayer.stop();
-        return;
-      }
-      if (serverNow) clockOffsetMs = serverNow - Date.now();
-
-      // sansan_jp（YouTube等）などリスト外の曲は元のプレイヤーへ委譲
-      if (!BGM_LIST_SET.has(scene)) {
-        if (currentBgmSlot) {
-          currentBgmSlot.audio.pause();
-          currentBgmSlot.audio.currentTime = 0;
-          currentBgmSlot = null;
-        }
-        currentBgmKey = null;
-        currentBgmEpoch = 0;
-        _origSyncToServer(scene, startedAt, serverNow, epoch, force);
-        return;
-      }
-
-      const pat = (serverState && serverState.bgmPattern === "B") ? "B" : "A";
-      const sameTrack = currentBgmKey === scene && currentBgmEpoch === (epoch || 0);
-      if (!force && sameTrack && currentBgmSlot && (!currentBgmSlot.audio.paused || currentBgmSlot.audio.ended || bgmPlayer.needsUnlock)) {
-        return;
-      }
-
-      const protect = new Set([scene, ...getUpcomingBgmScenes(scene, pat)]);
-      const nextSlot = getOrAssignBgmSlot(scene, protect);
+    function playBgmSceneInternal(reqScene, playScene, startedAt, epoch, pat) {
+      const protect = new Set([playScene, ...getUpcomingBgmScenes(reqScene, pat)]);
+      const nextSlot = getOrAssignBgmSlot(playScene, protect);
       if (!nextSlot) return;
       const next = nextSlot.audio;
 
@@ -5808,24 +5787,23 @@
       }
 
       currentBgmSlot = nextSlot;
-      currentBgmKey = scene;
+      currentBgmKey = playScene;
       currentBgmEpoch = epoch || 0;
-      bgmPlayer.currentScene = scene;
+      bgmPlayer.currentScene = playScene;
       bgmPlayer.currentEpoch = epoch || 0;
       bgmPlayer.currentStartedAt = startedAt || Date.now();
 
-      // 次に来る候補曲（パターンA/B連動）を空きスロットへ事前ロード
-      preloadUpcomingBgmSlots(scene, pat);
+      preloadUpcomingBgmSlots(reqScene, pat);
 
-      const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
+      const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(playScene) : 1;
       const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
       next.muted = false;
       next.volume = Math.max(0, Math.min(1, baseVol * ratio));
       next._pendingSeekStartedAt = startedAt || 0;
-      next._pendingScene = scene;
+      next._pendingScene = playScene;
 
       const applyServerSeek = () => {
-        if (currentBgmKey !== scene || currentBgmSlot !== nextSlot) return false;
+        if (currentBgmKey !== playScene || currentBgmSlot !== nextSlot) return false;
         const targetStart = next._pendingSeekStartedAt || 0;
         const nowSrv = Date.now() + clockOffsetMs;
         const elapsed = targetStart ? Math.max(0, (nowSrv - targetStart) / 1000) : 0;
@@ -5861,31 +5839,79 @@
       if (Number.isFinite(next.duration) && next.duration > 0) {
         if (applyServerSeek() === false) {
           bgmPlayer.needsUnlock = false;
+          bgmPlayInFlight = false;
           return;
         }
       }
 
+      const myToken = ++bgmPlayToken;
+      bgmPlayInFlight = true;
       next.play().then(() => {
+        if (myToken !== bgmPlayToken) return;
+        bgmPlayInFlight = false;
         bgmPlayer.needsUnlock = false;
       }).catch((err) => {
+        if (myToken !== bgmPlayToken) return;
+        bgmPlayInFlight = false;
+        if (err && err.name === "AbortError") return;
         if (err && err.name === "NotAllowedError") {
           bgmPlayer.needsUnlock = true;
           return;
         }
-        console.warn(`BGM再生エラー (${scene}):`, err);
-        if (!bgmNotifiedMissing.has(scene)) {
-          bgmNotifiedMissing.add(scene);
-          if (typeof showNotice === "function") showNotice(`BGM読込エラー: ${scene}.mp3（bgmフォルダのファイル名を確認してください）`);
+        console.warn(`BGM再生エラー (${playScene}):`, err);
+        bgmFailedScenes.add(playScene);
+        if (!bgmNotifiedMissing.has(playScene)) {
+          bgmNotifiedMissing.add(playScene);
+          if (typeof showNotice === "function") showNotice(`BGM読込エラー: ${playScene}.mp3（ミキサー内のB曲認識を確認してください）`);
         }
-        if (scene.endsWith("_b")) {
-          const fallbackA = scene.slice(0, -2);
-          if (BGM_LIST_SET.has(fallbackA)) {
-            bgmPlayer.syncToServer(fallbackA, startedAt, serverNow, epoch, true);
-            return;
+        if (playScene.endsWith("_b")) {
+          const fallbackA = playScene.slice(0, -2);
+          if (BGM_LIST_SET.has(fallbackA) && !bgmFailedScenes.has(fallbackA)) {
+            playBgmSceneInternal(reqScene, fallbackA, startedAt, epoch, pat);
           }
         }
-        bgmPlayer.needsUnlock = true;
       });
+    }
+
+    bgmPlayer.syncToServer = (scene, startedAt, serverNow, epoch, force = false) => {
+      if (!bgmOn || !scene || scene === "silence") {
+        bgmPlayer.stop();
+        return;
+      }
+      if (serverNow) clockOffsetMs = serverNow - Date.now();
+
+      // sansan_jp（YouTube等）などリスト外の曲は元のプレイヤーへ委譲
+      if (!BGM_LIST_SET.has(scene)) {
+        bgmPlayToken += 1;
+        bgmPlayInFlight = false;
+        if (currentBgmSlot) {
+          currentBgmSlot.audio.pause();
+          currentBgmSlot.audio.currentTime = 0;
+          currentBgmSlot = null;
+        }
+        requestedBgmKey = scene;
+        requestedBgmEpoch = epoch || 0;
+        currentBgmKey = null;
+        currentBgmEpoch = 0;
+        _origSyncToServer(scene, startedAt, serverNow, epoch, force);
+        return;
+      }
+
+      // 同じサーバーシーン＋エポックなら一切再実行しない（30Hz雑音ループを完全遮断）
+      if (!force && requestedBgmKey === scene && requestedBgmEpoch === (epoch || 0)) {
+        return;
+      }
+
+      requestedBgmKey = scene;
+      requestedBgmEpoch = epoch || 0;
+
+      const pat = (serverState && serverState.bgmPattern === "B") ? "B" : "A";
+      let playScene = scene;
+      if (bgmFailedScenes.has(playScene) && playScene.endsWith("_b")) {
+        const fb = playScene.slice(0, -2);
+        if (BGM_LIST_SET.has(fb) && !bgmFailedScenes.has(fb)) playScene = fb;
+      }
+      playBgmSceneInternal(scene, playScene, startedAt, epoch, pat);
     };
 
     // ランキング・統計モーダル
