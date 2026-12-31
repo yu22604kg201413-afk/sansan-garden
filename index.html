@@ -3766,102 +3766,130 @@
     const _initIsDiscord = new URLSearchParams(location.search).has("frame_id") && location.hostname.endsWith(".discordsays.com");
     const BGM_BASE = _initIsDiscord ? "/.proxy/bgm/" : "/bgm/";
     const BGM_LIST = [
-      "special", "revival_outer", "sansan", "revival_inner", "revival",
-      "result", "perfect", "jpc_outer", "jpc_inner", "jpc_start",
-      "betting", "jpc_win", "ball_5",
-      "ball_4", "ball_3", "ball_2", "ball_1",
-      "ball_4_b", "ball_3_b", "ball_2_b", "ball_1_b"
+      "betting", "ball_1", "ball_1_b", "special", "result",
+      "ball_2", "ball_2_b", "revival_outer", "revival_inner",
+      "jpc_start", "jpc_outer", "jpc_inner", "jpc_win",
+      "ball_3", "ball_3_b", "ball_4", "ball_4_b", "ball_5",
+      "sansan", "perfect"
     ];
+    const BGM_LIST_SET = new Set(BGM_LIST);
     const BGM_NO_LOOP = new Set(["jpc_start", "jpc_win"]);
-    const BGM_NEXT_PRELOAD = {
-      ball_1: "ball_2", ball_2: "ball_3", ball_3: "ball_4", ball_4: "ball_5",
-      ball_1_b: "ball_2_b", ball_2_b: "ball_3_b", ball_3_b: "ball_4_b", ball_4_b: "ball_5",
+    const BGM_NEXT_SCENES = {
+      betting: ["ball_1", "ball_1_b", "special"],
+      ball_1: ["ball_2", "special", "revival_outer", "result"],
+      ball_1_b: ["ball_2_b", "special", "revival_outer", "result"],
+      ball_2: ["ball_3", "special", "result"],
+      ball_2_b: ["ball_3_b", "special", "result"],
+      ball_3: ["ball_4", "special", "result"],
+      ball_3_b: ["ball_4_b", "special", "result"],
+      ball_4: ["ball_5", "special", "result"],
+      ball_4_b: ["ball_5", "special", "result"],
+      ball_5: ["perfect", "special", "result"],
+      special: ["jpc_start", "sansan", "ball_1", "ball_1_b"],
+      sansan: ["jpc_start", "result", "perfect"],
+      revival_outer: ["revival_inner"],
+      revival_inner: ["result", "ball_1", "ball_1_b"],
+      jpc_start: ["jpc_outer"],
+      jpc_outer: ["jpc_inner"],
+      jpc_inner: ["jpc_win", "jpc_outer"],
+      jpc_win: ["ball_1", "ball_1_b", "result", "perfect"],
+      perfect: ["result", "betting"],
+      result: ["betting"],
     };
 
     const bgmPool = {};
+    const bgmRawCache = new Map();
+    const bgmRawLoading = new Map();
+    const bgmDecodedCache = new Map();
+    const bgmDecodeLoading = new Map();
+    const bgmRawFailed = new Set();
+    const BGM_DECODE_CACHE_LIMIT = 7;
     let currentBgmKey = null;
     let currentBgmEpoch = 0;
-    let bgmVol = 0.55;
-    let bgmMuted = false;
+    let bgmPlaySeq = 0;
+    let bgmLoadingScene = null;
+    let bgmEndedNoLoop = false;
+    let bgmOfflineCtx = null;
 
-    for (const key of BGM_LIST) {
-      const a = new Audio();
-      a.preload = "none";
-      a.loop = !BGM_NO_LOOP.has(key);
-      a.volume = bgmMuted ? 0 : bgmVol;
-      a._bgmUrl = `${BGM_BASE}${key}.mp3`;
-      bgmPool[key] = a;
-    }
-    function ensureBgmLoaded(audioObj) {
-      if (!audioObj || !audioObj._bgmUrl) return;
-      if (!audioObj.getAttribute("src") || audioObj.error) {
-        audioObj.preload = "auto";
-        audioObj.src = audioObj._bgmUrl;
-        audioObj.load();
-      }
-    }
-
-    // サーバーの state 受信時に呼ぶ関数
-    function playBgmPool(key, bgmEpoch, bgmServerNow) {
-      if (!key || !bgmPool[key]) {
-        if (currentBgmKey && bgmPool[currentBgmKey]) {
-          bgmPool[currentBgmKey].pause();
-          bgmPool[currentBgmKey].currentTime = 0;
+    function getDecodeAudioContext() {
+      if (typeof audioCtx !== "undefined" && audioCtx) return audioCtx;
+      if (!bgmOfflineCtx) {
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (OAC) {
+          try { bgmOfflineCtx = new OAC(2, 1, 44100); } catch (e) {}
         }
-        currentBgmKey = null;
-        return;
       }
-
-      // 同じ曲・同じ開始時刻なら何もしない（無駄なシークを防ぐ）
-      if (currentBgmKey === key && currentBgmEpoch === bgmEpoch) return;
-
-      // 前の曲を即停止して頭出ししておく
-      if (currentBgmKey && bgmPool[currentBgmKey] && currentBgmKey !== key) {
-        const prev = bgmPool[currentBgmKey];
-        prev.pause();
-        prev.currentTime = 0;
-      }
-
-      currentBgmKey = key;
-      currentBgmEpoch = bgmEpoch || 0;
-
-      const next = bgmPool[key];
-      next.volume = bgmMuted ? 0 : bgmVol;
-
-      // 曲の途中から入った場合だけ再生位置を合わせる（通常切り替え時は0秒から即再生）
-      const elapsed = bgmEpoch ? Math.max(0, (bgmServerNow - bgmEpoch) / 1000) : 0;
-      if (elapsed > 0.5 && next.duration) {
-        next.currentTime = next.loop ? (elapsed % next.duration) : Math.min(elapsed, next.duration - 0.1);
-      } else {
-        next.currentTime = 0;
-      }
-
-      next.play().catch(() => {});
+      return bgmOfflineCtx;
     }
 
-    // 音量・ミュート変更用
-    function setBgmPoolVolume(v) {
-      bgmVol = Math.max(0, Math.min(1, v));
-      for (const a of Object.values(bgmPool)) {
-        a.volume = bgmMuted ? 0 : bgmVol;
-      }
+    function fetchBgmRaw(scene) {
+      if (!scene || !BGM_LIST_SET.has(scene)) return Promise.resolve(null);
+      if (bgmRawCache.has(scene)) return Promise.resolve(bgmRawCache.get(scene));
+      if (bgmRawFailed.has(scene)) return Promise.resolve(null);
+      if (bgmRawLoading.has(scene)) return bgmRawLoading.get(scene);
+      const p = fetch(`${BGM_BASE}${encodeURIComponent(scene + ".mp3")}`)
+        .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
+        .then((ab) => { bgmRawCache.set(scene, ab); return ab; })
+        .catch(() => { bgmRawFailed.add(scene); return null; })
+        .finally(() => { bgmRawLoading.delete(scene); });
+      bgmRawLoading.set(scene, p);
+      return p;
     }
-    function setBgmPoolMuted(m) {
-      bgmMuted = !!m;
-      for (const a of Object.values(bgmPool)) {
-        a.volume = bgmMuted ? 0 : bgmVol;
-      }
-    }
-    const urlParams = new URLSearchParams(location.search);
-    const isDiscordActivity = urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
 
-    const SANSAN_JP_YT_ID = "1-VA402UNlg";
-    const REACTIONS = ["👍", "🔥", "😂", "👑"];
-    const BGM_MP3_MAP = {
-      betting: "betting.mp3",
-      ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3", ball_4: "ball_4.mp3",
-      ball_1_b: "ball_1_b.mp3", ball_2_b: "ball_2_b.mp3", ball_3_b: "ball_3_b.mp3", ball_4_b: "ball_4_b.mp3",
-      ball_5: "ball_5.mp3", special: "special.mp3", sansan: "sansan.mp3",
+    function pruneBgmDecodedCache(keepSet) {
+      if (bgmDecodedCache.size <= BGM_DECODE_CACHE_LIMIT) return;
+      for (const k of Array.from(bgmDecodedCache.keys())) {
+        if (bgmDecodedCache.size <= BGM_DECODE_CACHE_LIMIT) break;
+        if (keepSet.has(k)) continue;
+        bgmDecodedCache.delete(k);
+      }
+    }
+
+    function loadDecodedBgm(scene) {
+      if (!scene || !BGM_LIST_SET.has(scene)) return Promise.resolve(null);
+      if (bgmDecodedCache.has(scene)) {
+        const hit = bgmDecodedCache.get(scene);
+        bgmDecodedCache.delete(scene);
+        bgmDecodedCache.set(scene, hit);
+        return Promise.resolve(hit);
+      }
+      if (bgmDecodeLoading.has(scene)) return bgmDecodeLoading.get(scene);
+      const p = fetchBgmRaw(scene)
+        .then((ab) => {
+          if (!ab) return null;
+          const decCtx = getDecodeAudioContext();
+          if (!decCtx) return null;
+          return decCtx.decodeAudioData(ab.slice(0));
+        })
+        .then((buf) => {
+          if (!buf) return null;
+          bgmDecodedCache.set(scene, buf);
+          const keep = new Set([currentBgmKey, scene, ...(BGM_NEXT_SCENES[currentBgmKey] || [])]);
+          pruneBgmDecodedCache(keep);
+          return buf;
+        })
+        .catch(() => null)
+        .finally(() => { bgmDecodeLoading.delete(scene); });
+      bgmDecodeLoading.set(scene, p);
+      return p;
+    }
+
+    function prefetchNextBgmScenes(scene) {
+      const nextList = BGM_NEXT_SCENES[scene] || [];
+      nextList.forEach((sc) => { loadDecodedBgm(sc); });
+    }
+
+    // 起動直後から全20曲を同時2本ずつ順番に圧縮データのまま軽量先読み
+    (function startBgmRawPrefetch() {
+      const queue = BGM_LIST.slice();
+      const worker = () => {
+        if (!queue.length) return;
+        const sc = queue.shift();
+        fetchBgmRaw(sc).then(() => setTimeout(worker, 60));
+      };
+      worker();
+      worker();
+    })();
       sansan_jp: "sansan_jp.mp3", revival_outer: "revival_outer.mp3", revival_inner: "revival_inner.mp3",
       jpc_start: "jpc_start.mp3", jpc_outer: "jpc_outer.mp3", jpc_inner: "jpc_inner.mp3",
       jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
