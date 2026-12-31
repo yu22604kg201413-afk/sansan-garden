@@ -861,8 +861,7 @@ function pickBallStickDuration() {
        :            20.0 + Math.random() * 10.0; // 20.0〜30.0秒（平均 25.0秒 × 4%）
 }
 const players = new Map(), stationSeats = new Map(), chatHistory = [];
-const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, sansanJpDayKey: "", sansanJpTriggerAt: 0, sansanJpDoneDay: "", processedPayments: [] };
-
+const serverStats = { recentIn: 0, recentOut: 0, ballsSinceLastJpc: 0, sansanJpPool: SANSAN_JP_START, sansanJpCarry: 0, sansanJpDayKey: "", sansanJpTriggerAt: 0, sansanJpDoneDay: "", nextBgmPattern: "A", processedPayments: [] };
 function getJstDateString(ms = Date.now()) {
   try {
     const parts = new Intl.DateTimeFormat("en-CA", {
