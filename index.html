@@ -5820,7 +5820,7 @@
       }
       listEl.innerHTML = rows.map((r) => {
         const medalRank = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : `${r.rank}`;
-        const val = Number(r[data.sortBy] || 0).toLocaleString();
+        const rawVal = Number(r[data.sortBy] || 0); const val = (data.sortBy === "medals" ? Math.min(9999999, rawVal) : rawVal).toLocaleString();
         const suffix = data.sortBy === "roundsPlayed" ? " R" : "";
         return `
           <div class="rank-row ${r.isMe ? "me" : ""}" data-pub-id="${escapeHtml(r.publicId)}" title="${escapeHtml(r.name)} の統計を表示">
