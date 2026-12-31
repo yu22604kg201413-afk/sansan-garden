@@ -1854,7 +1854,8 @@ function getBgmScene() {
   if (game.phase === "ROLLING_REVIVAL_INNER" || (game.phase === "INNER_DELAY" && game.nextAction === "revival_inner") || (game.phase === "COLLECTING" && (game.innerMode === "revival_continue" || game.innerMode === "revival_return") && ball.mode === "inner")) return "revival_inner";
   if (game.phase === "ROLLING_REVIVAL_OUTER" || (game.phase === "OUTER_DELAY" && game.nextAction === "revival_outer") || (game.phase === "COLLECTING" && game.outerMode === "revival" && ball.mode === "outer")) return "revival_outer";
   if (game.phase === "ROLLING_SPECIAL" || (game.phase === "INNER_DELAY" && game.nextAction === "special") || (game.phase === "COLLECTING" && ball.mode === "inner" && game.innerMode === "special")) return "special";
-  if (game.ballCount >= 41) return "ball_5"; if (game.ballCount >= 31) return "ball_4"; if (game.ballCount >= 21) return "ball_3"; if (game.ballCount >= 11) return "ball_2"; return "ball_1";
+  const suf = game.bgmPattern === "B" ? "_b" : "";
+  if (game.ballCount >= 41) return "ball_5"; if (game.ballCount >= 31) return `ball_4${suf}`; if (game.ballCount >= 21) return `ball_3${suf}`; if (game.ballCount >= 11) return `ball_2${suf}`; return `ball_1${suf}`;
 }
 
 function updateBaccaratWinner() { const p = game.baccarat.playerHand.rank, b = game.baccarat.bankerHand.rank; game.baccarat.winner = p > b ? "player" : b > p ? "banker" : "draw"; }
