@@ -1241,6 +1241,7 @@ function restoreActiveRound(saved) {
   game.ballCount = Math.max(0, Math.floor(Number(saved.ballCount) || 0));
   game.firstThreeOuts = Math.max(0, Math.floor(Number(saved.firstThreeOuts) || 0));
   game.patternIndex = Number.isInteger(saved.patternIndex) ? saved.patternIndex : 0;
+  game.bgmPattern = saved.bgmPattern === "B" ? "B" : "A";
   game.outerMode = saved.outerMode || "normal";
   game.innerMode = saved.innerMode || "special";
   game.sansanActive = Boolean(saved.sansanActive);
