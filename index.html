@@ -5759,32 +5759,19 @@
 
     // 既存の bgmPlayer を Web Audio ゼロ遅延エンジン（事前デコード＋LRU管理）に差し替え
     const _origStop = bgmPlayer.stop.bind(bgmPlayer);
+    // 既存の bgmPlayer を固定6スロット HTML <audio> 先読みプール（雑音ゼロ・開幕遅延ゼロ）に差し替え
+    const _origStop = bgmPlayer.stop.bind(bgmPlayer);
     const _origSyncToServer = bgmPlayer.syncToServer.bind(bgmPlayer);
     _origStop();
     bgmPlayer.needsUnlock = true;
 
-    function stopWebAudioBgmImmediate() {
-      if (bgmPlayer.activeSource) {
-        try {
-          if (bgmPlayer.bgmGainNode && audioCtx) {
-            const now = audioCtx.currentTime;
-            bgmPlayer.bgmGainNode.gain.cancelScheduledValues(now);
-            bgmPlayer.bgmGainNode.gain.setTargetAtTime(0.0001, now, 0.015);
-          }
-          const oldSrc = bgmPlayer.activeSource;
-          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, 45);
-        } catch (e) {}
-        bgmPlayer.activeSource = null;
-        bgmPlayer.bgmGainNode = null;
-      }
-    }
-
     bgmPlayer.stop = () => {
-      bgmPlaySeq += 1;
-      bgmLoadingScene = null;
-      bgmEndedNoLoop = false;
-      stopWebAudioBgmImmediate();
       _origStop();
+      if (currentBgmSlot) {
+        currentBgmSlot.audio.pause();
+        currentBgmSlot.audio.currentTime = 0;
+        currentBgmSlot = null;
+      }
       currentBgmKey = null;
       currentBgmEpoch = 0;
       bgmPlayer.currentScene = "silence";
@@ -5799,116 +5786,113 @@
 
       // sansan_jp（YouTube等）などリスト外の曲は元のプレイヤーへ委譲
       if (!BGM_LIST_SET.has(scene)) {
-        bgmPlaySeq += 1;
-        bgmLoadingScene = null;
-        bgmEndedNoLoop = false;
-        stopWebAudioBgmImmediate();
+        if (currentBgmSlot) {
+          currentBgmSlot.audio.pause();
+          currentBgmSlot.audio.currentTime = 0;
+          currentBgmSlot = null;
+        }
         currentBgmKey = null;
         currentBgmEpoch = 0;
         _origSyncToServer(scene, startedAt, serverNow, epoch, force);
         return;
       }
 
-      // 現在の曲と次の遷移先候補を常に事前デコードしておく（タップ前でも進行）
-      loadDecodedBgm(scene);
-      prefetchNextBgmScenes(scene);
-
+      const pat = (serverState && serverState.bgmPattern === "B") ? "B" : "A";
       const sameTrack = currentBgmKey === scene && currentBgmEpoch === (epoch || 0);
-      if (!force && sameTrack && (bgmPlayer.activeSource || bgmLoadingScene === scene || bgmEndedNoLoop || bgmPlayer.needsUnlock)) {
-        if (bgmPlayer.bgmGainNode && audioCtx && audioCtx.state === "running") {
-          const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
-          bgmPlayer.bgmGainNode.gain.setTargetAtTime(Math.max(0.0001, BGM_BASE_VOLUME * ratio), audioCtx.currentTime, 0.03);
-        }
+      if (!force && sameTrack && currentBgmSlot && (!currentBgmSlot.audio.paused || currentBgmSlot.audio.ended || bgmPlayer.needsUnlock)) {
         return;
       }
 
+      const protect = new Set([scene, ...getUpcomingBgmScenes(scene, pat)]);
+      const nextSlot = getOrAssignBgmSlot(scene, protect);
+      if (!nextSlot) return;
+      const next = nextSlot.audio;
+
+      _origStop();
+      if (currentBgmSlot && currentBgmSlot !== nextSlot) {
+        currentBgmSlot.audio.pause();
+        currentBgmSlot.audio.currentTime = 0;
+      }
+
+      currentBgmSlot = nextSlot;
       currentBgmKey = scene;
       currentBgmEpoch = epoch || 0;
       bgmPlayer.currentScene = scene;
       bgmPlayer.currentEpoch = epoch || 0;
       bgmPlayer.currentStartedAt = startedAt || Date.now();
-      bgmEndedNoLoop = false;
 
-      if (!audioCtx || audioCtx.state !== "running") {
-        stopWebAudioBgmImmediate();
-        bgmPlayer.needsUnlock = true;
-        return;
-      }
+      // 次に来る候補曲（パターンA/B連動）を空きスロットへ事前ロード
+      preloadUpcomingBgmSlots(scene, pat);
 
-      bgmPlayer.needsUnlock = false;
-      const mySeq = ++bgmPlaySeq;
-      const targetStart = startedAt || 0;
-      const isNoLoop = BGM_NO_LOOP.has(scene);
+      const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
+      const baseVol = typeof BGM_BASE_VOLUME === "number" ? BGM_BASE_VOLUME : 0.55;
+      next.muted = false;
+      next.volume = Math.max(0, Math.min(1, baseVol * ratio));
+      next._pendingSeekStartedAt = startedAt || 0;
+      next._pendingScene = scene;
 
-      const startDecodedBuffer = (buf) => {
-        if (mySeq !== bgmPlaySeq || !bgmOn || currentBgmKey !== scene || !audioCtx || audioCtx.state !== "running") return;
-        stopWebAudioBgmImmediate();
-        _origStop();
-        bgmPlayer.currentScene = scene;
-        bgmLoadingScene = null;
-
-        if (!buf) {
-          if (scene.endsWith("_b")) {
-            const fallbackA = scene.slice(0, -2);
-            if (BGM_LIST_SET.has(fallbackA)) {
-              loadDecodedBgm(fallbackA).then((fbBuf) => {
-                if (mySeq !== bgmPlaySeq || !bgmOn || currentBgmKey !== scene) return;
-                if (fbBuf) startDecodedBuffer(fbBuf);
-                else bgmPlayer.startSynth(scene, bgmPlayer.computeOffset(scene, targetStart, 0));
-              });
-              return;
-            }
-          }
-          bgmPlayer.startSynth(scene, bgmPlayer.computeOffset(scene, targetStart, 0));
-          return;
-        }
-
+      const applyServerSeek = () => {
+        if (currentBgmKey !== scene || currentBgmSlot !== nextSlot) return false;
+        const targetStart = next._pendingSeekStartedAt || 0;
         const nowSrv = Date.now() + clockOffsetMs;
         const elapsed = targetStart ? Math.max(0, (nowSrv - targetStart) / 1000) : 0;
-        const dur = Number.isFinite(buf.duration) && buf.duration > 0 ? buf.duration : 0;
-        let offset = 0;
+        const dur = Number.isFinite(next.duration) && next.duration > 0 ? next.duration : 0;
         if (dur > 0 && elapsed > 0.35) {
-          if (isNoLoop && elapsed >= dur - 0.1) {
-            bgmEndedNoLoop = true;
-            return;
+          if (!next.loop && elapsed >= dur - 0.1) {
+            next.pause();
+            next.currentTime = Math.max(0, dur - 0.05);
+            return false;
           }
-          offset = isNoLoop ? Math.min(elapsed, Math.max(0, dur - 0.1)) : (elapsed % dur);
+          next.currentTime = next.loop ? (elapsed % dur) : Math.min(elapsed, dur - 0.1);
+        } else if (elapsed <= 0.35) {
+          next.currentTime = 0;
         }
-
-        const src = audioCtx.createBufferSource();
-        src.buffer = buf;
-        src.loop = !isNoLoop;
-        const gain = audioCtx.createGain();
-        const ratio = typeof getSceneVolumeRatio === "function" ? getSceneVolumeRatio(scene) : 1;
-        const targetVol = Math.max(0.0001, BGM_BASE_VOLUME * ratio);
-        const now = audioCtx.currentTime;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(targetVol, now + 0.015);
-        src.connect(gain);
-        gain.connect(audioCtx.destination);
-        src.onended = () => {
-          if (bgmPlayer.activeSource === src) {
-            bgmPlayer.activeSource = null;
-            bgmPlayer.bgmGainNode = null;
-            if (isNoLoop && currentBgmKey === scene) bgmEndedNoLoop = true;
-          }
-        };
-        src.start(now, offset);
-        bgmPlayer.activeSource = src;
-        bgmPlayer.bgmGainNode = gain;
+        return true;
       };
 
-      // すでに事前デコード済みなら Promise 待ちなしで同期的に 0ms 起動
-      if (bgmDecodedCache.has(scene)) {
-        const readyBuf = bgmDecodedCache.get(scene);
-        bgmDecodedCache.delete(scene);
-        bgmDecodedCache.set(scene, readyBuf);
-        startDecodedBuffer(readyBuf);
-        return;
+      if (!next._seekListenerBound) {
+        next._seekListenerBound = true;
+        next.addEventListener("loadedmetadata", () => {
+          if (currentBgmSlot && currentBgmSlot.audio === next && currentBgmKey === next._pendingScene) {
+            const targetStart = next._pendingSeekStartedAt || 0;
+            const nowSrv = Date.now() + clockOffsetMs;
+            const elapsed = targetStart ? Math.max(0, (nowSrv - targetStart) / 1000) : 0;
+            const dur = Number.isFinite(next.duration) && next.duration > 0 ? next.duration : 0;
+            if (dur > 0 && elapsed > 0.35) {
+              next.currentTime = next.loop ? (elapsed % dur) : Math.min(elapsed, dur - 0.1);
+            }
+          }
+        });
       }
 
-      bgmLoadingScene = scene;
-      loadDecodedBgm(scene).then(startDecodedBuffer);
+      if (Number.isFinite(next.duration) && next.duration > 0) {
+        if (applyServerSeek() === false) {
+          bgmPlayer.needsUnlock = false;
+          return;
+        }
+      }
+
+      next.play().then(() => {
+        bgmPlayer.needsUnlock = false;
+      }).catch((err) => {
+        if (err && err.name === "NotAllowedError") {
+          bgmPlayer.needsUnlock = true;
+          return;
+        }
+        console.warn(`BGM再生エラー (${scene}):`, err);
+        if (!bgmNotifiedMissing.has(scene)) {
+          bgmNotifiedMissing.add(scene);
+          if (typeof showNotice === "function") showNotice(`BGM読込エラー: ${scene}.mp3（bgmフォルダのファイル名を確認してください）`);
+        }
+        if (scene.endsWith("_b")) {
+          const fallbackA = scene.slice(0, -2);
+          if (BGM_LIST_SET.has(fallbackA)) {
+            bgmPlayer.syncToServer(fallbackA, startedAt, serverNow, epoch, true);
+            return;
+          }
+        }
+        bgmPlayer.needsUnlock = true;
+      });
     };
 
     // ランキング・統計モーダル
