@@ -6438,31 +6438,30 @@
             const isClaimable = m.completed && !m.claimed;
             const rewItems = Array.isArray(m.rewardsList) ? m.rewardsList : [];
             const rewHtml = rewItems.map((rw) => `
-              <div class="mission-rew-icon" title="${escapeHtml(rw.name)} ×${Number(rw.amount || 0).toLocaleString()}">
-                ${makeItemImgHtml(rw.image, rw.bgMode, rw.name)}
+              <div class="mission-rew-icon ${getItemThemeClass(rw.itemId, rw.kind, rw.name)}" title="${escapeHtml(rw.name)} ×${Number(rw.amount || 0).toLocaleString()}">
+                ${makeItemImgHtml(rw.image, rw.bgMode, rw.name, rw.itemId, rw.kind)}
                 <span class="mission-rew-qty num-3d">×${Number(rw.amount || 0).toLocaleString()}</span>
               </div>
             `).join("");
-            const btnHtml = m.claimed
-              ? `<span class="mission-claimed-tag">受取済</span>`
+            const rightMainHtml = m.claimed
+              ? `<div class="mission-claimed-big">受け取り済み</div>`
               : isClaimable
-                ? `<button type="button" class="comp-ok-btn mission-claim-mini" data-claim-mission="${escapeHtml(m.id)}">受取</button>`
-                : "";
+                ? `<button type="button" class="mission-claim-big-btn" data-claim-mission="${escapeHtml(m.id)}">受け取り</button>`
+                : `<div class="mission-meter-box">
+                    <div class="mission-meter-top">
+                      <span>進捗</span>
+                      <span class="num-3d">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
+                    </div>
+                    <div class="mission-meter-track"><div class="mission-meter-fill" style="width:${pRatio}%;"></div></div>
+                  </div>`;
             return `
               <div class="mission-card ${isClaimable ? "claimable" : m.claimed ? "claimed" : ""}">
                 <div class="mission-title-scroll">${escapeHtml(m.title)}</div>
                 <div class="mission-bottom-row">
                   <div class="mission-rewards-left">${rewHtml}</div>
                   <div class="mission-right-fixed">
-                    <div class="mission-meter-box">
-                      <div class="mission-meter-top">
-                        <span>進捗</span>
-                        <span class="num-3d">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
-                      </div>
-                      <div class="mission-meter-track"><div class="mission-meter-fill" style="width:${pRatio}%;"></div></div>
-                    </div>
+                    ${rightMainHtml}
                     <div class="mission-sub-row">
-                      ${btnHtml}
                       <span class="mission-rem-time num-3d">${escapeHtml(formatMissionRemain(m))}</span>
                     </div>
                   </div>
