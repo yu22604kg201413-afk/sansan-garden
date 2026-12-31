@@ -573,6 +573,49 @@ pl.tickets = pl.ticketsPaid + pl.ticketsFree;
 app.use(express.json());
 app.use("/bgm", express.static(BGM_DIR));
 app.use("/.proxy/bgm", express.static(BGM_DIR));
+const ASSET_SEARCH_DIRS = [
+  ASSETS_DIR,
+  path.join(__dirname, "public", "assets"),
+  path.join(__dirname, "images"),
+  path.join(__dirname, "img"),
+  __dirname,
+];
+const ASSET_ALIASES = {
+  happy_clover: ["happy_clover", "clover", "幸せのクローバー", "しあわせのクローバー"],
+  exp: ["exp"],
+};
+function findAssetFile(reqName) {
+  const safeBase = path.basename(String(reqName || "")).trim();
+  if (!safeBase || safeBase.includes("..")) return null;
+  const stem = safeBase.replace(/\.[^.]+$/, "").toLowerCase();
+  const stems = ASSET_ALIASES[stem] ? ASSET_ALIASES[stem].map((s) => s.toLowerCase()) : [stem];
+  const imgExts = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
+  for (const dir of ASSET_SEARCH_DIRS) {
+    if (!fs.existsSync(dir)) continue;
+    const exact = path.join(dir, safeBase);
+    if (fs.existsSync(exact) && fs.statSync(exact).isFile()) return exact;
+    try {
+      const files = fs.readdirSync(dir);
+      for (const f of files) {
+        const ext = path.extname(f).toLowerCase();
+        if (!imgExts.has(ext)) continue;
+        const fStem = path.basename(f, path.extname(f)).toLowerCase();
+        if (stems.includes(fStem)) {
+          const full = path.join(dir, f);
+          if (fs.statSync(full).isFile()) return full;
+        }
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+app.get(["/assets/:file", "/.proxy/assets/:file"], (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  const found = findAssetFile(req.params.file);
+  if (found) return res.sendFile(found);
+  return res.status(404).send("Asset not found");
+});
 app.use("/assets", express.static(ASSETS_DIR));
 app.use("/.proxy/assets", express.static(ASSETS_DIR));
 
