@@ -5500,6 +5500,13 @@
       const ssTag = document.getElementById("sansanTag");
       if (st.sansanActive) { ssTag.textContent = `SANSAN ${st.sansanEndCount || 0}/6`; ssTag.style.display = "inline-block"; }
       else ssTag.style.display = "none";
+      const dbgEl = document.getElementById("bgmDebugInfo");
+      if (dbgEl && document.getElementById("mixerPanel")?.classList.contains("open")) {
+        const bs = st.bgmBStatus || {};
+        const bText = `1:${bs.b1 ? "OK" : "×"} 2:${bs.b2 ? "OK" : "×"} 3:${bs.b3 ? "OK" : "×"} 4:${bs.b4 ? "OK" : "×"}`;
+        const filesNote = (!bs.b1 || !bs.b2 || !bs.b3 || !bs.b4) && Array.isArray(bs.dirFiles) ? `<br>bgm内: ${escapeHtml(bs.dirFiles.join(", ") || "なし")}` : "";
+        dbgEl.innerHTML = `現在パターン: <strong>${escapeHtml(st.bgmPattern || "A")}</strong>（次: ${escapeHtml(st.bgmNextPattern || "?")}） / 曲: <strong>${escapeHtml(st.bgmScene || "-")}</strong>（再生中: ${escapeHtml(currentBgmKey || "-")}）<br>B曲認識: ${bText}${filesNote}`;
+      }
       updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
       if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
     }
