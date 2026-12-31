@@ -3784,12 +3784,16 @@
       return { audio: a, scene: null, lastUsed: 0 };
     });
     const bgmPool = {};
+    const bgmFailedScenes = new Set();
     const bgmNotifiedMissing = new Set();
+    let requestedBgmKey = null;
+    let requestedBgmEpoch = 0;
     let currentBgmKey = null;
     let currentBgmEpoch = 0;
     let currentBgmSlot = null;
     let bgmUseSeq = 0;
-    let bgmSlotsUnlocked = false;
+    let bgmPlayToken = 0;
+    let bgmPlayInFlight = false;
 
     function getUpcomingBgmScenes(scene, pattern) {
       const suf = pattern === "B" ? "_b" : "";
@@ -3813,18 +3817,13 @@
     }
 
     function getOrAssignBgmSlot(scene, protectSet) {
-      if (!scene || !BGM_LIST_SET.has(scene)) return null;
+      if (!scene || !BGM_LIST_SET.has(scene) || bgmFailedScenes.has(scene)) return null;
       let found = bgmSlots.find((s) => s.scene === scene);
       if (found) {
         found.lastUsed = ++bgmUseSeq;
-        if (found.audio.error) {
-          found.audio.src = `${BGM_BASE}${encodeURIComponent(scene + ".mp3")}`;
-          found.audio.load();
-        }
         bgmPool[scene] = found.audio;
         return found;
       }
-      // 空きスロット、または再生中でも次曲候補でもない最古のスロットを再利用
       let target = bgmSlots.find((s) => !s.scene && s !== currentBgmSlot);
       if (!target) {
         const candidates = bgmSlots.filter((s) => s !== currentBgmSlot && (!protectSet || !protectSet.has(s.scene)));
@@ -3844,34 +3843,10 @@
     }
 
     function preloadUpcomingBgmSlots(scene, pattern) {
-      const nextList = getUpcomingBgmScenes(scene, pattern);
+      const nextList = getUpcomingBgmScenes(scene, pattern).filter((sc) => !bgmFailedScenes.has(sc));
       const protect = new Set([scene, ...nextList]);
       for (const sc of nextList) getOrAssignBgmSlot(sc, protect);
     }
-
-    function unlockBgmSlotsOnce() {
-      if (bgmSlotsUnlocked) return;
-      bgmSlotsUnlocked = true;
-      for (const sl of bgmSlots) {
-        if (sl === currentBgmSlot || !sl.audio.getAttribute("src")) continue;
-        const prevVol = sl.audio.volume;
-        sl.audio.muted = true;
-        sl.audio.play().then(() => {
-          if (sl !== currentBgmSlot) {
-            sl.audio.pause();
-            sl.audio.currentTime = 0;
-          }
-          sl.audio.muted = false;
-          sl.audio.volume = prevVol;
-        }).catch(() => {
-          sl.audio.muted = false;
-          sl.audio.volume = prevVol;
-        });
-      }
-    }
-    window.addEventListener("pointerdown", unlockBgmSlotsOnce, { once: true });
-    window.addEventListener("keydown", unlockBgmSlotsOnce, { once: true });
-
     const urlParams = new URLSearchParams(location.search);
     const isDiscordActivity = urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
 
