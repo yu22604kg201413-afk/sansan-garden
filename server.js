@@ -642,7 +642,6 @@ app.get(["/bgm/:file", "/.proxy/bgm/:file"], (req, res) => {
 });
 app.use("/bgm", express.static(BGM_DIR));
 app.use("/.proxy/bgm", express.static(BGM_DIR));
-app.use("/.proxy/bgm", express.static(BGM_DIR));
 const ASSET_SEARCH_DIRS = [
   ASSETS_DIR,
   path.join(__dirname, "public", "assets"),
