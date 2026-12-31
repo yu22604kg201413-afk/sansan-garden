@@ -6189,6 +6189,25 @@
         renderLevelAndMissions();
         return;
       }
+      const itemCatBtn = e.target.closest("[data-item-cat]");
+      if (itemCatBtn) {
+        activeItemCat = itemCatBtn.dataset.itemCat;
+        document.querySelectorAll("#itemCatNav .item-cat-btn").forEach((b) => b.classList.toggle("active", b === itemCatBtn));
+        renderInboxAndItems();
+        return;
+      }
+      const selItemBtn = e.target.closest("[data-select-item]");
+      if (selItemBtn) {
+        selectedItemId = selItemBtn.dataset.selectItem;
+        renderInboxAndItems();
+        return;
+      }
+      const expBtn = e.target.closest("[data-open-expiry]");
+      if (expBtn) {
+        const targetItem = (Array.isArray(me.items) ? me.items : []).find((it) => it.id === expBtn.dataset.openExpiry);
+        if (targetItem) openItemExpiryModal(targetItem);
+        return;
+      }
       const useBtn = e.target.closest("[data-use-item]");
       if (useBtn) { ws.send(JSON.stringify({ type: "useItem", itemId: useBtn.dataset.useItem })); return; }
       const openBtn = e.target.closest("[data-menu-open]");
