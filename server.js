@@ -601,8 +601,46 @@ pl.tickets = pl.ticketsPaid + pl.ticketsFree;
   res.json({ received: true });
 });
 
-app.use(express.json());
+const BGM_SEARCH_DIRS = [
+  BGM_DIR,
+  path.join(__dirname, "public", "bgm"),
+  __dirname,
+];
+function normalizeBgmKey(name) {
+  return String(name || "").replace(/\.[^.]+$/, "").toLowerCase().replace(/[\s_-]+/g, "");
+}
+function findBgmFile(reqName) {
+  const safeBase = path.basename(String(reqName || "")).trim();
+  if (!safeBase || safeBase.includes("..")) return null;
+  const targetKey = normalizeBgmKey(safeBase);
+  const audioExts = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm"]);
+  for (const dir of BGM_SEARCH_DIRS) {
+    if (!fs.existsSync(dir)) continue;
+    const exact = path.join(dir, safeBase);
+    if (fs.existsSync(exact) && fs.statSync(exact).isFile()) return exact;
+    try {
+      const files = fs.readdirSync(dir);
+      for (const f of files) {
+        const ext = path.extname(f).toLowerCase();
+        if (!audioExts.has(ext)) continue;
+        if (normalizeBgmKey(f) === targetKey) {
+          const full = path.join(dir, f);
+          if (fs.statSync(full).isFile()) return full;
+        }
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+app.get(["/bgm/:file", "/.proxy/bgm/:file"], (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  const found = findBgmFile(req.params.file);
+  if (found) return res.sendFile(found);
+  return res.status(404).send("BGM not found");
+});
 app.use("/bgm", express.static(BGM_DIR));
+app.use("/.proxy/bgm", express.static(BGM_DIR));
 app.use("/.proxy/bgm", express.static(BGM_DIR));
 const ASSET_SEARCH_DIRS = [
   ASSETS_DIR,
