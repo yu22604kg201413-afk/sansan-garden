@@ -3870,6 +3870,17 @@
     }
     window.addEventListener("pointerdown", unlockBgmSlotsOnce, { once: true });
     window.addEventListener("keydown", unlockBgmSlotsOnce, { once: true });
+
+    const urlParams = new URLSearchParams(location.search);
+    const isDiscordActivity = urlParams.has("frame_id") && location.hostname.endsWith(".discordsays.com");
+
+    const SANSAN_JP_YT_ID = "1-VA402UNlg";
+    const REACTIONS = ["👍", "🔥", "😂", "👑"];
+    const BGM_MP3_MAP = {
+      betting: "betting.mp3",
+      ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3", ball_4: "ball_4.mp3",
+      ball_1_b: "ball_1_b.mp3", ball_2_b: "ball_2_b.mp3", ball_3_b: "ball_3_b.mp3", ball_4_b: "ball_4_b.mp3",
+      ball_5: "ball_5.mp3", special: "special.mp3", sansan: "sansan.mp3",
       sansan_jp: "sansan_jp.mp3", revival_outer: "revival_outer.mp3", revival_inner: "revival_inner.mp3",
       jpc_start: "jpc_start.mp3", jpc_outer: "jpc_outer.mp3", jpc_inner: "jpc_inner.mp3",
       jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
