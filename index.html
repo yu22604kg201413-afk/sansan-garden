@@ -6334,8 +6334,8 @@
           itemsEl.innerHTML = `<div class="bag-empty" style="grid-column:1/-1;">該当するアイテムはありません。</div>`;
         } else {
           itemsEl.innerHTML = filtered.map((it) => `
-            <button type="button" class="item-box-tile ${it.id === selectedItemId ? "selected" : ""}" data-select-item="${escapeHtml(it.id)}" title="${escapeHtml(it.name)}">
-              ${makeItemImgHtml(it.image, it.bgMode, it.name)}
+            <button type="button" class="item-box-tile ${getItemThemeClass(it.id, "item", it.name)} ${it.id === selectedItemId ? "selected" : ""}" data-select-item="${escapeHtml(it.id)}" title="${escapeHtml(it.name)}">
+              ${makeItemImgHtml(it.image, it.bgMode, it.name, it.id, "item")}
               <span class="item-tile-qty num-3d">×${Number(it.count || 0).toLocaleString()}</span>
             </button>
           `).join("");
