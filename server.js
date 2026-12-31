@@ -37,12 +37,84 @@ const useUpstash = Boolean(upstashConfig.url && upstashConfig.token);
 const NAME_CHANGE_COOLDOWN_MS = 90 * 24 * 60 * 60 * 1000;
 const INBOX_EXPIRE_MS = 30 * 24 * 60 * 60 * 1000;
 const ITEM_DEFS = {
-  medal_pouch_100: { id: "medal_pouch_100", name: "メダル袋(100)", desc: "使用するとメダルを100枚獲得します。", usable: true, effect: { medals: 100 } },
-  medal_pouch_500: { id: "medal_pouch_500", name: "メダル袋(500)", desc: "使用するとメダルを500枚獲得します。", usable: true, effect: { medals: 500 } },
-  medal_pouch_1000: { id: "medal_pouch_1000", name: "メダル袋(1,000)", desc: "使用するとメダルを1,000枚獲得します。", usable: true, effect: { medals: 1000 } },
-  free_ticket_box_10: { id: "free_ticket_box_10", name: "無償チケット引換券(10)", desc: "使用すると無償さんさんチケットを10枚獲得します。", usable: true, effect: { ticketsFree: 10 } },
-  garden_clover: { id: "garden_clover", name: "幸運のクローバー", desc: "記念コレクションアイテム。今後の機能で使用予定です。", usable: false, effect: null },
-  happy_clover: { id: "happy_clover", name: "幸せのクローバー", desc: "通常ゲームの配当2倍（効果：1ゲーム、付与上限合計200枚）。", usable: true, effect: { cloverBuff: true } },
+  happy_clover: {
+    id: "happy_clover",
+    name: "幸せのクローバー",
+    category: "boost",
+    image: "/assets/happy_clover.png",
+    bgMode: "dark",
+    desc: "通常ゲームの配当が2倍になります（効果は1ゲームのみ、追加付与上限合計200枚）。",
+    effectUses: 1,
+    bonusCap: 200,
+    defaultExpireDays: 30,
+    usable: true,
+    effect: { cloverBuff: true },
+  },
+  medal_pouch_100: {
+    id: "medal_pouch_100",
+    name: "メダル袋(100)",
+    category: "other",
+    image: "",
+    bgMode: "none",
+    desc: "使用するとメダルを100枚獲得します。",
+    effectUses: 1,
+    bonusCap: 100,
+    defaultExpireDays: 0,
+    usable: true,
+    effect: { medals: 100 },
+  },
+  medal_pouch_500: {
+    id: "medal_pouch_500",
+    name: "メダル袋(500)",
+    category: "other",
+    image: "",
+    bgMode: "none",
+    desc: "使用するとメダルを500枚獲得します。",
+    effectUses: 1,
+    bonusCap: 500,
+    defaultExpireDays: 0,
+    usable: true,
+    effect: { medals: 500 },
+  },
+  medal_pouch_1000: {
+    id: "medal_pouch_1000",
+    name: "メダル袋(1,000)",
+    category: "other",
+    image: "",
+    bgMode: "none",
+    desc: "使用するとメダルを1,000枚獲得します。",
+    effectUses: 1,
+    bonusCap: 1000,
+    defaultExpireDays: 0,
+    usable: true,
+    effect: { medals: 1000 },
+  },
+  free_ticket_box_10: {
+    id: "free_ticket_box_10",
+    name: "無償チケット引換券(10)",
+    category: "ticket",
+    image: "",
+    bgMode: "none",
+    desc: "使用すると無償さんさんチケットを10枚獲得します。",
+    effectUses: 1,
+    bonusCap: 10,
+    defaultExpireDays: 0,
+    usable: true,
+    effect: { ticketsFree: 10 },
+  },
+  garden_clover: {
+    id: "garden_clover",
+    name: "幸運のクローバー",
+    category: "other",
+    image: "/assets/happy_clover.png",
+    bgMode: "dark",
+    desc: "記念コレクションアイテム。今後の機能で使用予定です。",
+    effectUses: 0,
+    bonusCap: 0,
+    defaultExpireDays: 0,
+    usable: false,
+    effect: null,
+  },
 };
 
 const MISSION_DEFS = [
@@ -60,12 +132,11 @@ const MISSION_DEFS = [
 ];
 
 function getJstMissionDayKey(ms = Date.now()) {
-  // 毎日 JST 05:00 に切り替わる日付キー
   return getJstDateString(ms - 5 * 60 * 60 * 1000);
 }
 function getExpRequiredForLevel(level) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
-  return 100 + (lv - 1) * 50; // Lv1→2:100, Lv2→3:150, Lv3→4:200 ...
+  return 100 + (lv - 1) * 50;
 }
 function addPlayerExp(p, amount) {
   const gain = Math.max(0, Math.floor(Number(amount) || 0));
@@ -150,11 +221,23 @@ function buildClientMissionsList(p) {
     const progress = Math.min(def.target, Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0)));
     const claimed = Boolean(p.missions.claimed[def.id]);
     const rewardLabels = [];
-    if (def.rewards.exp) rewardLabels.push(`${def.rewards.exp} EXP`);
+    const rewardsList = [];
+    if (def.rewards.exp) {
+      rewardLabels.push(`${def.rewards.exp} EXP`);
+      rewardsList.push({ kind: "exp", itemId: "exp", name: "EXP", image: "/assets/exp.jpg", bgMode: "light", amount: def.rewards.exp });
+    }
     if (Array.isArray(def.rewards.items)) {
       for (const it of def.rewards.items) {
         const idef = ITEM_DEFS[it.itemId];
         rewardLabels.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
+        rewardsList.push({
+          kind: "item",
+          itemId: it.itemId,
+          name: idef ? idef.name : it.itemId,
+          image: idef ? (idef.image || "") : "",
+          bgMode: idef ? (idef.bgMode || "none") : "none",
+          amount: it.amount,
+        });
       }
     }
     return {
@@ -166,6 +249,7 @@ function buildClientMissionsList(p) {
       completed: progress >= def.target,
       claimed,
       rewardText: rewardLabels.join(" ＆ "),
+      rewardsList,
     };
   });
 }
@@ -178,6 +262,98 @@ function normalizePlayerItems(raw) {
     if (qty > 0 && typeof k === "string" && k.trim()) out[k.trim()] = qty;
   }
   return out;
+}
+function getDefaultItemExpiresAt(itemId, nowMs = Date.now()) {
+  const def = ITEM_DEFS[itemId];
+  if (def && def.defaultExpireDays > 0) return nowMs + def.defaultExpireDays * 24 * 60 * 60 * 1000;
+  return 0; // 0 = 無期限
+}
+function normalizePlayerItemLots(rawLots, legacyItems, nowMs = Date.now()) {
+  const lots = {};
+  if (rawLots && typeof rawLots === "object") {
+    for (const [itemId, arr] of Object.entries(rawLots)) {
+      if (!Array.isArray(arr) || !itemId.trim()) continue;
+      const clean = [];
+      for (const entry of arr) {
+        if (!entry || typeof entry !== "object") continue;
+        const count = Math.max(0, Math.floor(Number(entry.count) || 0));
+        const expiresAt = Math.max(0, Math.floor(Number(entry.expiresAt) || 0));
+        if (count <= 0) continue;
+        if (expiresAt > 0 && expiresAt <= nowMs) continue;
+        clean.push({ count, expiresAt });
+      }
+      if (clean.length > 0) lots[itemId.trim()] = clean;
+    }
+  }
+  // 旧 items({ itemId: count }) のみのデータも自動でロットへ引き継ぎ
+  const legacy = normalizePlayerItems(legacyItems);
+  for (const [itemId, qty] of Object.entries(legacy)) {
+    if (!lots[itemId]) {
+      lots[itemId] = [{ count: qty, expiresAt: getDefaultItemExpiresAt(itemId, nowMs) }];
+    }
+  }
+  return lots;
+}
+function syncItemsCountFromLots(p) {
+  const bag = {};
+  if (p && p.itemLots && typeof p.itemLots === "object") {
+    for (const [itemId, arr] of Object.entries(p.itemLots)) {
+      if (!Array.isArray(arr)) continue;
+      const sum = arr.reduce((acc, e) => acc + Math.max(0, Math.floor(Number(e && e.count) || 0)), 0);
+      if (sum > 0) bag[itemId] = sum;
+    }
+  }
+  p.items = bag;
+}
+function prunePlayerItems(p, nowMs = Date.now()) {
+  if (!p) return false;
+  if (!p.itemLots || typeof p.itemLots !== "object") {
+    p.itemLots = normalizePlayerItemLots(null, p.items, nowMs);
+    syncItemsCountFromLots(p);
+    return false;
+  }
+  let changed = false;
+  for (const itemId of Object.keys(p.itemLots)) {
+    const arr = Array.isArray(p.itemLots[itemId]) ? p.itemLots[itemId] : [];
+    const next = arr.filter((e) => e && Number(e.count) > 0 && (Number(e.expiresAt) === 0 || Number(e.expiresAt) > nowMs));
+    if (next.length !== arr.length) changed = true;
+    if (next.length > 0) p.itemLots[itemId] = next;
+    else delete p.itemLots[itemId];
+  }
+  syncItemsCountFromLots(p);
+  return changed;
+}
+function addPlayerItem(p, itemId, amount = 1, customExpiresAt = null, nowMs = Date.now()) {
+  const qty = Math.max(1, Math.floor(Number(amount) || 1));
+  if (!p || !itemId) return;
+  prunePlayerItems(p, nowMs);
+  const expAt = customExpiresAt !== null ? Math.max(0, Math.floor(Number(customExpiresAt) || 0)) : getDefaultItemExpiresAt(itemId, nowMs);
+  if (!Array.isArray(p.itemLots[itemId])) p.itemLots[itemId] = [];
+  // 同じ日（または無期限）のロットがあれば合算
+  const expDay = expAt > 0 ? getJstDateString(expAt) : "none";
+  const same = p.itemLots[itemId].find((e) => (e.expiresAt > 0 ? getJstDateString(e.expiresAt) : "none") === expDay);
+  if (same) { same.count += qty; if (expAt > same.expiresAt) same.expiresAt = expAt; }
+  else p.itemLots[itemId].push({ count: qty, expiresAt: expAt });
+  syncItemsCountFromLots(p);
+}
+function consumePlayerItem(p, itemId, amount = 1, nowMs = Date.now()) {
+  prunePlayerItems(p, nowMs);
+  const arr = p.itemLots && p.itemLots[itemId];
+  if (!Array.isArray(arr) || arr.length === 0) return false;
+  const total = arr.reduce((a, e) => a + e.count, 0);
+  if (total < amount) return false;
+  // 有効期限が近い順（無期限=0 は最後）に消費
+  arr.sort((a, b) => (a.expiresAt || Number.MAX_SAFE_INTEGER) - (b.expiresAt || Number.MAX_SAFE_INTEGER));
+  let rem = amount;
+  for (let i = 0; i < arr.length && rem > 0; i++) {
+    const take = Math.min(arr[i].count, rem);
+    arr[i].count -= take;
+    rem -= take;
+  }
+  p.itemLots[itemId] = arr.filter((e) => e.count > 0);
+  if (p.itemLots[itemId].length === 0) delete p.itemLots[itemId];
+  syncItemsCountFromLots(p);
+  return true;
 }
 function normalizePlayerInbox(raw, nowMs = Date.now()) {
   if (!Array.isArray(raw)) return [];
@@ -249,21 +425,37 @@ function applyInboxRewardToPlayer(p, entry) {
     return `有償チケット +${amt.toLocaleString()}`;
   }
   if (entry.kind === "item" && entry.itemId) {
-    if (!p.items || typeof p.items !== "object") p.items = {};
-    p.items[entry.itemId] = Math.max(0, Math.floor(Number(p.items[entry.itemId]) || 0)) + amt;
+    addPlayerItem(p, entry.itemId, amt);
     const def = ITEM_DEFS[entry.itemId];
     return `${def ? def.name : entry.itemId} ×${amt}`;
   }
   return "";
 }
 function buildClientItemsList(p) {
-  const bag = (p && p.items && typeof p.items === "object") ? p.items : {};
+  prunePlayerItems(p);
+  const lotsMap = (p && p.itemLots && typeof p.itemLots === "object") ? p.itemLots : {};
   const list = [];
-  for (const [itemId, qty] of Object.entries(bag)) {
-    const count = Math.max(0, Math.floor(Number(qty) || 0));
+  for (const [itemId, arr] of Object.entries(lotsMap)) {
+    if (!Array.isArray(arr) || arr.length === 0) continue;
+    const sorted = arr.slice().sort((a, b) => (a.expiresAt || Number.MAX_SAFE_INTEGER) - (b.expiresAt || Number.MAX_SAFE_INTEGER));
+    const count = sorted.reduce((acc, e) => acc + e.count, 0);
     if (count <= 0) continue;
-    const def = ITEM_DEFS[itemId] || { id: itemId, name: itemId, desc: "所持アイテム", usable: false };
-    list.push({ id: itemId, name: def.name, desc: def.desc, usable: Boolean(def.usable), count });
+    const def = ITEM_DEFS[itemId] || { id: itemId, name: itemId, category: "other", image: "", bgMode: "none", desc: "所持アイテム", effectUses: 0, bonusCap: 0, usable: false };
+    const nearest = sorted.find((e) => e.expiresAt > 0);
+    list.push({
+      id: itemId,
+      name: def.name,
+      category: def.category || "other",
+      image: def.image || "",
+      bgMode: def.bgMode || "none",
+      desc: def.desc || "",
+      effectUses: Number(def.effectUses) || 0,
+      bonusCap: Number(def.bonusCap) || 0,
+      usable: Boolean(def.usable),
+      count,
+      nearestExpiresAt: nearest ? nearest.expiresAt : 0,
+      expiries: sorted.map((e) => ({ count: e.count, expiresAt: e.expiresAt })),
+    });
   }
   return list;
 }
