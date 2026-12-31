@@ -381,6 +381,8 @@ pl.tickets = pl.ticketsPaid + pl.ticketsFree;
 app.use(express.json());
 app.use("/bgm", express.static(BGM_DIR));
 app.use("/.proxy/bgm", express.static(BGM_DIR));
+app.use("/assets", express.static(ASSETS_DIR));
+app.use("/.proxy/assets", express.static(ASSETS_DIR));
 
 app.get(["/api/shop/packs", "/.proxy/api/shop/packs"], (req, res) => {
   res.json({
