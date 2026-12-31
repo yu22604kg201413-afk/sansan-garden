@@ -1738,7 +1738,7 @@ function addJpStep(player, amount = 1, betAmount = 0, jpBonusMult = 1.0, sourceL
 }
 
 const game = {
-  phase: "BETTING", countdown: BETTING_SEC, ballCount: 0, firstThreeOuts: 0, patternIndex: 0, outerMode: "normal", innerMode: "special",
+  phase: "BETTING", countdown: BETTING_SEC, ballCount: 0, firstThreeOuts: 0, patternIndex: 0, bgmPattern: "A", outerMode: "normal", innerMode: "special",
   sansanActive: false, sansanOuterPockets: [], sansanInnerSlots: [], revivalContPatternIdx: 0, revivalRetPatternIdx: 0,
   spVariant: "hidden", spRevealed: false, spTeasing: false, revivalUsed: false, betsLocked: false, bonusMult: 1.0,
   suitHits: { sun: 0, drop: 0, leaf: 0, flower: 0 }, suitCombos: { sun: 0, drop: 0, leaf: 0, flower: 0 }, towerSuitStreaks: { sun: 0, drop: 0, leaf: 0, flower: 0 },
