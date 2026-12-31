@@ -1099,7 +1099,9 @@ function restoreStatsFromObject(raw) {
   if (typeof raw.sansanJpDayKey === "string") serverStats.sansanJpDayKey = raw.sansanJpDayKey;
   if (typeof raw.sansanJpTriggerAt === "number") serverStats.sansanJpTriggerAt = Math.max(0, Math.floor(raw.sansanJpTriggerAt));
   if (typeof raw.sansanJpDoneDay === "string") serverStats.sansanJpDoneDay = raw.sansanJpDoneDay;
+  if (raw.nextBgmPattern === "A" || raw.nextBgmPattern === "B") serverStats.nextBgmPattern = raw.nextBgmPattern;
   if (Array.isArray(raw.processedPayments)) serverStats.processedPayments = raw.processedPayments.filter((x) => typeof x === "string").slice(-2000);
+}
 }
 function hasActiveRoundState() {
   if (game.betsLocked || game.phase !== "BETTING" || game.jpc.active || game.sansanJp.active) return true;
