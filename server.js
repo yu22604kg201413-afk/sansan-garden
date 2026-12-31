@@ -2781,8 +2781,9 @@ async function startServer() {
   ensureDailySansanJpSchedule(Date.now());
   if (!roundRestored) resetForNextRound();
   else syncAllPlayers();
-  console.log(`🖼️ 画像チェック: happy_clover=${findAssetFile("happy_clover.png") ? "OK" : "未配置"} / exp=${findAssetFile("exp.jpg") ? "OK" : "未配置"}`);
-  const bgmFilesList = fs.existsSync(BGM_DIR) ? fs.readdirSync(BGM_DIR).join(", ") : "(bgmフォルダなし)";
+  cachedBgmBStatus = null;
+  const stB = getBgmBStatus();
+  console.log(`🎵 BGM(B)チェック: 1=${stB.b1 ? "OK" : "未配置"} / 2=${stB.b2 ? "OK" : "未配置"} / 3=${stB.b3 ? "OK" : "未配置"} / 4=${stB.b4 ? "OK" : "未配置"} | 現在=${game.bgmPattern} 次=${serverStats.nextBgmPattern} | bgm一覧=[${stB.dirFiles.join(", ")}]`);
   console.log(`🎵 BGM(B)チェック: 1=${findBgmFile("ball_1_b.mp3") ? "OK" : "未配置"} / 2=${findBgmFile("ball_2_b.mp3") ? "OK" : "未配置"} / 3=${findBgmFile("ball_3_b.mp3") ? "OK" : "未配置"} / 4=${findBgmFile("ball_4_b.mp3") ? "OK" : "未配置"} | 現在=${game.bgmPattern} 次=${serverStats.nextBgmPattern} | bgm一覧=[${bgmFilesList}]`);
   server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
 }
