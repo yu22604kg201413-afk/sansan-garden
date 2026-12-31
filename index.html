@@ -5766,7 +5766,151 @@
       });
     });
 
-    // 受信箱・アイテム描画＆操作
+    // 画像の背景自動透過エンジン（黒背景：happy_clover / 白・グレー背景：exp を滑らかに透過）
+    const transparentAssetCache = new Map();
+    const transparentAssetPending = new Map();
+    function resolveAssetUrl(rawUrl) {
+      if (!rawUrl) return "";
+      if (/^(data:|https?:)/.test(rawUrl)) return rawUrl;
+      const prefix = isDiscordActivity ? "/.proxy" : "";
+      return rawUrl.startsWith("/") ? `${prefix}${rawUrl}` : rawUrl;
+    }
+    function processTransparentDataUrl(img, bgMode) {
+      const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (!w || !h) return img.src;
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      g.drawImage(img, 0, 0, w, h);
+      const imgData = g.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const total = w * h;
+      const visited = new Uint8Array(total);
+      const queue = new Int32Array(total);
+      let qHead = 0, qTail = 0;
+
+      const isBgSeed = (idx) => {
+        const p = idx * 4;
+        const r = d[p], gr = d[p + 1], b = d[p + 2], a = d[p + 3];
+        if (a < 16) return true;
+        const maxC = Math.max(r, gr, b), minC = Math.min(r, gr, b), sat = maxC - minC;
+        const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+        if (bgMode === "dark") return lum < 26 && sat < 28;
+        if (bgMode === "light") return lum > 160 && sat < 32;
+        return false;
+      };
+      const pushIfBg = (x, y) => {
+        const idx = y * w + x;
+        if (visited[idx]) return;
+        if (isBgSeed(idx)) { visited[idx] = 1; queue[qTail++] = idx; }
+      };
+      for (let x = 0; x < w; x++) { pushIfBg(x, 0); pushIfBg(x, h - 1); }
+      for (let y = 1; y < h - 1; y++) { pushIfBg(0, y); pushIfBg(w - 1, y); }
+
+      while (qHead < qTail) {
+        const cur = queue[qHead++];
+        const x = cur % w, y = (cur - x) / w;
+        if (x > 0) pushIfBg(x - 1, y);
+        if (x + 1 < w) pushIfBg(x + 1, y);
+        if (y > 0) pushIfBg(x, y - 1);
+        if (y + 1 < h) pushIfBg(x, y + 1);
+      }
+
+      for (let i = 0; i < total; i++) {
+        if (visited[i]) { d[i * 4 + 3] = 0; continue; }
+        const x = i % w, y = (i - x) / w;
+        let nearBg = 0;
+        if (x > 0 && visited[i - 1]) nearBg++;
+        if (x + 1 < w && visited[i + 1]) nearBg++;
+        if (y > 0 && visited[i - w]) nearBg++;
+        if (y + 1 < h && visited[i + w]) nearBg++;
+        if (nearBg > 0) {
+          const p = i * 4;
+          const r = d[p], gr = d[p + 1], b = d[p + 2];
+          const maxC = Math.max(r, gr, b), minC = Math.min(r, gr, b), sat = maxC - minC;
+          const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+          if (bgMode === "dark" && lum < 64) {
+            const keep = Math.max(0, Math.min(1, (lum - 14) / 50));
+            d[p + 3] = Math.round(d[p + 3] * keep);
+          } else if (bgMode === "light" && lum > 135 && sat < 45) {
+            const keep = Math.max(0, Math.min(1, (220 - lum) / 85));
+            d[p + 3] = Math.round(d[p + 3] * keep);
+          }
+        }
+      }
+      g.putImageData(imgData, 0, 0);
+      return c.toDataURL("image/png");
+    }
+    function getTransparentAssetUrl(rawUrl, bgMode) {
+      const url = resolveAssetUrl(rawUrl);
+      if (!url) return Promise.resolve("");
+      const key = `${bgMode || "none"}:${url}`;
+      if (transparentAssetCache.has(key)) return Promise.resolve(transparentAssetCache.get(key));
+      if (!bgMode || bgMode === "none") { transparentAssetCache.set(key, url); return Promise.resolve(url); }
+      if (transparentAssetPending.has(key)) return transparentAssetPending.get(key);
+      const p = new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          try {
+            const out = processTransparentDataUrl(img, bgMode);
+            transparentAssetCache.set(key, out);
+            resolve(out);
+          } catch (e) {
+            transparentAssetCache.set(key, url);
+            resolve(url);
+          }
+          transparentAssetPending.delete(key);
+        };
+        img.onerror = () => { transparentAssetPending.delete(key); resolve(url); };
+        img.src = url;
+      });
+      transparentAssetPending.set(key, p);
+      return p;
+    }
+    function hydrateTransparentImages(root = document) {
+      root.querySelectorAll("img[data-asset-src]").forEach((imgEl) => {
+        const src = imgEl.dataset.assetSrc, mode = imgEl.dataset.bgMode || "none";
+        if (!src) return;
+        const cacheKey = `${mode}:${resolveAssetUrl(src)}`;
+        if (transparentAssetCache.has(cacheKey)) {
+          imgEl.src = transparentAssetCache.get(cacheKey);
+          imgEl.classList.remove("asset-img-pending");
+          return;
+        }
+        getTransparentAssetUrl(src, mode).then((dataUrl) => {
+          if (dataUrl) imgEl.src = dataUrl;
+          imgEl.classList.remove("asset-img-pending");
+        });
+      });
+    }
+    function makeItemImgHtml(image, bgMode, altText) {
+      if (!image) {
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:68%;height:68%;color:#ffe58f;"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.2L12 12l8.7-4.8"/><line x1="12" y1="12" x2="12" y2="21"/></svg>`;
+      }
+      const cacheKey = `${bgMode || "none"}:${resolveAssetUrl(image)}`;
+      const cached = transparentAssetCache.get(cacheKey);
+      if (cached) return `<img src="${cached}" alt="${escapeHtml(altText || "")}" />`;
+      return `<img class="asset-img-pending" data-asset-src="${escapeHtml(image)}" data-bg-mode="${escapeHtml(bgMode || "none")}" alt="${escapeHtml(altText || "")}" />`;
+    }
+    function formatYmdJst(ms) {
+      if (!ms || Number(ms) <= 0) return "無期限";
+      try {
+        const parts = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Number(ms)));
+        const y = parts.find((p) => p.type === "year").value;
+        const m = parts.find((p) => p.type === "month").value;
+        const d = parts.find((p) => p.type === "day").value;
+        return `${y}/${m}/${d}`;
+      } catch (e) {
+        const dt = new Date(Number(ms));
+        return `${dt.getFullYear()}/${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
+      }
+    }
+
+    // 受信箱・アイテムBOX描画＆操作
+    let activeItemCat = "all";
+    let selectedItemId = "";
+
     function formatInboxRemain(expiresAt) {
       const diff = Math.max(0, Number(expiresAt || 0) - Date.now());
       const days = Math.floor(diff / (24 * 60 * 60 * 1000));
@@ -5782,9 +5926,74 @@
       if (it.kind === "ticketsPaid") return `有償チケット ×${amt}`;
       return `アイテム（${escapeHtml(it.itemId || "")}） ×${amt}`;
     }
+    function openItemExpiryModal(item) {
+      if (!item) return;
+      const modal = document.getElementById("itemExpiryModal");
+      document.getElementById("itemExpiryTitle").textContent = `${item.name} 有効期限一覧`;
+      const listEl = document.getElementById("itemExpiryList");
+      const lots = Array.isArray(item.expiries) && item.expiries.length ? item.expiries : [{ count: item.count, expiresAt: item.nearestExpiresAt || 0 }];
+      listEl.innerHTML = lots.map((lot) => `
+        <div class="bag-row">
+          <div class="bag-row-main">
+            <div class="bag-row-title num-3d">${lot.expiresAt > 0 ? `${formatYmdJst(lot.expiresAt)} まで` : "無期限"}</div>
+          </div>
+          <span class="num-3d" style="font-size:0.92rem;font-weight:900;color:var(--neon);">×${Number(lot.count || 0).toLocaleString()}</span>
+        </div>
+      `).join("");
+      modal.classList.add("show");
+    }
+    function renderItemDetail(item) {
+      const detailEl = document.getElementById("itemDetailPanel");
+      if (!detailEl) return;
+      if (!item) {
+        detailEl.innerHTML = `<div class="bag-empty">現在所持しているアイテムはありません。</div>`;
+        return;
+      }
+      const usesText = item.effectUses > 0 ? `${item.effectUses}回` : "—";
+      const capText = item.bonusCap > 0 ? `${Number(item.bonusCap).toLocaleString()}枚` : "—";
+      const expDateText = formatYmdJst(item.nearestExpiresAt);
+      detailEl.innerHTML = `
+        <div class="item-d-box">
+          <div class="item-d-lbl">名称</div>
+          <div class="item-d-name">${escapeHtml(item.name)}</div>
+        </div>
+        <div class="item-d-box item-d-img-box">
+          ${makeItemImgHtml(item.image, item.bgMode, item.name)}
+        </div>
+        <div class="item-d-box">
+          <div class="item-d-row2" style="align-items:center;">
+            <span class="item-d-lbl" style="margin:0;">所持数</span>
+            <span class="item-d-val num-3d" style="text-align:right;">${Number(item.count || 0).toLocaleString()}</span>
+          </div>
+        </div>
+        <div class="item-d-box">
+          <div class="item-d-lbl">効果内容</div>
+          <div class="item-d-desc">${escapeHtml(item.desc || "—")}</div>
+        </div>
+        <div class="item-d-row2">
+          <div class="item-d-box">
+            <div class="item-d-lbl">効果回数</div>
+            <div class="item-d-val num-3d">${usesText}</div>
+          </div>
+          <div class="item-d-box">
+            <div class="item-d-lbl">付与上限</div>
+            <div class="item-d-val num-3d">${capText}</div>
+          </div>
+        </div>
+        <div class="item-d-box">
+          <div class="item-d-lbl">有効期限</div>
+          <div class="item-d-exp-row">
+            <span class="item-d-exp-date num-3d">${expDateText}</span>
+            <button type="button" class="btn-small" data-open-expiry="${escapeHtml(item.id)}">有効期限一覧</button>
+          </div>
+        </div>
+        ${item.usable ? `<button type="button" class="comp-ok-btn item-d-use-btn" data-use-item="${escapeHtml(item.id)}">使用する</button>` : `<div class="item-d-box" style="text-align:center;font-size:0.74rem;color:var(--muted);font-weight:800;">保管アイテム</div>`}
+      `;
+      hydrateTransparentImages(detailEl);
+    }
     function renderInboxAndItems() {
       const inbox = Array.isArray(me.inbox) ? me.inbox : [];
-      const items = Array.isArray(me.items) ? me.items : [];
+      const allItems = Array.isArray(me.items) ? me.items : [];
       const cnt = inbox.length;
       const inboxDot = document.getElementById("inboxUnreadBadge");
       if (inboxDot) {
@@ -5812,22 +6021,25 @@
         }
       }
 
+      const filtered = activeItemCat === "all" ? allItems : allItems.filter((it) => (it.category || "other") === activeItemCat);
+      if (!filtered.some((it) => it.id === selectedItemId)) selectedItemId = filtered.length ? filtered[0].id : "";
+      const selectedItem = filtered.find((it) => it.id === selectedItemId) || null;
+
       const itemsEl = document.getElementById("itemsList");
       if (itemsEl) {
-        if (items.length === 0) {
-          itemsEl.innerHTML = `<div class="bag-empty">現在所持しているアイテムはありません。</div>`;
+        if (filtered.length === 0) {
+          itemsEl.innerHTML = `<div class="bag-empty" style="grid-column:1/-1;">該当するアイテムはありません。</div>`;
         } else {
-          itemsEl.innerHTML = items.map((it) => `
-            <div class="bag-row">
-              <div class="bag-row-main">
-                <div class="bag-row-title">${escapeHtml(it.name)} <span class="num-3d" style="color:var(--neon);">×${Number(it.count || 0).toLocaleString()}</span></div>
-                <div class="bag-row-sub">${escapeHtml(it.desc || "")}</div>
-              </div>
-              ${it.usable ? `<button type="button" class="btn-small" data-use-item="${escapeHtml(it.id)}" style="flex:0 0 auto;padding:6px 12px;">使用</button>` : `<span style="font-size:0.7rem;color:var(--muted);font-weight:800;">保管中</span>`}
-            </div>
+          itemsEl.innerHTML = filtered.map((it) => `
+            <button type="button" class="item-box-tile ${it.id === selectedItemId ? "selected" : ""}" data-select-item="${escapeHtml(it.id)}" title="${escapeHtml(it.name)}">
+              ${makeItemImgHtml(it.image, it.bgMode, it.name)}
+              <span class="item-tile-qty num-3d">×${Number(it.count || 0).toLocaleString()}</span>
+            </button>
           `).join("");
+          hydrateTransparentImages(itemsEl);
         }
       }
+      renderItemDetail(selectedItem);
     }
 
     // プレイヤーレベル・EXP・ミッション描画
@@ -5899,25 +6111,39 @@
           listEl.innerHTML = filtered.map((m) => {
             const pRatio = Math.min(100, Math.floor((m.progress / Math.max(1, m.target)) * 100));
             const isClaimable = m.completed && !m.claimed;
-            const actionHtml = m.claimed
-              ? `<span style="font-size:0.74rem;color:var(--muted);font-weight:900;white-space:nowrap;">受取済</span>`
+            const rewItems = Array.isArray(m.rewardsList) ? m.rewardsList : [];
+            const rewHtml = rewItems.map((rw) => `
+              <div class="mission-rew-icon" title="${escapeHtml(rw.name)} ×${Number(rw.amount || 0).toLocaleString()}">
+                ${makeItemImgHtml(rw.image, rw.bgMode, rw.name)}
+                <span class="mission-rew-qty num-3d">×${Number(rw.amount || 0).toLocaleString()}</span>
+              </div>
+            `).join("");
+            const btnHtml = m.claimed
+              ? `<div style="text-align:center;font-size:0.72rem;color:var(--muted);font-weight:900;">受取済</div>`
               : isClaimable
-                ? `<button type="button" class="comp-ok-btn" data-claim-mission="${escapeHtml(m.id)}" style="padding:7px 14px;font-size:0.8rem;white-space:nowrap;">受取</button>`
-                : `<span style="font-size:0.74rem;color:var(--muted);font-weight:900;white-space:nowrap;">進行中</span>`;
+                ? `<button type="button" class="comp-ok-btn" data-claim-mission="${escapeHtml(m.id)}" style="padding:5px 10px;font-size:0.76rem;width:100%;">報酬を受け取る</button>`
+                : "";
             return `
               <div class="mission-card ${isClaimable ? "claimable" : m.claimed ? "claimed" : ""}">
-                <div class="bag-row-main">
+                <div class="mission-rewards-left">${rewHtml}</div>
+                <div class="mission-mid">
                   <div class="bag-row-title">${escapeHtml(m.title)}</div>
                   <div class="bag-row-sub">報酬：${escapeHtml(m.rewardText)}</div>
-                  <div class="mission-prog-wrap">
-                    <div class="mission-prog-bar"><div class="mission-prog-fill" style="width:${pRatio}%;"></div></div>
-                    <span class="num-3d" style="font-size:0.72rem;font-weight:900;color:#ffe07d;white-space:nowrap;">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
-                  </div>
                 </div>
-                ${actionHtml}
+                <div class="mission-right-fixed">
+                  <div class="mission-meter-box">
+                    <div class="mission-meter-top">
+                      <span>進捗</span>
+                      <span class="num-3d">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
+                    </div>
+                    <div class="mission-meter-track"><div class="mission-meter-fill" style="width:${pRatio}%;"></div></div>
+                  </div>
+                  ${btnHtml}
+                </div>
               </div>
             `;
           }).join("");
+          hydrateTransparentImages(listEl);
         }
       }
     }
