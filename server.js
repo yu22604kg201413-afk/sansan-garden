@@ -1825,6 +1825,7 @@ function sendPlayerUpdate(ws, p) {
   if (!p.userId) { p.userId = generateUniqueUserId(); scheduleSaveAll(); }
   let dirty = false;
   if (prunePlayerInbox(p)) dirty = true;
+  if (prunePlayerItems(p)) dirty = true;
   if (ensurePlayerMissions(p)) dirty = true;
   if (dirty) scheduleSaveAll();
   const level = Math.max(1, Math.floor(Number(p.level) || 1));
