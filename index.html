@@ -3774,122 +3774,102 @@
     ];
     const BGM_LIST_SET = new Set(BGM_LIST);
     const BGM_NO_LOOP = new Set(["jpc_start", "jpc_win"]);
-    const BGM_NEXT_SCENES = {
-      betting: ["ball_1", "ball_1_b", "special"],
-      ball_1: ["ball_2", "special", "revival_outer", "result"],
-      ball_1_b: ["ball_2_b", "special", "revival_outer", "result"],
-      ball_2: ["ball_3", "special", "result"],
-      ball_2_b: ["ball_3_b", "special", "result"],
-      ball_3: ["ball_4", "special", "result"],
-      ball_3_b: ["ball_4_b", "special", "result"],
-      ball_4: ["ball_5", "special", "result"],
-      ball_4_b: ["ball_5", "special", "result"],
-      ball_5: ["perfect", "special", "result"],
-      special: ["jpc_start", "sansan", "ball_1", "ball_1_b"],
-      sansan: ["jpc_start", "result", "perfect"],
-      revival_outer: ["revival_inner"],
-      revival_inner: ["result", "ball_1", "ball_1_b"],
-      jpc_start: ["jpc_outer"],
-      jpc_outer: ["jpc_inner"],
-      jpc_inner: ["jpc_win", "jpc_outer"],
-      jpc_win: ["ball_1", "ball_1_b", "result", "perfect"],
-      perfect: ["result", "betting"],
-      result: ["betting"],
-    };
 
+    // 固定6スロットの軽量HTML <audio> プール（雑音ゼロ・ブラウザ上限回避・次曲先読みで開幕遅延ゼロ）
+    const BGM_SLOT_COUNT = 6;
+    const bgmSlots = Array.from({ length: BGM_SLOT_COUNT }, () => {
+      const a = new Audio();
+      a.preload = "auto";
+      return { audio: a, scene: null, lastUsed: 0 };
+    });
     const bgmPool = {};
-    const bgmRawCache = new Map();
-    const bgmRawLoading = new Map();
-    const bgmDecodedCache = new Map();
-    const bgmDecodeLoading = new Map();
-    const bgmRawFailed = new Set();
-    const BGM_DECODE_CACHE_LIMIT = 7;
+    const bgmNotifiedMissing = new Set();
     let currentBgmKey = null;
     let currentBgmEpoch = 0;
-    let bgmPlaySeq = 0;
-    let bgmLoadingScene = null;
-    let bgmEndedNoLoop = false;
-    let bgmOfflineCtx = null;
+    let currentBgmSlot = null;
+    let bgmUseSeq = 0;
+    let bgmSlotsUnlocked = false;
 
-    function getDecodeAudioContext() {
-      if (typeof audioCtx !== "undefined" && audioCtx) return audioCtx;
-      if (!bgmOfflineCtx) {
-        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-        if (OAC) {
-          try { bgmOfflineCtx = new OAC(2, 1, 44100); } catch (e) {}
+    function getUpcomingBgmScenes(scene, pattern) {
+      const suf = pattern === "B" ? "_b" : "";
+      if (scene === "betting") return [`ball_1${suf}`, "special", "result"];
+      if (scene === "ball_1" || scene === "ball_1_b") return [`ball_2${suf}`, "special", "revival_outer", "result"];
+      if (scene === "ball_2" || scene === "ball_2_b") return [`ball_3${suf}`, "special", "result"];
+      if (scene === "ball_3" || scene === "ball_3_b") return [`ball_4${suf}`, "special", "result"];
+      if (scene === "ball_4" || scene === "ball_4_b") return ["ball_5", "special", "result"];
+      if (scene === "ball_5") return ["perfect", "special", "result"];
+      if (scene === "special") return ["jpc_start", "sansan", `ball_1${suf}`];
+      if (scene === "sansan") return ["jpc_start", "result", "perfect"];
+      if (scene === "revival_outer") return ["revival_inner"];
+      if (scene === "revival_inner") return ["result", `ball_1${suf}`];
+      if (scene === "jpc_start") return ["jpc_outer"];
+      if (scene === "jpc_outer") return ["jpc_inner"];
+      if (scene === "jpc_inner") return ["jpc_win", "jpc_outer"];
+      if (scene === "jpc_win") return [`ball_1${suf}`, "result", "perfect"];
+      if (scene === "perfect") return ["result", "betting"];
+      if (scene === "result") return ["betting"];
+      return [];
+    }
+
+    function getOrAssignBgmSlot(scene, protectSet) {
+      if (!scene || !BGM_LIST_SET.has(scene)) return null;
+      let found = bgmSlots.find((s) => s.scene === scene);
+      if (found) {
+        found.lastUsed = ++bgmUseSeq;
+        if (found.audio.error) {
+          found.audio.src = `${BGM_BASE}${encodeURIComponent(scene + ".mp3")}`;
+          found.audio.load();
         }
+        bgmPool[scene] = found.audio;
+        return found;
       }
-      return bgmOfflineCtx;
+      // 空きスロット、または再生中でも次曲候補でもない最古のスロットを再利用
+      let target = bgmSlots.find((s) => !s.scene && s !== currentBgmSlot);
+      if (!target) {
+        const candidates = bgmSlots.filter((s) => s !== currentBgmSlot && (!protectSet || !protectSet.has(s.scene)));
+        candidates.sort((a, b) => a.lastUsed - b.lastUsed);
+        target = candidates[0] || bgmSlots.find((s) => s !== currentBgmSlot) || bgmSlots[0];
+      }
+      if (target.scene && bgmPool[target.scene] === target.audio) delete bgmPool[target.scene];
+      target.audio.pause();
+      target.scene = scene;
+      target.lastUsed = ++bgmUseSeq;
+      target.audio.loop = !BGM_NO_LOOP.has(scene);
+      target.audio.preload = "auto";
+      target.audio.src = `${BGM_BASE}${encodeURIComponent(scene + ".mp3")}`;
+      target.audio.load();
+      bgmPool[scene] = target.audio;
+      return target;
     }
 
-    function fetchBgmRaw(scene) {
-      if (!scene || !BGM_LIST_SET.has(scene)) return Promise.resolve(null);
-      if (bgmRawCache.has(scene)) return Promise.resolve(bgmRawCache.get(scene));
-      if (bgmRawFailed.has(scene)) return Promise.resolve(null);
-      if (bgmRawLoading.has(scene)) return bgmRawLoading.get(scene);
-      const p = fetch(`${BGM_BASE}${encodeURIComponent(scene + ".mp3")}`)
-        .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer(); })
-        .then((ab) => { bgmRawCache.set(scene, ab); return ab; })
-        .catch(() => { bgmRawFailed.add(scene); return null; })
-        .finally(() => { bgmRawLoading.delete(scene); });
-      bgmRawLoading.set(scene, p);
-      return p;
+    function preloadUpcomingBgmSlots(scene, pattern) {
+      const nextList = getUpcomingBgmScenes(scene, pattern);
+      const protect = new Set([scene, ...nextList]);
+      for (const sc of nextList) getOrAssignBgmSlot(sc, protect);
     }
 
-    function pruneBgmDecodedCache(keepSet) {
-      if (bgmDecodedCache.size <= BGM_DECODE_CACHE_LIMIT) return;
-      for (const k of Array.from(bgmDecodedCache.keys())) {
-        if (bgmDecodedCache.size <= BGM_DECODE_CACHE_LIMIT) break;
-        if (keepSet.has(k)) continue;
-        bgmDecodedCache.delete(k);
+    function unlockBgmSlotsOnce() {
+      if (bgmSlotsUnlocked) return;
+      bgmSlotsUnlocked = true;
+      for (const sl of bgmSlots) {
+        if (sl === currentBgmSlot || !sl.audio.getAttribute("src")) continue;
+        const prevVol = sl.audio.volume;
+        sl.audio.muted = true;
+        sl.audio.play().then(() => {
+          if (sl !== currentBgmSlot) {
+            sl.audio.pause();
+            sl.audio.currentTime = 0;
+          }
+          sl.audio.muted = false;
+          sl.audio.volume = prevVol;
+        }).catch(() => {
+          sl.audio.muted = false;
+          sl.audio.volume = prevVol;
+        });
       }
     }
-
-    function loadDecodedBgm(scene) {
-      if (!scene || !BGM_LIST_SET.has(scene)) return Promise.resolve(null);
-      if (bgmDecodedCache.has(scene)) {
-        const hit = bgmDecodedCache.get(scene);
-        bgmDecodedCache.delete(scene);
-        bgmDecodedCache.set(scene, hit);
-        return Promise.resolve(hit);
-      }
-      if (bgmDecodeLoading.has(scene)) return bgmDecodeLoading.get(scene);
-      const p = fetchBgmRaw(scene)
-        .then((ab) => {
-          if (!ab) return null;
-          const decCtx = getDecodeAudioContext();
-          if (!decCtx) return null;
-          return decCtx.decodeAudioData(ab.slice(0));
-        })
-        .then((buf) => {
-          if (!buf) return null;
-          bgmDecodedCache.set(scene, buf);
-          const keep = new Set([currentBgmKey, scene, ...(BGM_NEXT_SCENES[currentBgmKey] || [])]);
-          pruneBgmDecodedCache(keep);
-          return buf;
-        })
-        .catch(() => null)
-        .finally(() => { bgmDecodeLoading.delete(scene); });
-      bgmDecodeLoading.set(scene, p);
-      return p;
-    }
-
-    function prefetchNextBgmScenes(scene) {
-      const nextList = BGM_NEXT_SCENES[scene] || [];
-      nextList.forEach((sc) => { loadDecodedBgm(sc); });
-    }
-
-    // 起動直後から全20曲を同時2本ずつ順番に圧縮データのまま軽量先読み
-    (function startBgmRawPrefetch() {
-      const queue = BGM_LIST.slice();
-      const worker = () => {
-        if (!queue.length) return;
-        const sc = queue.shift();
-        fetchBgmRaw(sc).then(() => setTimeout(worker, 60));
-      };
-      worker();
-      worker();
-    })();
+    window.addEventListener("pointerdown", unlockBgmSlotsOnce, { once: true });
+    window.addEventListener("keydown", unlockBgmSlotsOnce, { once: true });
       sansan_jp: "sansan_jp.mp3", revival_outer: "revival_outer.mp3", revival_inner: "revival_inner.mp3",
       jpc_start: "jpc_start.mp3", jpc_outer: "jpc_outer.mp3", jpc_inner: "jpc_inner.mp3",
       jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
