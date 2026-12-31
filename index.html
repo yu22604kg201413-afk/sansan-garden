@@ -6197,6 +6197,7 @@
       }
       return `<span class="asset-img-wrap">${getRichItemSvg("", altText, itemId, kind)}</span>`;
     }
+    function formatYmdJst(ms) {
       if (!ms || Number(ms) <= 0) return "無期限";
       try {
         const parts = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Number(ms)));
