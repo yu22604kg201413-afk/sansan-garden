@@ -3094,11 +3094,24 @@
       <!-- アイテム -->
       <div class="menu-view" data-menu-view="items">
         <div class="menu-sub-head">
-          <span class="menu-sub-title">所持アイテム</span>
+          <span class="menu-sub-title">アイテム</span>
           <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
         </div>
         <div class="clover-active-bar" id="cloverBuffBanner" style="display:none;">幸せのクローバー発動中：次の通常ゲーム配当2倍（付与上限合計200枚）</div>
-        <div class="bag-list" id="itemsList"></div>
+        <div class="item-box-shell">
+          <div class="item-cat-nav" id="itemCatNav">
+            <button type="button" class="item-cat-btn active" data-item-cat="all">すべて</button>
+            <button type="button" class="item-cat-btn" data-item-cat="boost">ブースト</button>
+            <button type="button" class="item-cat-btn" data-item-cat="ticket">チケット</button>
+            <button type="button" class="item-cat-btn" data-item-cat="other">その他</button>
+          </div>
+          <div class="item-grid-panel">
+            <div class="item-tile-grid" id="itemsList"></div>
+          </div>
+          <div class="item-detail-panel" id="itemDetailPanel">
+            <div class="bag-empty">アイテムを選択すると詳細が表示されます。</div>
+          </div>
+        </div>
       </div>
 
       <!-- ミッション -->
