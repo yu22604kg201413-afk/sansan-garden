@@ -5768,8 +5768,6 @@
       }
     });
 
-    // 既存の bgmPlayer を Web Audio ゼロ遅延エンジン（事前デコード＋LRU管理）に差し替え
-    const _origStop = bgmPlayer.stop.bind(bgmPlayer);
     // 既存の bgmPlayer を固定6スロット HTML <audio> 先読みプール（雑音ゼロ・開幕遅延ゼロ）に差し替え
     const _origStop = bgmPlayer.stop.bind(bgmPlayer);
     const _origSyncToServer = bgmPlayer.syncToServer.bind(bgmPlayer);
