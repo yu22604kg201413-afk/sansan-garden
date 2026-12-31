@@ -168,7 +168,6 @@ function buildClientMissionsList(p) {
     };
   });
 }
-};
 
 function normalizePlayerItems(raw) {
   const out = {};
