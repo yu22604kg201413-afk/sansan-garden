@@ -2740,6 +2740,7 @@ async function startServer() {
   if (!roundRestored) resetForNextRound();
   else syncAllPlayers();
   console.log(`🖼️ 画像チェック: happy_clover=${findAssetFile("happy_clover.png") ? "OK" : "未配置"} / exp=${findAssetFile("exp.jpg") ? "OK" : "未配置"}`);
+  console.log(`🎵 BGM(B)チェック: 1=${findBgmFile("ball_1_b.mp3") ? "OK" : "未配置"} / 2=${findBgmFile("ball_2_b.mp3") ? "OK" : "未配置"} / 3=${findBgmFile("ball_3_b.mp3") ? "OK" : "未配置"} / 4=${findBgmFile("ball_4_b.mp3") ? "OK" : "未配置"}`);
   server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
 }
 startServer();
