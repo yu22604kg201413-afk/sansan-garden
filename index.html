@@ -4538,10 +4538,11 @@
       const msg = JSON.parse(event.data);
       if (msg.type === "me") {
         me = msg.player; myId = me.id;
-        setRollTarget("me_medals", me.medals, 0);
-        const tPaid = Math.max(0, Math.floor(Number(me.ticketsPaid ?? me.tickets) || 0));
-        const tFree = Math.max(0, Math.floor(Number(me.ticketsFree) || 0));
-        const tVal = Math.max(0, Math.floor(Number(me.tickets ?? (tPaid + tFree)) || 0));
+        const DISPLAY_MAX_MEDALS = 9999999, DISPLAY_MAX_TICKETS = 99999;
+        setRollTarget("me_medals", Math.min(DISPLAY_MAX_MEDALS, Math.max(0, Math.floor(Number(me.medals) || 0))), 0);
+        const tPaid = Math.min(DISPLAY_MAX_TICKETS, Math.max(0, Math.floor(Number(me.ticketsPaid ?? me.tickets) || 0)));
+        const tFree = Math.min(DISPLAY_MAX_TICKETS, Math.max(0, Math.floor(Number(me.ticketsFree) || 0)));
+        const tVal = Math.min(DISPLAY_MAX_TICKETS, Math.max(0, Math.floor(Number(me.tickets ?? (tPaid + tFree)) || 0)));
         [["me_tickets", tVal], ["me_paid_tickets", tPaid], ["me_free_tickets", tFree]].forEach(([rk, rv]) => {
           const prevV = rollCur[rk];
           rollCur[rk] = rv; rollFloat[rk] = rv; rollTarget[rk] = rv;
