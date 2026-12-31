@@ -2656,13 +2656,85 @@
       .item-d-use-btn { padding: 5px 10px; font-size: 0.76rem; }
     }
 
-    /* ===== ミッション画面：固定枠・上全幅左添え（スクロール対応）・左アイコン・右固定メーター＋残り時間 ===== */
+    /* ===== アイテム＆報酬アイコン枠（立体ゴールド枠・ガラス光沢・種別オーラ） ===== */
+    .asset-img-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+    .asset-img-wrap img,
+    .asset-img-wrap svg {
+      width: 88%;
+      height: 88%;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
+    }
+    .item-box-tile,
+    .mission-rew-icon {
+      border: 1.5px solid #e6c36a;
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 248, 214, 0.28),
+        inset 0 -8px 14px rgba(0, 0, 0, 0.55),
+        0 4px 10px rgba(0, 0, 0, 0.58);
+      background:
+        radial-gradient(circle at 50% 34%, rgba(255, 232, 160, 0.22), transparent 64%),
+        linear-gradient(180deg, #1b3136 0%, #0a1418 100%);
+    }
+    .item-box-tile::before,
+    .mission-rew-icon::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 40%, transparent 52%);
+    }
+    .ic-theme-exp {
+      border-color: #7dd3fc;
+      background:
+        radial-gradient(circle at 50% 36%, rgba(56, 189, 248, 0.36), transparent 66%),
+        linear-gradient(180deg, #11304a 0%, #071321 100%);
+    }
+    .ic-theme-clover {
+      border-color: #6ee7b7;
+      background:
+        radial-gradient(circle at 50% 36%, rgba(52, 211, 153, 0.34), transparent 66%),
+        linear-gradient(180deg, #123b2c 0%, #071812 100%);
+    }
+    .ic-theme-medal {
+      border-color: #fde047;
+      background:
+        radial-gradient(circle at 50% 36%, rgba(250, 204, 21, 0.36), transparent 66%),
+        linear-gradient(180deg, #422b0c 0%, #191005 100%);
+    }
+    .ic-theme-ticket {
+      border-color: #d8b4fe;
+      background:
+        radial-gradient(circle at 50% 36%, rgba(192, 132, 252, 0.34), transparent 66%),
+        linear-gradient(180deg, #2d1846 0%, #11091c 100%);
+    }
+    .item-box-tile .item-tile-qty,
+    .mission-rew-qty {
+      z-index: 2;
+      background: linear-gradient(180deg, rgba(16, 26, 32, 0.94), rgba(5, 10, 14, 0.96));
+      border: 1px solid rgba(255, 224, 125, 0.72);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.75);
+      color: #fff3c4;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+
+    /* ===== ミッション画面：固定枠・クリア時は進捗エリアが大きく「受け取り」ボタンへ変化 ===== */
     #missionList, #inboxList { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     .mission-card {
-      flex: 0 0 122px;
-      height: 122px;
-      min-height: 122px;
-      max-height: 122px;
+      flex: 0 0 124px;
+      height: 124px;
+      min-height: 124px;
+      max-height: 124px;
       width: 100%;
       display: flex;
       flex-direction: column;
@@ -2708,7 +2780,7 @@
       min-width: 0;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
@@ -2716,41 +2788,29 @@
     .mission-rewards-left::-webkit-scrollbar { display: none; }
     .mission-rew-icon {
       position: relative;
-      flex: 0 0 54px;
-      width: 54px;
-      height: 54px;
-      border-radius: 10px;
-      border: 1.5px solid rgba(216, 178, 94, 0.5);
-      background: radial-gradient(circle at 50% 42%, rgba(30, 56, 60, 0.8), rgba(8, 15, 19, 0.96));
+      flex: 0 0 58px;
+      width: 58px;
+      height: 58px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4px;
+      padding: 3px;
       overflow: hidden;
-    }
-    .mission-rew-icon img {
-      width: 86%;
-      height: 86%;
-      object-fit: contain;
-      display: block;
-      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
     }
     .mission-rew-qty {
       position: absolute;
       right: 2px;
       bottom: 2px;
-      padding: 0 4px;
-      border-radius: 5px;
-      background: rgba(4, 9, 12, 0.86);
-      border: 1px solid rgba(216, 178, 94, 0.45);
+      padding: 1px 5px;
+      border-radius: 6px;
       font-size: 0.64rem;
       font-weight: 900;
-      color: #ffe07d;
-      line-height: 1.2;
+      line-height: 1.15;
     }
     .mission-right-fixed {
-      flex: 0 0 206px;
-      width: 206px;
+      flex: 0 0 212px;
+      width: 212px;
       margin-left: auto;
       display: flex;
       flex-direction: column;
@@ -2760,11 +2820,11 @@
     }
     .mission-meter-box {
       width: 100%;
-      height: 36px;
-      background: rgba(6, 12, 16, 0.86);
-      border: 1px solid rgba(216, 178, 94, 0.34);
-      border-radius: 8px;
-      padding: 4px 7px;
+      height: 40px;
+      background: rgba(6, 12, 16, 0.88);
+      border: 1px solid rgba(216, 178, 94, 0.38);
+      border-radius: 10px;
+      padding: 5px 8px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -2773,27 +2833,71 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.66rem;
+      font-size: 0.68rem;
       font-weight: 900;
       color: #ffe07d;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
       line-height: 1.1;
     }
     .mission-meter-track {
       width: 100%;
       height: 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.12);
       overflow: hidden;
     }
     .mission-meter-fill { height: 100%; background: linear-gradient(90deg, #39d9a3, #ffe066); }
+    .mission-claim-big-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      border: 2px solid #fff7cc;
+      background: linear-gradient(180deg, #fff3b0 0%, #f6c453 46%, #c98212 100%);
+      color: #1c1203;
+      font-size: 0.98rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 #664007, 0 8px 18px rgba(0, 0, 0, 0.65), 0 0 18px rgba(255, 224, 102, 0.65);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      animation: breatheGlow 1.5s ease-in-out infinite alternate;
+    }
+    .mission-claim-big-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 40%;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      animation: sheenSweep 2.4s ease-in-out infinite;
+    }
+    .mission-claim-big-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .mission-claim-big-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #664007; }
+    .mission-claimed-big {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(142, 168, 166, 0.35);
+      background: rgba(10, 18, 22, 0.78);
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
     .mission-sub-row {
       width: 100%;
-      height: 22px;
+      height: 18px;
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 6px;
     }
     .mission-rem-time {
       margin-left: auto;
@@ -2803,24 +2907,12 @@
       color: #a8dec8;
       white-space: nowrap;
     }
-    .mission-claim-mini {
-      padding: 2px 10px;
-      font-size: 0.7rem;
-      line-height: 1.3;
-      white-space: nowrap;
-    }
-    .mission-claimed-tag {
-      font-size: 0.68rem;
-      font-weight: 900;
-      color: var(--muted);
-      white-space: nowrap;
-    }
     @media (max-width: 620px) {
       .mission-card {
-        flex: 0 0 110px;
-        height: 110px;
-        min-height: 110px;
-        max-height: 110px;
+        flex: 0 0 112px;
+        height: 112px;
+        min-height: 112px;
+        max-height: 112px;
         padding: 7px 9px;
         gap: 5px;
       }
@@ -2831,15 +2923,20 @@
         max-height: 30px;
         font-size: 0.76rem;
       }
-      .mission-rew-icon { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 8px; }
-      .mission-rew-qty { font-size: 0.56rem; }
-      .mission-right-fixed { flex: 0 0 156px; width: 156px; }
-      .mission-meter-box { height: 32px; padding: 3px 6px; }
-      .mission-meter-top { font-size: 0.6rem; }
+      .mission-rewards-left { gap: 6px; }
+      .mission-rew-icon { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 9px; }
+      .mission-rew-qty { font-size: 0.56rem; padding: 0 4px; }
+      .mission-right-fixed { flex: 0 0 156px; width: 156px; gap: 3px; }
+      .mission-meter-box,
+      .mission-claim-big-btn,
+      .mission-claimed-big { height: 36px; border-radius: 8px; }
+      .mission-claim-big-btn { font-size: 0.86rem; }
+      .mission-claimed-big { font-size: 0.74rem; }
+      .mission-meter-box { padding: 3px 6px; }
+      .mission-meter-top { font-size: 0.6rem; margin-bottom: 3px; }
       .mission-meter-track { height: 6px; }
-      .mission-sub-row { height: 20px; gap: 4px; }
+      .mission-sub-row { height: 16px; }
       .mission-rem-time { font-size: 0.6rem; }
-      .mission-claim-mini { padding: 1px 7px; font-size: 0.64rem; }
     }
 
     /* ===== スマホ画面で定期的にUIが収まらなくなるバグの修正 ===== */
