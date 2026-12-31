@@ -607,14 +607,26 @@ const BGM_SEARCH_DIRS = [
   path.join(__dirname, "public", "bgm"),
   __dirname,
 ];
+const BGM_B_SUBDIRS = ["b", "B", "pattern_b", "patternB", "pattern_B"];
+const AUDIO_EXTS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm"]);
+
 function normalizeBgmKey(name) {
-  return String(name || "").replace(/\.[^.]+$/, "").toLowerCase().replace(/[\s_-]+/g, "");
+  return String(name || "")
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xfee0))
+    .replace(/(\.(mp3|wav|ogg|m4a|aac|webm))+$/i, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
 }
 function findBgmFile(reqName) {
   const safeBase = path.basename(String(reqName || "")).trim();
   if (!safeBase || safeBase.includes("..")) return null;
   const targetKey = normalizeBgmKey(safeBase);
-  const audioExts = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac", ".webm"]);
+  const bMatch = targetKey.match(/^ball([1-4])b$/);
+  const candidateKeys = new Set([targetKey]);
+  if (bMatch) {
+    const n = bMatch[1];
+    [`ballb${n}`, `bball${n}`, `ball${n}patternb`, `patternbball${n}`, `ball${n}ver2`, `ball${n}v2`, `ball${n}2`].forEach((k) => candidateKeys.add(k));
+  }
   for (const dir of BGM_SEARCH_DIRS) {
     if (!fs.existsSync(dir)) continue;
     const exact = path.join(dir, safeBase);
@@ -623,15 +635,44 @@ function findBgmFile(reqName) {
       const files = fs.readdirSync(dir);
       for (const f of files) {
         const ext = path.extname(f).toLowerCase();
-        if (!audioExts.has(ext)) continue;
-        if (normalizeBgmKey(f) === targetKey) {
+        if (!AUDIO_EXTS.has(ext)) continue;
+        if (candidateKeys.has(normalizeBgmKey(f))) {
           const full = path.join(dir, f);
           if (fs.statSync(full).isFile()) return full;
         }
       }
     } catch (e) {}
+    if (bMatch) {
+      const subKey = `ball${bMatch[1]}`;
+      for (const sub of BGM_B_SUBDIRS) {
+        const subDir = path.join(dir, sub);
+        if (!fs.existsSync(subDir)) continue;
+        try {
+          for (const f of fs.readdirSync(subDir)) {
+            if (!AUDIO_EXTS.has(path.extname(f).toLowerCase())) continue;
+            if (normalizeBgmKey(f) === subKey || candidateKeys.has(normalizeBgmKey(f))) {
+              const full = path.join(subDir, f);
+              if (fs.statSync(full).isFile()) return full;
+            }
+          }
+        } catch (e) {}
+      }
+    }
   }
   return null;
+}
+let cachedBgmBStatus = null;
+function getBgmBStatus() {
+  if (!cachedBgmBStatus) {
+    cachedBgmBStatus = {
+      b1: Boolean(findBgmFile("ball_1_b.mp3")),
+      b2: Boolean(findBgmFile("ball_2_b.mp3")),
+      b3: Boolean(findBgmFile("ball_3_b.mp3")),
+      b4: Boolean(findBgmFile("ball_4_b.mp3")),
+      dirFiles: fs.existsSync(BGM_DIR) ? fs.readdirSync(BGM_DIR).slice(0, 40) : [],
+    };
+  }
+  return cachedBgmBStatus;
 }
 app.get(["/bgm/:file", "/.proxy/bgm/:file"], (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
