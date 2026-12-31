@@ -601,6 +601,7 @@ pl.tickets = pl.ticketsPaid + pl.ticketsFree;
   res.json({ received: true });
 });
 
+app.use(express.json());
 const BGM_SEARCH_DIRS = [
   BGM_DIR,
   path.join(__dirname, "public", "bgm"),
