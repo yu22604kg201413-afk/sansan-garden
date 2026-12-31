@@ -2438,7 +2438,285 @@
       .balance-fixed { width: 76px; flex: 0 0 76px; padding: 0 4px !important; }
       .balance-fixed .bal-num { font-size: 0.64rem; }
     }
-    
+
+    /* ===== アイテム画面：横3カラム／縦1画面収めBOXレイアウト ===== */
+    #menuModal .menu-view[data-menu-view="items"].active,
+    #menuModal .menu-view[data-menu-view="mission"].active,
+    #menuModal .menu-view[data-menu-view="inbox"].active {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .item-box-shell {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 146px minmax(0, 1fr) minmax(270px, 36%);
+      gap: 10px;
+      overflow: hidden;
+    }
+    .item-cat-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(8, 16, 20, 0.88);
+      border: 1.5px solid rgba(216, 178, 94, 0.34);
+      border-radius: 12px;
+      padding: 8px;
+      overflow-y: auto;
+    }
+    .item-cat-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(216, 178, 94, 0.24);
+      background: rgba(16, 30, 34, 0.85);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.15s ease;
+    }
+    .item-cat-btn.active {
+      background: linear-gradient(90deg, rgba(246, 196, 83, 0.28), rgba(57, 217, 163, 0.22));
+      border-color: var(--brass-hi);
+      color: #fff6cc;
+    }
+    .item-grid-panel {
+      min-height: 0;
+      background: rgba(7, 14, 18, 0.86);
+      border: 1.5px solid rgba(216, 178, 94, 0.34);
+      border-radius: 12px;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    .item-tile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 8px;
+      align-content: start;
+    }
+    .item-box-tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 11px;
+      border: 1.5px solid rgba(216, 178, 94, 0.38);
+      background: radial-gradient(circle at 50% 42%, rgba(34, 62, 64, 0.78), rgba(9, 17, 21, 0.96));
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .item-box-tile:hover { border-color: var(--brass-hi); transform: translateY(-1px); }
+    .item-box-tile.selected {
+      border: 2px solid #7dd3fc;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.72), inset 0 0 12px rgba(56, 189, 248, 0.26);
+    }
+    .item-box-tile img {
+      width: 82%;
+      height: 82%;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+      transition: opacity 0.18s ease;
+    }
+    .item-box-tile .item-tile-qty {
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      background: rgba(4, 9, 12, 0.84);
+      border: 1px solid rgba(216, 178, 94, 0.45);
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: #fff3c4;
+      line-height: 1.15;
+    }
+
+    /* 詳細欄：7項目を個別の枠で1画面収め */
+    .item-detail-panel {
+      min-height: 0;
+      background: rgba(9, 18, 22, 0.94);
+      border: 1.5px solid rgba(216, 178, 94, 0.42);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+    }
+    .item-d-box {
+      background: rgba(16, 30, 35, 0.9);
+      border: 1px solid rgba(216, 178, 94, 0.34);
+      border-radius: 9px;
+      padding: 6px 9px;
+      min-width: 0;
+    }
+    .item-d-lbl { font-size: 0.66rem; font-weight: 800; color: var(--muted); line-height: 1.1; margin-bottom: 2px; }
+    .item-d-name { font-size: 0.96rem; font-weight: 900; color: #fff6cc; text-align: center; }
+    .item-d-img-box {
+      flex: 1 1 88px;
+      min-height: 76px;
+      max-height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(57, 217, 163, 0.14), rgba(6, 12, 16, 0.92));
+    }
+    .item-d-img-box img {
+      max-width: 92%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.65));
+    }
+    .item-d-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .item-d-val { font-size: 0.88rem; font-weight: 900; color: #ffe07d; }
+    .item-d-desc { font-size: 0.76rem; font-weight: 700; color: #d6ebe6; line-height: 1.38; }
+    .item-d-exp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .item-d-exp-date { font-size: 0.82rem; font-weight: 900; color: #fff3c4; }
+    .item-d-use-btn { width: 100%; padding: 9px 12px; margin-top: auto; }
+    .asset-img-pending { opacity: 0; }
+
+    /* 縦画面：1画面に収まる縦3段レイアウト */
+    @media (orientation: portrait), (max-width: 760px) {
+      .item-box-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(98px, 34%) minmax(0, 1fr);
+        gap: 6px;
+      }
+      .item-cat-nav {
+        flex-direction: row;
+        padding: 5px;
+        gap: 5px;
+        overflow-x: auto;
+        overflow-y: hidden;
+      }
+      .item-cat-btn { flex: 1 0 auto; text-align: center; padding: 6px 8px; font-size: 0.72rem; white-space: nowrap; }
+      .item-grid-panel { padding: 6px; }
+      .item-tile-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+      .item-tile-qty { font-size: 0.62rem !important; padding: 0 4px !important; }
+      .item-detail-panel { padding: 7px 8px; gap: 4px; }
+      .item-d-box { padding: 4px 7px; border-radius: 7px; }
+      .item-d-img-box { flex: 0 0 64px; min-height: 58px; max-height: 70px; }
+      .item-d-name { font-size: 0.84rem; }
+      .item-d-val { font-size: 0.78rem; }
+      .item-d-desc { font-size: 0.68rem; line-height: 1.28; }
+      .item-d-exp-date { font-size: 0.72rem; }
+      .item-d-use-btn { padding: 6px 10px; font-size: 0.8rem; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .item-box-shell { grid-template-columns: 108px minmax(0, 1fr) minmax(225px, 39%); gap: 6px; }
+      .item-cat-nav { padding: 5px; gap: 4px; }
+      .item-cat-btn { padding: 6px 7px; font-size: 0.68rem; }
+      .item-grid-panel { padding: 6px; }
+      .item-tile-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+      .item-detail-panel { padding: 6px 7px; gap: 4px; }
+      .item-d-box { padding: 3px 6px; }
+      .item-d-img-box { flex: 0 0 54px; min-height: 48px; max-height: 60px; }
+      .item-d-name { font-size: 0.78rem; }
+      .item-d-val { font-size: 0.74rem; }
+      .item-d-desc { font-size: 0.64rem; line-height: 1.22; }
+      .item-d-use-btn { padding: 5px 10px; font-size: 0.76rem; }
+    }
+
+    /* ===== ミッション画面：左に報酬アイコン×〇、右添えに固定幅進行度メーター ===== */
+    #missionList, #inboxList { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    .mission-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(12, 24, 28, 0.94);
+      border: 1.5px solid rgba(216, 178, 94, 0.32);
+    }
+    .mission-rewards-left {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mission-rew-icon {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(216, 178, 94, 0.5);
+      background: radial-gradient(circle at 50% 42%, rgba(30, 56, 60, 0.8), rgba(8, 15, 19, 0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      overflow: hidden;
+    }
+    .mission-rew-icon img {
+      width: 86%;
+      height: 86%;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+    }
+    .mission-rew-qty {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      padding: 0 4px;
+      border-radius: 5px;
+      background: rgba(4, 9, 12, 0.86);
+      border: 1px solid rgba(216, 178, 94, 0.45);
+      font-size: 0.64rem;
+      font-weight: 900;
+      color: #ffe07d;
+      line-height: 1.2;
+    }
+    .mission-mid { flex: 1 1 auto; min-width: 0; }
+    .mission-right-fixed {
+      flex: 0 0 184px;
+      width: 184px;
+      margin-left: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+    }
+    .mission-meter-box {
+      width: 100%;
+      background: rgba(6, 12, 16, 0.86);
+      border: 1px solid rgba(216, 178, 94, 0.34);
+      border-radius: 8px;
+      padding: 5px 7px;
+    }
+    .mission-meter-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.66rem;
+      font-weight: 900;
+      color: #ffe07d;
+      margin-bottom: 4px;
+    }
+    .mission-meter-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .mission-meter-fill { height: 100%; background: linear-gradient(90deg, #39d9a3, #ffe066); }
+    @media (max-width: 620px) {
+      .mission-card { gap: 8px; padding: 8px 9px; }
+      .mission-rew-icon { width: 42px; height: 42px; border-radius: 8px; }
+      .mission-rew-qty { font-size: 0.56rem; }
+      .mission-right-fixed { flex: 0 0 124px; width: 124px; }
+      .bag-row-title { font-size: 0.76rem; }
+    }
   </style>
   <link rel="preload" as="audio" href="/bgm/special.mp3">
   <link rel="preload" as="audio" href="/bgm/revival_outer.mp3">
