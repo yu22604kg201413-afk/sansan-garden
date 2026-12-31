@@ -12,6 +12,7 @@ const DATA_PATH = path.join(__dirname, "players_data.json");
 const STATS_PATH = path.join(__dirname, "server_stats.json");
 const ACTIVE_ROUND_PATH = path.join(__dirname, "active_round.json");
 const BGM_DIR = path.join(__dirname, "bgm");
+const ASSETS_DIR = path.join(__dirname, "assets");
 const UPSTASH_PLAYERS_KEY = "sansan_garden_players_net_v1";
 const UPSTASH_STATS_KEY = "sansan_garden_server_v3";
 const UPSTASH_ACTIVE_ROUND_KEY = "sansan_garden_active_round_v1";
