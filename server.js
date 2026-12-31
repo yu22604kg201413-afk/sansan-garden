@@ -2076,6 +2076,8 @@ function resetForNextRound() {
   sceneElapsedMsMap.clear();
   wasInJpcBgm = false;
   activeBgmScene = "";
+  game.bgmPattern = serverStats.nextBgmPattern === "B" ? "B" : "A";
+  serverStats.nextBgmPattern = game.bgmPattern === "A" ? "B" : "A";
   game.phase = "BETTING"; game.countdown = BETTING_SEC; game.ballCount = 0; game.firstThreeOuts = 0; game.patternIndex = pickRandomPattern(-1); game.outerMode = "normal"; game.innerMode = "special";
   game.sansanActive = false; game.sansanOuterPockets = []; game.sansanInnerSlots = []; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.revivalUsed = false; game.betsLocked = false; game.bonusMult = 1.0;
   game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
