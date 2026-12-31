@@ -1276,8 +1276,9 @@ function restoreActiveRound(saved) {
   game.phase = savedPhase;
   game.betsLocked = saved.betsLocked !== undefined ? Boolean(saved.betsLocked) : (savedPhase !== "BETTING");
   game.ballCount = Math.max(0, Math.floor(Number(saved.ballCount) || 0));
-  game.firstThreeOuts = Math.max(0, Math.floor(Number(saved.firstThreeOuts) || 0));
   game.patternIndex = Number.isInteger(saved.patternIndex) ? saved.patternIndex : 0;
+  game.bgmPattern = saved.bgmPattern === "B" ? "B" : "A";
+  serverStats.nextBgmPattern = game.bgmPattern === "A" ? "B" : "A";
   game.bgmPattern = saved.bgmPattern === "B" ? "B" : "A";
   game.outerMode = saved.outerMode || "normal";
   game.innerMode = saved.innerMode || "special";
