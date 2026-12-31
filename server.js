@@ -1129,6 +1129,7 @@ function serializeActiveRound() {
     ballCount: game.ballCount,
     firstThreeOuts: game.firstThreeOuts,
     patternIndex: game.patternIndex,
+    bgmPattern: game.bgmPattern === "B" ? "B" : "A",
     outerMode: game.outerMode,
     innerMode: game.innerMode,
     sansanActive: game.sansanActive,
