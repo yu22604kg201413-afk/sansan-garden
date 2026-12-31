@@ -3884,22 +3884,28 @@
     const SANSAN_JP_YT_ID = "1-VA402UNlg";
     const REACTIONS = ["👍", "🔥", "😂", "👑"];
     const BGM_MP3_MAP = {
-      betting: "betting.mp3", ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3",
-      ball_4: "ball_4.mp3", ball_5: "ball_5.mp3", special: "special.mp3", sansan: "sansan.mp3",
+      betting: "betting.mp3",
+      ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3", ball_4: "ball_4.mp3",
+      ball_1_b: "ball_1_b.mp3", ball_2_b: "ball_2_b.mp3", ball_3_b: "ball_3_b.mp3", ball_4_b: "ball_4_b.mp3",
+      ball_5: "ball_5.mp3", special: "special.mp3", sansan: "sansan.mp3",
       sansan_jp: "sansan_jp.mp3", revival_outer: "revival_outer.mp3", revival_inner: "revival_inner.mp3",
       jpc_start: "jpc_start.mp3", jpc_outer: "jpc_outer.mp3", jpc_inner: "jpc_inner.mp3",
       jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
     };
     const BGM_SCENE_NAMES = {
-      betting: "ベットタイム", ball_1: "1〜10球目", ball_2: "11〜20球目", ball_3: "21〜30球目",
-      ball_4: "31〜40球目", ball_5: "41〜50球目", special: "スペシャルタイム", sansan: "SANSAN TIME",
+      betting: "ベットタイム",
+      ball_1: "1〜10球目(A)", ball_2: "11〜20球目(A)", ball_3: "21〜30球目(A)", ball_4: "31〜40球目(A)",
+      ball_1_b: "1〜10球目(B)", ball_2_b: "11〜20球目(B)", ball_3_b: "21〜30球目(B)", ball_4_b: "31〜40球目(B)",
+      ball_5: "41〜50球目", special: "スペシャルタイム", sansan: "SANSAN TIME",
       sansan_jp: "SANSAN JACKPOT", revival_outer: "リバイバル外周", revival_inner: "リバイバル内周",
       jpc_start: "JPCベット", jpc_outer: "JPC外周", jpc_inner: "JPC内周",
       jpc_win: "JP当選", perfect: "PERFECT GAME", result: "リザルト",
     };
     const BGM_DURATION_SEC = {
-      betting: 16.0, ball_1: 16.0, ball_2: 14.4, ball_3: 12.48, ball_4: 11.2, ball_5: 9.92,
-      special: 11.84, sansan: 9.6, sansan_jp: 106.0, revival_outer: 11.2, revival_inner: 10.24,
+      betting: 16.0,
+      ball_1: 16.0, ball_2: 14.4, ball_3: 12.48, ball_4: 11.2,
+      ball_1_b: 16.0, ball_2_b: 14.4, ball_3_b: 12.48, ball_4_b: 11.2,
+      ball_5: 9.92, special: 11.84, sansan: 9.6, sansan_jp: 106.0, revival_outer: 11.2, revival_inner: 10.24,
       jpc_start: 7.04, jpc_outer: 11.2, jpc_inner: 9.28, jpc_win: 6.4, perfect: 6.08, result: 8.96,
     };
     const FALLBACK_TRACKS = {
@@ -3908,7 +3914,10 @@
       ball_2: { stepMs: 225, lead: [587,0,740,880,988,880,740,659,587,740,880,1175,988,880,740,0], bass: [147,0,220,0,196,0,294,0] },
       ball_3: { stepMs: 195, lead: [659,831,988,1319,1109,988,831,988,740,988,1109,1480,1319,1109,988,831], bass: [165,0,247,0,220,0,330,0] },
       ball_4: { stepMs: 175, lead: [740,880,1109,1480,1319,1109,1175,1319,988,1175,1319,1661,1480,1319,1109,988], bass: [185,185,277,0,147,147,220,0] },
-      ball_5: { stepMs: 155, lead: [784,988,1175,1568,1480,1319,1568,1760,1319,1568,1760,1976,1760,1568,1480,1175], bass: [196,196,294,0,165,165,247,0] },
+      ball_1_b: { stepMs: 250, lead: [494,659,740,880,740,659,587,659,494,587,740,880,988,880,740,0], bass: [123,0,185,0,165,0,185,0] },
+      ball_2_b: { stepMs: 225, lead: [554,0,698,831,932,831,698,622,554,698,831,1109,932,831,698,0], bass: [139,0,208,0,185,0,277,0] },
+      ball_3_b: { stepMs: 195, lead: [622,784,932,1245,1047,932,784,932,698,932,1047,1397,1245,1047,932,784], bass: [156,0,233,0,208,0,311,0] },
+      ball_4_b: { stepMs: 175, lead: [698,831,1047,1397,1245,1047,1109,1245,932,1109,1245,1568,1397,1245,1047,932], bass: [175,175,262,0,139,139,208,0] },ball_5: { stepMs: 155, lead: [784,988,1175,1568,1480,1319,1568,1760,1319,1568,1760,1976,1760,1568,1480,1175], bass: [196,196,294,0,165,165,247,0] },
       special: { stepMs: 185, lead: [784,1047,1175,1568,1319,1047,1175,1568,880,1175,1319,1760,1568,1319,1175,1047], bass: [196,0,262,0,220,0,294,0] },
       sansan: { stepMs: 150, lead: [1047,1319,1568,2093,1760,1568,1319,1568,1175,1480,1760,2349,2093,1760,1568,1319], bass: [262,262,392,262,220,220,330,220] },
       sansan_jp: { stepMs: 138, lead: [880,1175,1319,1760,1568,1319,1760,2093,1319,1568,1976,2349,2093,1760,1568,1760], bass: [220,220,440,220,196,196,392,196] },
