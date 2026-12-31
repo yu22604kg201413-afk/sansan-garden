@@ -2583,20 +2583,51 @@
     .item-d-use-btn { width: 100%; padding: 9px 12px; margin-top: auto; }
     .asset-img-pending { opacity: 0; }
 
-    /* 縦画面：1画面に収まる縦3段レイアウト */
+    /* 縦画面：カテゴリー・アイテムBOX・詳細をすべて1画面に収める */
     @media (orientation: portrait), (max-width: 760px) {
+      #menuModal { padding: 4px; }
+      #menuModal .comp-box.menu-box { padding: 10px 10px 8px; }
+      #menuModal .comp-title { font-size: 1rem; margin-bottom: 6px; }
+      #menuModal .menu-sub-head { margin-bottom: 6px; padding-bottom: 5px; }
+      #menuModal .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      #menuModal .menu-tile { padding: clamp(8px, 1.8dvh, 14px) 4px; gap: 4px; }
+      #menuModal .menu-tile svg { width: clamp(20px, 3.6dvh, 26px); height: clamp(20px, 3.6dvh, 26px); }
+      #menuModal .menu-tile-lbl { font-size: clamp(0.64rem, 2.7vw, 0.76rem); }
       .item-box-shell {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(98px, 34%) minmax(0, 1fr);
-        gap: 6px;
+        grid-template-rows: auto minmax(74px, 24%) minmax(0, 1fr);
+        gap: 5px;
       }
       .item-cat-nav {
-        flex-direction: row;
-        padding: 5px;
-        gap: 5px;
-        overflow-x: auto;
-        overflow-y: hidden;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        padding: 4px;
+        gap: 4px;
+        overflow: hidden;
       }
+      .item-cat-btn {
+        min-width: 0;
+        width: 100%;
+        text-align: center;
+        padding: 6px 2px;
+        font-size: clamp(0.62rem, 2.9vw, 0.74rem);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .item-grid-panel { padding: 5px; }
+      .item-tile-grid { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; }
+      .item-tile-qty { font-size: 0.6rem !important; padding: 0 4px !important; }
+      .item-detail-panel { padding: 6px 7px; gap: 3px; justify-content: space-between; }
+      .item-d-box { padding: 3px 7px; border-radius: 7px; }
+      .item-d-lbl { font-size: 0.56rem; margin-bottom: 1px; }
+      .item-d-img-box { flex: 0 1 clamp(46px, 8dvh, 66px); min-height: 44px; max-height: 68px; }
+      .item-d-name { font-size: 0.8rem; }
+      .item-d-val { font-size: 0.74rem; }
+      .item-d-desc { font-size: 0.64rem; line-height: 1.24; }
+      .item-d-exp-date { font-size: 0.7rem; }
+      .item-d-use-btn { padding: 6px 10px; font-size: 0.78rem; margin-top: 2px; }
+    }
       .item-cat-btn { flex: 1 0 auto; text-align: center; padding: 6px 8px; font-size: 0.72rem; white-space: nowrap; }
       .item-grid-panel { padding: 6px; }
       .item-tile-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
