@@ -6297,6 +6297,28 @@
       const claimAllBtn = document.getElementById("claimAllMissionsBtn");
       if (claimAllBtn) claimAllBtn.disabled = claimableInCat === 0;
 
+      const getNextDailyResetMsClient = (nowMs = Date.now()) => {
+        const shifted = new Date(nowMs + 4 * 60 * 60 * 1000);
+        const nextUtc4 = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1, 0, 0, 0);
+        return nextUtc4 - 4 * 60 * 60 * 1000;
+      };
+      const formatMissionRemain = (m) => {
+        let expAt = Number(m && m.expiresAt) || 0;
+        if (expAt <= 0 && m && m.category === "daily") expAt = getNextDailyResetMsClient();
+        if (expAt <= 0) return "無期限";
+        const diff = Math.max(0, expAt - Date.now());
+        if (diff <= 0) return "まもなくリセット";
+        const totalMins = Math.ceil(diff / 60000);
+        if (diff > 24 * 60 * 60 * 1000) {
+          const days = Math.floor(totalMins / (60 * 24));
+          const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+          return `残り ${days}日${hrs}時間`;
+        }
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        return hrs >= 1 ? `残り ${hrs}時間${mins}分` : `残り ${Math.max(1, mins)}分`;
+      };
+
       const listEl = document.getElementById("missionList");
       if (listEl) {
         if (filtered.length === 0) {
@@ -6314,26 +6336,28 @@
               </div>
             `).join("");
             const btnHtml = m.claimed
-              ? `<div style="text-align:center;font-size:0.72rem;color:var(--muted);font-weight:900;">受取済</div>`
+              ? `<span class="mission-claimed-tag">受取済</span>`
               : isClaimable
-                ? `<button type="button" class="comp-ok-btn" data-claim-mission="${escapeHtml(m.id)}" style="padding:5px 10px;font-size:0.76rem;width:100%;">報酬を受け取る</button>`
+                ? `<button type="button" class="comp-ok-btn mission-claim-mini" data-claim-mission="${escapeHtml(m.id)}">受取</button>`
                 : "";
             return `
               <div class="mission-card ${isClaimable ? "claimable" : m.claimed ? "claimed" : ""}">
-                <div class="mission-rewards-left">${rewHtml}</div>
-                <div class="mission-mid">
-                  <div class="bag-row-title">${escapeHtml(m.title)}</div>
-                  <div class="bag-row-sub">報酬：${escapeHtml(m.rewardText)}</div>
-                </div>
-                <div class="mission-right-fixed">
-                  <div class="mission-meter-box">
-                    <div class="mission-meter-top">
-                      <span>進捗</span>
-                      <span class="num-3d">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
+                <div class="mission-title-scroll">${escapeHtml(m.title)}</div>
+                <div class="mission-bottom-row">
+                  <div class="mission-rewards-left">${rewHtml}</div>
+                  <div class="mission-right-fixed">
+                    <div class="mission-meter-box">
+                      <div class="mission-meter-top">
+                        <span>進捗</span>
+                        <span class="num-3d">${Number(m.progress).toLocaleString()} / ${Number(m.target).toLocaleString()}</span>
+                      </div>
+                      <div class="mission-meter-track"><div class="mission-meter-fill" style="width:${pRatio}%;"></div></div>
                     </div>
-                    <div class="mission-meter-track"><div class="mission-meter-fill" style="width:${pRatio}%;"></div></div>
+                    <div class="mission-sub-row">
+                      ${btnHtml}
+                      <span class="mission-rem-time num-3d">${escapeHtml(formatMissionRemain(m))}</span>
+                    </div>
                   </div>
-                  ${btnHtml}
                 </div>
               </div>
             `;
@@ -6342,6 +6366,12 @@
         }
       }
     }
+    setInterval(() => {
+      const mView = document.querySelector('#menuModal .menu-view[data-menu-view="mission"]');
+      if (document.getElementById("menuModal")?.classList.contains("show") && mView?.classList.contains("active")) {
+        renderLevelAndMissions();
+      }
+    }, 30000);
 
     // メニュー・イベント・チーム・離脱ボタン制御
     const menuModal = document.getElementById("menuModal");
