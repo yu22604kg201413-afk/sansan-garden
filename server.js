@@ -1102,7 +1102,6 @@ function restoreStatsFromObject(raw) {
   if (raw.nextBgmPattern === "A" || raw.nextBgmPattern === "B") serverStats.nextBgmPattern = raw.nextBgmPattern;
   if (Array.isArray(raw.processedPayments)) serverStats.processedPayments = raw.processedPayments.filter((x) => typeof x === "string").slice(-2000);
 }
-}
 function hasActiveRoundState() {
   if (game.betsLocked || game.phase !== "BETTING" || game.jpc.active || game.sansanJp.active) return true;
   for (const rec of game.bets.values()) {
