@@ -5797,7 +5797,7 @@
       });
     });
 
-    // 画像の背景自動透過エンジン（黒背景：happy_clover / 白・グレー背景：exp を滑らかに透過）
+    // 画像の背景自動透過エンジン（fetch→BlobでCORSブロック回避・404時は代替SVG表示）
     const transparentAssetCache = new Map();
     const transparentAssetPending = new Map();
     function resolveAssetUrl(rawUrl) {
@@ -5805,6 +5805,16 @@
       if (/^(data:|https?:)/.test(rawUrl)) return rawUrl;
       const prefix = isDiscordActivity ? "/.proxy" : "";
       return rawUrl.startsWith("/") ? `${prefix}${rawUrl}` : rawUrl;
+    }
+    function getFallbackAssetSvg(rawUrl, altText) {
+      const hint = `${rawUrl || ""} ${altText || ""}`.toLowerCase();
+      if (hint.includes("clover") || hint.includes("クローバー")) {
+        return `<svg viewBox="0 0 64 64" style="width:82%;height:82%;display:block;"><g fill="#2ecc71" stroke="#ffe07d" stroke-width="2"><circle cx="24" cy="22" r="11"/><circle cx="40" cy="22" r="11"/><circle cx="24" cy="38" r="11"/><circle cx="40" cy="38" r="11"/></g><polygon points="32,20 35,28 43,30 36,35 38,43 32,38 26,43 28,35 21,30 29,28" fill="#ffe066" stroke="#fff9db" stroke-width="1.2"/><path d="M32 42 Q30 53 23 60" stroke="#d8b25e" stroke-width="3.2" fill="none" stroke-linecap="round"/></svg>`;
+      }
+      if (hint.includes("exp")) {
+        return `<svg viewBox="0 0 64 64" style="width:84%;height:84%;display:block;"><polygon points="32,6 39,22 57,24 43,36 47,54 32,45 17,54 21,36 7,24 25,22" fill="#38bdf8" stroke="#ffe07d" stroke-width="2.5"/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#ffe066" stroke="#593909" stroke-width="0.9">EXP</text></svg>`;
+      }
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:68%;height:68%;color:#ffe58f;"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.2L12 12l8.7-4.8"/><line x1="12" y1="12" x2="12" y2="21"/></svg>`;
     }
     function processTransparentDataUrl(img, bgMode) {
       const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
@@ -5826,8 +5836,8 @@
         if (a < 16) return true;
         const maxC = Math.max(r, gr, b), minC = Math.min(r, gr, b), sat = maxC - minC;
         const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
-        if (bgMode === "dark") return lum < 26 && sat < 28;
-        if (bgMode === "light") return lum > 160 && sat < 32;
+        if (bgMode === "dark") return lum < 38 && sat < 34;
+        if (bgMode === "light") return lum > 155 && sat < 36;
         return false;
       };
       const pushIfBg = (x, y) => {
@@ -5860,11 +5870,11 @@
           const r = d[p], gr = d[p + 1], b = d[p + 2];
           const maxC = Math.max(r, gr, b), minC = Math.min(r, gr, b), sat = maxC - minC;
           const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
-          if (bgMode === "dark" && lum < 64) {
-            const keep = Math.max(0, Math.min(1, (lum - 14) / 50));
+          if (bgMode === "dark" && lum < 72) {
+            const keep = Math.max(0, Math.min(1, (lum - 18) / 54));
             d[p + 3] = Math.round(d[p + 3] * keep);
-          } else if (bgMode === "light" && lum > 135 && sat < 45) {
-            const keep = Math.max(0, Math.min(1, (220 - lum) / 85));
+          } else if (bgMode === "light" && lum > 130 && sat < 48) {
+            const keep = Math.max(0, Math.min(1, (220 - lum) / 90));
             d[p + 3] = Math.round(d[p + 3] * keep);
           }
         }
@@ -5877,48 +5887,59 @@
       if (!url) return Promise.resolve("");
       const key = `${bgMode || "none"}:${url}`;
       if (transparentAssetCache.has(key)) return Promise.resolve(transparentAssetCache.get(key));
-      if (!bgMode || bgMode === "none") { transparentAssetCache.set(key, url); return Promise.resolve(url); }
       if (transparentAssetPending.has(key)) return transparentAssetPending.get(key);
-      const p = new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          try {
-            const out = processTransparentDataUrl(img, bgMode);
-            transparentAssetCache.set(key, out);
-            resolve(out);
-          } catch (e) {
-            transparentAssetCache.set(key, url);
-            resolve(url);
-          }
-          transparentAssetPending.delete(key);
-        };
-        img.onerror = () => { transparentAssetPending.delete(key); resolve(url); };
-        img.src = url;
-      });
+      const p = fetch(url)
+        .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.blob(); })
+        .then((blob) => new Promise((resolve) => {
+          const objUrl = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const out = (!bgMode || bgMode === "none") ? url : processTransparentDataUrl(img, bgMode);
+              transparentAssetCache.set(key, out);
+              resolve(out);
+            } catch (e) {
+              transparentAssetCache.set(key, url);
+              resolve(url);
+            } finally {
+              URL.revokeObjectURL(objUrl);
+            }
+          };
+          img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(""); };
+          img.src = objUrl;
+        }))
+        .catch((err) => {
+          console.warn(`画像読み込み失敗: ${url}`, err);
+          return "";
+        })
+        .finally(() => { transparentAssetPending.delete(key); });
       transparentAssetPending.set(key, p);
       return p;
     }
     function hydrateTransparentImages(root = document) {
       root.querySelectorAll("img[data-asset-src]").forEach((imgEl) => {
-        const src = imgEl.dataset.assetSrc, mode = imgEl.dataset.bgMode || "none";
+        const src = imgEl.dataset.assetSrc, mode = imgEl.dataset.bgMode || "none", alt = imgEl.getAttribute("alt") || "";
         if (!src) return;
+        const applyOrFallback = (dataUrl) => {
+          if (dataUrl) {
+            imgEl.src = dataUrl;
+            imgEl.classList.remove("asset-img-pending");
+          } else if (imgEl.parentNode) {
+            const tmp = document.createElement("div");
+            tmp.innerHTML = getFallbackAssetSvg(src, alt);
+            if (tmp.firstElementChild) imgEl.replaceWith(tmp.firstElementChild);
+          }
+        };
         const cacheKey = `${mode}:${resolveAssetUrl(src)}`;
         if (transparentAssetCache.has(cacheKey)) {
-          imgEl.src = transparentAssetCache.get(cacheKey);
-          imgEl.classList.remove("asset-img-pending");
+          applyOrFallback(transparentAssetCache.get(cacheKey));
           return;
         }
-        getTransparentAssetUrl(src, mode).then((dataUrl) => {
-          if (dataUrl) imgEl.src = dataUrl;
-          imgEl.classList.remove("asset-img-pending");
-        });
+        getTransparentAssetUrl(src, mode).then(applyOrFallback);
       });
     }
     function makeItemImgHtml(image, bgMode, altText) {
-      if (!image) {
-        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:68%;height:68%;color:#ffe58f;"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.2L12 12l8.7-4.8"/><line x1="12" y1="12" x2="12" y2="21"/></svg>`;
-      }
+      if (!image) return getFallbackAssetSvg("", altText);
       const cacheKey = `${bgMode || "none"}:${resolveAssetUrl(image)}`;
       const cached = transparentAssetCache.get(cacheKey);
       if (cached) return `<img src="${cached}" alt="${escapeHtml(altText || "")}" />`;
