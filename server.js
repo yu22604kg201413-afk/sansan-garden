@@ -2475,8 +2475,7 @@ wss.on("connection", (ws, req) => {
     if (msg.type === "useItem") {
       const itemId = String(msg.itemId || "");
       const def = ITEM_DEFS[itemId];
-      const curQty = (player.items && player.items[itemId]) ? Math.floor(Number(player.items[itemId]) || 0) : 0;
-      if (!def || !def.usable || curQty <= 0) {
+      if (!def || !def.usable) {
         ws.send(JSON.stringify({ type: "notice", text: "このアイテムは現在使用できません" }));
         return;
       }
@@ -2484,8 +2483,11 @@ wss.on("connection", (ws, req) => {
         ws.send(JSON.stringify({ type: "notice", text: "すでに幸せのクローバーの効果が発動中です" }));
         return;
       }
-      player.items[itemId] = curQty - 1;
-      if (player.items[itemId] <= 0) delete player.items[itemId];
+      if (!consumePlayerItem(player, itemId, 1)) {
+        ws.send(JSON.stringify({ type: "notice", text: "所持数が不足しているか、有効期限が切れています" }));
+        syncPlayerClients(player.id);
+        return;
+      }
       const logs = [];
       if (def.effect && def.effect.medals) { player.medals += def.effect.medals; logs.push(`メダル +${def.effect.medals.toLocaleString()}`); }
       if (def.effect && def.effect.ticketsFree) {
@@ -2520,9 +2522,8 @@ wss.on("connection", (ws, req) => {
         rewardTexts.push(`${def.rewards.exp} EXP`);
       }
       if (Array.isArray(def.rewards.items)) {
-        if (!player.items || typeof player.items !== "object") player.items = {};
         for (const it of def.rewards.items) {
-          player.items[it.itemId] = Math.max(0, Math.floor(Number(player.items[it.itemId]) || 0)) + it.amount;
+          addPlayerItem(p = player, it.itemId, it.amount);
           const idef = ITEM_DEFS[it.itemId];
           rewardTexts.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
         }
@@ -2544,10 +2545,7 @@ wss.on("connection", (ws, req) => {
         claimedCount += 1;
         if (def.rewards.exp) addPlayerExp(player, def.rewards.exp);
         if (Array.isArray(def.rewards.items)) {
-          if (!player.items || typeof player.items !== "object") player.items = {};
-          for (const it of def.rewards.items) {
-            player.items[it.itemId] = Math.max(0, Math.floor(Number(player.items[it.itemId]) || 0)) + it.amount;
-          }
+          for (const it of def.rewards.items) addPlayerItem(player, it.itemId, it.amount);
         }
       }
       if (claimedCount > 0) {
