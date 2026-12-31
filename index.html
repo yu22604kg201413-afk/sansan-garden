@@ -3991,6 +3991,7 @@
         if (synthBgmBus && audioCtx) synthBgmBus.gain.setTargetAtTime(ratio, audioCtx.currentTime, 0.02);
         if (bgmPlayer.bgmGainNode && audioCtx) bgmPlayer.bgmGainNode.gain.setTargetAtTime(BGM_BASE_VOLUME * ratio, audioCtx.currentTime, 0.03);
         if (ytReady && ytPlayer && typeof ytPlayer.setVolume === "function") ytPlayer.setVolume(Math.round(ratio * 100));
+        if (typeof currentBgmSlot !== "undefined" && currentBgmSlot && currentBgmSlot.audio) currentBgmSlot.audio.volume = Math.max(0, Math.min(1, BGM_BASE_VOLUME * ratio));
         if (typeof bgmPool !== "undefined" && bgmPool[bgmPlayer.currentScene]) bgmPool[bgmPlayer.currentScene].volume = Math.max(0, Math.min(1, BGM_BASE_VOLUME * ratio));
       }
     }
