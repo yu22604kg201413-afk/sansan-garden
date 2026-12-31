@@ -215,8 +215,13 @@ function addMissionProgress(p, metric, delta) {
     }
   }
 }
+function getNextDailyMissionResetMs(nowMs = Date.now()) {
+  const dayKey = getJstMissionDayKey(nowMs);
+  return Date.parse(`${dayKey}T05:00:00+09:00`) + 24 * 60 * 60 * 1000;
+}
 function buildClientMissionsList(p) {
   ensurePlayerMissions(p);
+  const dailyResetAt = getNextDailyMissionResetMs();
   return MISSION_DEFS.map((def) => {
     const progress = Math.min(def.target, Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0)));
     const claimed = Boolean(p.missions.claimed[def.id]);
@@ -240,6 +245,7 @@ function buildClientMissionsList(p) {
         });
       }
     }
+    const expiresAt = def.category === "daily" ? dailyResetAt : (Number(def.expiresAt) || 0);
     return {
       id: def.id,
       category: def.category,
@@ -248,6 +254,7 @@ function buildClientMissionsList(p) {
       target: def.target,
       completed: progress >= def.target,
       claimed,
+      expiresAt,
       rewardText: rewardLabels.join(" ＆ "),
       rewardsList,
     };
