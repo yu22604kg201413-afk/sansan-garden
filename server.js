@@ -2665,6 +2665,7 @@ async function startServer() {
   ensureDailySansanJpSchedule(Date.now());
   if (!roundRestored) resetForNextRound();
   else syncAllPlayers();
+  console.log(`🖼️ 画像チェック: happy_clover=${findAssetFile("happy_clover.png") ? "OK" : "未配置"} / exp=${findAssetFile("exp.jpg") ? "OK" : "未配置"}`);
   server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
 }
 startServer();
