@@ -142,6 +142,17 @@ const MISSION_DEFS = [
       items: [{ itemId: "happy_clover", amount: 1 }],
     },
   },
+  {
+    id: "main_first_login",
+    category: "main",
+    title: "初めてログインする。",
+    metric: "login",
+    target: 1,
+    rewards: {
+      exp: 100,
+      items: [{ itemId: "medal_pouch_100k", amount: 1 }],
+    },
+  },
 ];
 
 function getJstMissionDayKey(ms = Date.now()) {
