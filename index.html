@@ -6089,7 +6089,14 @@
         else menuDot.classList.remove("show");
       }
 
-      const noteEl = document.getElementById("missionResetNote");
+      document.getElementById("claimAllMissionsBtn").addEventListener("click", () => {
+      ws.send(JSON.stringify({ type: "claimAllMissions", category: activeMissionCat }));
+    });
+    const itemExpiryModal = document.getElementById("itemExpiryModal");
+    document.getElementById("closeItemExpiryBtn").addEventListener("click", () => itemExpiryModal.classList.remove("show"));
+    itemExpiryModal.addEventListener("click", (e) => { if (e.target === itemExpiryModal) itemExpiryModal.classList.remove("show"); });
+    getTransparentAssetUrl("/assets/happy_clover.png", "dark");
+    getTransparentAssetUrl("/assets/exp.jpg", "light");
       if (noteEl) {
         noteEl.textContent =
           activeMissionCat === "daily" ? "デイリーミッションは毎日 朝5:00 にリセットされます。" :
