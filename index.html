@@ -5850,7 +5850,7 @@
       if (st.sansanActive) { ssTag.textContent = `SANSAN OUT ${st.sansanOutCount || 0}/18`; ssTag.style.display = "inline-block"; }
       else ssTag.style.display = "none";
       const dbgEl = document.getElementById("bgmDebugInfo");
-      if (dbgEl && document.getElementById("mixerPanel")?.classList.contains("open")) {
+      if (dbgEl && menuModal.classList.contains("show") && document.getElementById("mixerPanel")?.classList.contains("active")) {
         const bs = st.bgmBStatus || {};
         const bText = `1:${bs.b1 ? "OK" : "×"} 2:${bs.b2 ? "OK" : "×"} 3:${bs.b3 ? "OK" : "×"} 4:${bs.b4 ? "OK" : "×"}`;
         const filesNote = (!bs.b1 || !bs.b2 || !bs.b3 || !bs.b4) && Array.isArray(bs.dirFiles) ? `<br>bgm内: ${escapeHtml(bs.dirFiles.join(", ") || "なし")}` : "";
