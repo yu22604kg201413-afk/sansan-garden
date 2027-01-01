@@ -1965,8 +1965,330 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
   scheduleSaveAll();
 }
 
-// ===== ステンドグラス・シャッター（Type A: 連鎖クラッシュ / Type B: 封印解除・一撃大崩壊） =====
+// ===== ステンドグラス・シャッター（縦9×横8＝72マス・重力落下・段階ステップ・NOHIT恩恵） =====
+const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER_COLS;
+
 function createShatterBoardA(stage = 1, poLevel = null) {
+  const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
+  const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
+  const crackedCount = Math.min(54, Math.round(cfg.cracked * 4.5));
+  const bombCount = Math.min(10, Math.max(2, cfg.bombs * 3));
+  const goldCount = Math.min(12, Math.max(3, cfg.golds * 3));
+  const indices = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
+  const crackedSet = new Set(indices.slice(0, crackedCount));
+  const spOrder = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
+  const bombSet = new Set(spOrder.slice(0, bombCount));
+  const goldSet = new Set(spOrder.slice(bombCount, bombCount + goldCount));
+  const cells = suits72.map((suit, idx) => {
+    const kind = bombSet.has(idx) ? "bomb" : goldSet.has(idx) ? "gold" : "normal";
+    const hp = (kind === "bomb" || crackedSet.has(idx)) ? 1 : 2;
+    return { idx, suit, hp, maxHp: 2, kind, broken: false };
+  });
+  return {
+    stage,
+    rows: SHATTER_ROWS,
+    cols: SHATTER_COLS,
+    rateScale: cfg.rateScale,
+    clearBonusRate: round2((0.60 + (stage - 1) * 0.25) * cfg.rateScale),
+    cells,
+  };
+}
+function createShatterBoardB(stage = 1, poLevel = null) {
+  const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
+  const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
+  const keyIndices = [];
+  for (const s of SUITS) {
+    const same = [];
+    suits72.forEach((su, i) => { if (su === s) same.push(i); });
+    keyIndices.push(same[Math.floor(Math.random() * same.length)]);
+  }
+  const keyShuffled = shuffleArray(keyIndices);
+  const keyHpMap = new Map();
+  keyShuffled.forEach((kIdx, pos) => {
+    const hp = pos < cfg.keyHp1 ? 1 : pos < cfg.keyHp1 + cfg.keyHp3 ? 3 : 2;
+    keyHpMap.set(kIdx, hp);
+  });
+  const cells = suits72.map((suit, idx) => {
+    if (keyHpMap.has(idx)) {
+      const hp = keyHpMap.get(idx);
+      return { idx, suit, hp, maxHp: Math.max(2, hp), kind: "key", broken: false };
+    }
+    const hp = Math.random() < 0.30 ? 3 : 2;
+    return { idx, suit, hp, maxHp: hp, kind: "normal", broken: false };
+  });
+  return {
+    stage,
+    rows: SHATTER_ROWS,
+    cols: SHATTER_COLS,
+    chargePerBreak: round2(cfg.chargePerBreak * 0.35),
+    grandBase: round2(cfg.grandBase + (stage - 1) * 0.25),
+    grandBonusPerRem: 0.04,
+    cells,
+  };
+}
+function createInitialShatterState() {
+  const bA = createShatterBoardA(1);
+  const bB = createShatterBoardB(1);
+  return {
+    modeA: {
+      stage: 1, rows: SHATTER_ROWS, cols: SHATTER_COLS,
+      totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0,
+      fxSeq: 0, rateScale: bA.rateScale, clearBonusRate: bA.clearBonusRate, cells: bA.cells,
+    },
+    modeB: {
+      stage: 1, rows: SHATTER_ROWS, cols: SHATTER_COLS,
+      totalRate: 0, chargeRate: bB.grandBase, brokenTotal: 0, keysBroken: 0,
+      grandShatterCount: 0, maxGrandRemaining: 0, fxSeq: 0,
+      chargePerBreak: bB.chargePerBreak, grandBase: bB.grandBase, grandBonusPerRem: bB.grandBonusPerRem, cells: bB.cells,
+    },
+  };
+}
+function getShatterNeighbors(idx, eightWay = false) {
+  const r = Math.floor(idx / SHATTER_COLS), c = idx % SHATTER_COLS, out = [];
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      if (!eightWay && Math.abs(dr) + Math.abs(dc) !== 1) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < SHATTER_ROWS && nc >= 0 && nc < SHATTER_COLS) out.push(nr * SHATTER_COLS + nc);
+    }
+  }
+  return out;
+}
+function applyShatterGravity(cells) {
+  const drops = [];
+  const next = Array.from({ length: SHATTER_TOTAL }, (_, idx) => ({
+    idx, suit: "sun", hp: 0, maxHp: 2, kind: "normal", broken: true,
+  }));
+  for (let c = 0; c < SHATTER_COLS; c++) {
+    let writeR = SHATTER_ROWS - 1;
+    for (let r = SHATTER_ROWS - 1; r >= 0; r--) {
+      const oldIdx = r * SHATTER_COLS + c;
+      const cell = cells[oldIdx];
+      if (!cell || cell.broken) continue;
+      const newIdx = writeR * SHATTER_COLS + c;
+      next[newIdx] = { ...cell, idx: newIdx };
+      if (writeR !== r) drops.push({ fromIdx: oldIdx, toIdx: newIdx, dist: writeR - r });
+      writeR -= 1;
+    }
+  }
+  for (let i = 0; i < SHATTER_TOTAL; i++) cells[i] = next[i];
+  return drops;
+}
+function cloneShatterCells(cells) {
+  return (cells || []).map((c) => ({ ...c }));
+}
+
+function applyShatterHits(suits) {
+  if (!game.shatter || !game.shatter.modeA || !game.shatter.modeB || (game.shatter.modeA.cells || []).length !== SHATTER_TOTAL) {
+    game.shatter = createInitialShatterState();
+  }
+
+  // --- Type A：ひび割れ → 連鎖粉砕 → 重力落下（全過程をステップ配列で送信） ---
+  const mA = game.shatter.modeA;
+  const stepsA = [];
+  let totalBrokenA = 0, waveA = 0;
+  let justBroken = [];
+  const cracked0 = [], broken0 = [];
+  for (const c of mA.cells) {
+    if (c.broken || !suits.includes(c.suit)) continue;
+    c.hp -= 1;
+    if (c.hp <= 0) {
+      c.hp = 0; c.broken = true;
+      justBroken.push(c);
+      broken0.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+    } else {
+      cracked0.push(c.idx);
+    }
+  }
+
+  // NOHIT恩恵（Type A）：対象ガラスが0枚ならランダム2枚に共鳴ダメージ＋全消しボーナス+0.10
+  if (broken0.length === 0 && cracked0.length === 0) {
+    const alive = mA.cells.filter((c) => !c.broken);
+    const picked = shuffleArray(alive).slice(0, 2);
+    const nhCracked = [], nhBroken = [];
+    for (const tc of picked) {
+      tc.hp -= 1;
+      if (tc.hp <= 0) {
+        tc.hp = 0; tc.broken = true;
+        justBroken.push(tc);
+        nhBroken.push({ idx: tc.idx, suit: tc.suit, kind: tc.kind });
+      } else {
+        nhCracked.push(tc.idx);
+      }
+    }
+    mA.clearBonusRate = round2((mA.clearBonusRate || 0.60) + 0.10);
+    stepsA.push({ kind: "nohit", label: "NO HIT BONUS: 共鳴ダメージ & 全消しUP!", cracked: nhCracked, broken: nhBroken, cells: cloneShatterCells(mA.cells) });
+    totalBrokenA += nhBroken.length;
+  } else {
+    if (cracked0.length > 0 && broken0.length === 0) {
+      stepsA.push({ kind: "crack", wave: 0, cracked: cracked0, broken: [], cells: cloneShatterCells(mA.cells) });
+    } else {
+      stepsA.push({ kind: "break", wave: 0, cracked: cracked0, broken: broken0, cells: cloneShatterCells(mA.cells) });
+      totalBrokenA += broken0.length;
+    }
+  }
+
+  while (justBroken.length > 0 && waveA < 10) {
+    waveA += 1;
+    const nextBroken = [], dmgMap = new Map();
+    for (const src of justBroken) {
+      const isBomb = src.kind === "bomb";
+      const nbs = getShatterNeighbors(src.idx, isBomb);
+      const dmg = isBomb ? 2 : 1;
+      for (const nIdx of nbs) dmgMap.set(nIdx, (dmgMap.get(nIdx) || 0) + dmg);
+    }
+    const wCracked = [], wBroken = [];
+    for (const [nIdx, dmg] of dmgMap.entries()) {
+      const target = mA.cells[nIdx];
+      if (!target || target.broken) continue;
+      target.hp -= dmg;
+      if (target.hp <= 0) {
+        target.hp = 0; target.broken = true;
+        nextBroken.push(target);
+        wBroken.push({ idx: target.idx, suit: target.suit, kind: target.kind });
+      } else {
+        wCracked.push(nIdx);
+      }
+    }
+    if (wBroken.length > 0 || wCracked.length > 0) {
+      stepsA.push({ kind: wBroken.length > 0 ? "break" : "crack", wave: waveA, cracked: wCracked, broken: wBroken, cells: cloneShatterCells(mA.cells) });
+      totalBrokenA += wBroken.length;
+    }
+    justBroken = nextBroken;
+  }
+
+  if (totalBrokenA > 0) {
+    const dropsA = applyShatterGravity(mA.cells);
+    if (dropsA.length > 0) {
+      stepsA.push({ kind: "gravity", drops: dropsA, cells: cloneShatterCells(mA.cells) });
+    }
+  }
+
+  let allShatterA = false;
+  if (totalBrokenA > 0) {
+    const unitBase = (0.015 + (mA.stage - 1) * 0.004) * (mA.rateScale || 1.0);
+    let gainA = 0;
+    for (const stp of stepsA) {
+      if (!Array.isArray(stp.broken)) continue;
+      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.25 : stp.wave === 2 ? 1.55 : 1.9;
+      for (const b of stp.broken) {
+        const kMult = b.kind === "gold" ? 3.0 : b.kind === "bomb" ? 1.5 : 1.0;
+        gainA += unitBase * kMult * wMult;
+      }
+    }
+    mA.brokenTotal += totalBrokenA;
+    mA.maxChain = Math.max(mA.maxChain || 0, totalBrokenA);
+    if (mA.cells.every((c) => c.broken)) {
+      allShatterA = true;
+      mA.allShatterCount = (mA.allShatterCount || 0) + 1;
+      gainA += (mA.clearBonusRate || 0.60);
+      mA.stage += 1;
+      const nextB = createShatterBoardA(mA.stage);
+      mA.rateScale = nextB.rateScale;
+      mA.clearBonusRate = nextB.clearBonusRate;
+      mA.cells = nextB.cells;
+      stepsA.push({ kind: "reset", label: "ALL SHATTER!!", cells: cloneShatterCells(mA.cells) });
+    }
+    mA.totalRate = round2((mA.totalRate || 0) + gainA);
+    for (const rec of game.bets.values()) {
+      if (!rec.baccarat || (rec.baccarat.type || "A") !== "A") continue;
+      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計60枚粉砕");
+      if (totalBrokenA >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "シャッター全画面ブレイク" : `シャッター${totalBrokenA}枚連鎖粉砕`);
+    }
+  }
+  if (stepsA.length > 0) {
+    mA.fxSeq = (mA.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, steps: stepsA, allShatter: allShatterA, chainCount: totalBrokenA });
+  }
+
+  // --- Type B：4つの封印ガラス解除で残り盤面ごと一斉大崩壊 ＋ 重力落下 ＋ NOHIT恩恵 ---
+  const mB = game.shatter.modeB;
+  const stepsB = [];
+  const crackedB = [], brokenB = [];
+  for (const c of mB.cells) {
+    if (c.broken || !suits.includes(c.suit)) continue;
+    c.hp -= 1;
+    if (c.hp <= 0) {
+      c.hp = 0; c.broken = true;
+      mB.brokenTotal += 1;
+      brokenB.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+      if (c.kind === "key") {
+        mB.keysBroken = (mB.keysBroken || 0) + 1;
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.20);
+      } else {
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.06));
+      }
+    } else {
+      crackedB.push(c.idx);
+    }
+  }
+
+  // NOHIT恩恵（Type B）：対象ガラス0枚なら未破壊の封印ガラス1枚に共鳴ダメージ＋チャージ+0.15
+  if (brokenB.length === 0 && crackedB.length === 0) {
+    const aliveKeys = mB.cells.filter((c) => !c.broken && c.kind === "key");
+    const nhC = [], nhB = [];
+    if (aliveKeys.length > 0) {
+      const tk = aliveKeys[Math.floor(Math.random() * aliveKeys.length)];
+      tk.hp -= 1;
+      if (tk.hp <= 0) {
+        tk.hp = 0; tk.broken = true;
+        mB.brokenTotal += 1;
+        mB.keysBroken = (mB.keysBroken || 0) + 1;
+        nhB.push({ idx: tk.idx, suit: tk.suit, kind: tk.kind });
+      } else {
+        nhC.push(tk.idx);
+      }
+    }
+    mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.15);
+    stepsB.push({ kind: "nohit", label: "NO HIT BONUS: 封印共鳴 & チャージUP!", cracked: nhC, broken: nhB, cells: cloneShatterCells(mB.cells) });
+  } else {
+    stepsB.push({ kind: brokenB.length > 0 ? "break" : "crack", wave: 0, cracked: crackedB, broken: brokenB, cells: cloneShatterCells(mB.cells) });
+  }
+
+  let grandShatterB = false, grandRemCount = 0;
+  if ((mB.keysBroken || 0) >= 4 || mB.cells.every((c) => c.broken)) {
+    grandShatterB = true;
+    const remCells = mB.cells.filter((c) => !c.broken);
+    grandRemCount = remCells.length;
+    const grandEvs = [];
+    remCells.forEach((rc) => {
+      rc.hp = 0; rc.broken = true;
+      mB.brokenTotal += 1;
+      grandEvs.push({ idx: rc.idx, suit: rc.suit, kind: rc.kind, grand: true });
+    });
+    stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], label: `GRAND SHATTER!! (+${grandRemCount}枚)`, cells: cloneShatterCells(mB.cells) });
+    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.04));
+    const payoutRateB = round2((mB.chargeRate || mB.grandBase) * remMult);
+    mB.totalRate = round2((mB.totalRate || 0) + payoutRateB);
+    mB.grandShatterCount = (mB.grandShatterCount || 0) + 1;
+    mB.maxGrandRemaining = Math.max(mB.maxGrandRemaining || 0, grandRemCount);
+    mB.stage += 1;
+    const nextB = createShatterBoardB(mB.stage);
+    mB.keysBroken = 0;
+    mB.chargePerBreak = nextB.chargePerBreak;
+    mB.grandBase = nextB.grandBase;
+    mB.grandBonusPerRem = nextB.grandBonusPerRem;
+    mB.chargeRate = nextB.grandBase;
+    mB.cells = nextB.cells;
+    stepsB.push({ kind: "reset", label: `STAGE ${mB.stage}`, cells: cloneShatterCells(mB.cells) });
+    for (const rec of game.bets.values()) {
+      if (!rec.baccarat || rec.baccarat.type !== "B") continue;
+      if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター大崩壊達成");
+      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, `シャッター残り${grandRemCount}枚大崩壊`);
+    }
+  } else if (brokenB.length > 0) {
+    const dropsB = applyShatterGravity(mB.cells);
+    if (dropsB.length > 0) {
+      stepsB.push({ kind: "gravity", drops: dropsB, cells: cloneShatterCells(mB.cells) });
+    }
+  }
+
+  if (stepsB.length > 0) {
+    mB.fxSeq = (mB.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: brokenB.length + grandRemCount });
+  }
+}
   const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
   const suits16 = shuffleArray([...SUITS, ...SUITS, ...SUITS, ...SUITS]);
   const indices = shuffleArray(Array.from({ length: 16 }, (_, i) => i));
