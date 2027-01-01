@@ -2776,7 +2776,7 @@ function buildSnapshot() {
     spTeasing: game.spTeasing, spRevealed: game.spRevealed, jpStepConditions: JP_STEP_CONDITIONS, jpStepDetail: JP_STEP_DETAIL, stepTargets: STEP_TARGETS,
     suitHits: game.suitHits, suitCombos: game.suitCombos, towerSuitStreaks: game.towerSuitStreaks, towerOddsMult: game.towerOddsMult, towerOddsUpSeq: game.towerOddsUpSeq, lastTowerOddsUp: game.lastTowerOddsUp, pairHits: game.pairHits,
     balloon: { stage: game.balloon.stage, levelUpSeq: game.balloon.levelUpSeq, popSeq: game.balloon.popSeq, lastPopEvents: game.balloon.lastPopEvents, totalRateA: game.balloon.totalRateA, totalRateB: game.balloon.totalRateB, poppedCount: game.balloon.poppedCount, current: game.balloon.current, next: game.balloon.next, modeA: game.balloon.modeA },
-    bingoNextNums: game.bingoNextNumsA, bingoNextNumsA: game.bingoNextNumsA, bingoNextNumsB: game.bingoNextNumsB, bingoCountsB: game.bingoCountsB, baccarat: game.baccarat,
+    bingoNextNums: game.bingoNextNumsA, bingoNextNumsA: game.bingoNextNumsA, bingoNextNumsB: game.bingoNextNumsB, bingoCountsB: game.bingoCountsB, shatter: ensureShatterState(),
     jpc: {
       active: game.jpc.active,
       innerEntries: Array.isArray(game.jpc.innerEntries) ? game.jpc.innerEntries : [],
