@@ -3585,8 +3585,8 @@ function finishRound(reasonText, returnMult = 0) {
 }
 
 function spawnWcBurstBall() {
-  const a0 = Math.random() * Math.PI * 2, dir = mode === "jpc" ? -1 : (Math.random() < 0.7 ? -1 : 1), speed = 11.4 + Math.random() * 2.6;
-  const nb = {
+  const a0 = Math.random() * Math.PI * 2, dir = -1, speed = 11.4 + Math.random() * 2.6;
+const nb = {
     id: ++wcBallSeq, active: true, mode: "outer",
     x: CX + Math.cos(a0) * 211, y: CY + Math.sin(a0) * 211,
     vx: -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.15 + Math.random() * 0.25),
