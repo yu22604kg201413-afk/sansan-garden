@@ -5108,6 +5108,30 @@
           prevBingoOpened = curOpened;
         }
         myBingoCard = nextCard;
+        if (msg.balloonA) {
+          const nextBa = msg.balloonA;
+          if ((serverState && serverState.phase === "BETTING") || nextBa.clearSeq < lastBalloonAClearSeq || nextBa.oddsUpSeq < lastBalloonAOddsSeq) {
+            lastBalloonASlotSeq = nextBa.slotSeq || 0;
+            lastBalloonAClearSeq = nextBa.clearSeq || 0;
+            lastBalloonAOddsSeq = nextBa.oddsUpSeq || 0;
+            balloonASlotPhase = "idle"; balloonASlotData = null; balloonASlotQueue = [];
+            clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
+          } else {
+            if (nextBa.clearSeq > lastBalloonAClearSeq) {
+              lastBalloonAClearSeq = nextBa.clearSeq;
+              showClearAAnim = true;
+              clearTimeout(clearAAnimTimer);
+              clearAAnimTimer = setTimeout(() => { showClearAAnim = false; lastPaneHtml = ""; updateGamePane(); }, 1650);
+            }
+            if (nextBa.oddsUpSeq > lastBalloonAOddsSeq) {
+              lastBalloonAOddsSeq = nextBa.oddsUpSeq;
+              balloonAOddsUpCol = nextBa.lastOddsUpCol;
+              clearTimeout(balloonAOddsUpTimer);
+              balloonAOddsUpTimer = setTimeout(() => { balloonAOddsUpCol = -1; lastPaneHtml = ""; updateGamePane(); }, 1400);
+            }
+          }
+          myBalloonA = nextBa;
+        }
         mySummary = msg.summary || mySummary;
         if (mySummary.tower && mySummary.tower.choice) selectedTowerChoice = mySummary.tower.choice;
         if (mySummary.baccarat && mySummary.baccarat.choice) selectedBaccaratChoice = mySummary.baccarat.choice;
