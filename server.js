@@ -3240,6 +3240,8 @@ function startJpcPrep() {
   game.jpc.innerEntries = [];
   game.jpc.isLastBall = false;
   game.jpc.jpMult = 1;
+  game.jpc.wcRound = 1;
+  game.jpc.wcBurstTarget = WC_BURST_COUNT;
   game.jpc.wcLaunchedCount = 0;
   game.jpc.wcBurstTimer = 0;
   game.jpc.wcMultiActive = false;
