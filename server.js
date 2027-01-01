@@ -834,23 +834,23 @@ const MAX_JP_STEPS = 10, JPC_ENTRY_STEPS = 5, BINGO_DOUBLE_OPEN_RATE = 0, PO_WIN
 const ALLOWED_REACTIONS = ["👍", "🔥", "😂", "👑"];
 
 const SANSAN_JP_START = 1000, SANSAN_JP_MAX = 99999, SANSAN_JP_REELS = 5, SANSAN_JP_WINNER_HOLD_SEC = 12.0;
-let sansanJpAudioOffset = 1.20;
+let sansanJpAudioOffset = 0.80;
 const SANSAN_JP_TIMELINE = [
-  { spin: 1,  start: 6.20,  stops: [7.68,  8.42,  9.08,  9.45,  9.82] },
-  { spin: 2,  start: 12.13, stops: [13.61, 14.35, 15.01, 15.38, 15.75] },
-  { spin: 3,  start: 18.06, stops: [19.54, 20.28, 20.94, 21.31, 21.68] },
-  { spin: 4,  start: 23.99, stops: [25.47, 26.21, 26.87, 27.24, 27.61] },
-  { spin: 5,  start: 29.92, stops: [31.40, 32.14, 32.80, 33.17, 33.54] },
-  { spin: 6,  start: 35.85, stops: [37.33, 38.07, 38.73, 39.10, 39.47] },
-  { spin: 7,  start: 41.78, stops: [43.26, 44.00, 44.66, 45.03, 45.40] },
-  { spin: 8,  start: 47.71, stops: [49.19, 49.93, 50.59, 50.96, 51.33] },
-  { spin: 9,  start: 53.64, stops: [55.12, 55.86, 56.52, 56.89, 57.26] },
-  { spin: 10, start: 59.57, stops: [61.05, 61.79, 62.45, 62.82, 63.19] },
-  { spin: 11, start: 68.46, stops: [69.94, 70.68, 71.34, 71.71, 72.08] },
-  { spin: 12, start: 74.39, stops: [75.87, 76.61, 77.27, 77.64, 78.01] },
-  { spin: 13, start: 80.32, stops: [81.80, 82.54, 83.20, 83.57, 83.94] },
-  { spin: 14, start: 86.25, stops: [87.73, 88.47, 89.13, 89.50, 89.87] },
-  { spin: 15, start: 92.18, stops: [93.66, 94.40, 95.06, 95.43, 95.80] },
+  { spin: 1,  start: 6.20,  stops: [7.68,  8.42,  9.08,  9.51,  9.88] },
+  { spin: 2,  start: 12.13, stops: [13.61, 14.35, 15.01, 15.44, 15.81] },
+  { spin: 3,  start: 18.06, stops: [19.54, 20.28, 20.94, 21.37, 21.74] },
+  { spin: 4,  start: 23.99, stops: [25.47, 26.21, 26.87, 27.30, 27.67] },
+  { spin: 5,  start: 29.92, stops: [31.40, 32.14, 32.80, 33.23, 33.60] },
+  { spin: 6,  start: 35.85, stops: [37.33, 38.07, 38.73, 39.16, 39.53] },
+  { spin: 7,  start: 41.78, stops: [43.26, 44.00, 44.66, 45.09, 45.46] },
+  { spin: 8,  start: 47.71, stops: [49.19, 49.93, 50.59, 51.02, 51.39] },
+  { spin: 9,  start: 53.64, stops: [55.12, 55.86, 56.52, 56.95, 57.32] },
+  { spin: 10, start: 59.57, stops: [61.05, 61.79, 62.45, 62.88, 63.25] },
+  { spin: 11, start: 68.46, stops: [69.94, 70.68, 71.34, 71.77, 72.14] },
+  { spin: 12, start: 74.39, stops: [75.87, 76.61, 77.27, 77.70, 78.07] },
+  { spin: 13, start: 80.32, stops: [81.80, 82.54, 83.20, 83.63, 84.00] },
+  { spin: 14, start: 86.25, stops: [87.73, 88.47, 89.13, 89.56, 89.93] },
+  { spin: 15, start: 92.18, stops: [93.66, 94.40, 95.06, 95.49, 95.86] },
 ];
 const SANSAN_JP_TOTAL_SPINS = SANSAN_JP_TIMELINE.length;
 
