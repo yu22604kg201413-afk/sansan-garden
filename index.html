@@ -6788,8 +6788,10 @@
       if (sumEl) sumEl.innerHTML = `<span>読み込み中…</span>`;
       ws.send(JSON.stringify({ type: "getRanking", sortBy: rankingSort, query: rankingQuery }));
       rankingTimeoutTimer = setTimeout(() => {
+
         if (sumEl && sumEl.textContent.includes("読み込み中")) {
-          sumEl.innerHTML = `<span style="color:#ff8e88;">サーバー応答なし（server.js の更新・再起動を確認してください）</span>`;
+          sumEl.innerHTML = `<span style="color:#ff8e88;">[E3006] サーバー応答なし（再起動を確認してください）</span>`;
+          showAppError("E3006", "ランキングの取得がタイムアウトしました");
         }
       }, 4000);
     }
