@@ -2986,17 +2986,20 @@ function launchOuterBall(mode = "normal") {
   } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
   else if (mode === "jpc") {
     game.outerMode = "jpc"; game.phase = "ROLLING_JPC_OUTER";
+    const curFilled = (game.jpc.innerEntries || []).length;
+    if (curFilled >= JPC_MAX_ENTRIES - 1) game.jpc.isLastBall = true;
     const wcRound = Number(game.jpc.wcRound) || 1;
     if (!game.jpc.isLastBall && (wcRound === 1 || wcRound === 2)) {
       let targetCount = WC_BURST_COUNT;
       if (wcRound === 2) {
-        const filled = (game.jpc.innerEntries || []).length;
-        const needSlots = Math.max(0, (JPC_MAX_ENTRIES - 1) - filled);
-        const hasQualified = (game.jpc.stations || []).some((s) => (Number(s.count) || 0) >= 3);
+        const needSlots = Math.max(1, (JPC_MAX_ENTRIES - 1) - curFilled);
+        const stList = Array.isArray(game.jpc.stations) ? game.jpc.stations : [];
+        const hasQualified = stList.some((s) => (Number(s.count) || 0) >= 3);
         if (hasQualified) {
-          targetCount = Math.max(1, needSlots);
+          targetCount = needSlots;
         } else {
-          const minToQualify = Math.min(...(game.jpc.stations || []).map((s) => Math.max(1, 3 - (Number(s.count) || 0))));
+          const diffs = stList.map((s) => Math.max(1, 3 - (Number(s.count) || 0)));
+          const minToQualify = diffs.length > 0 ? Math.min(...diffs) : 3;
           targetCount = Math.max(1, minToQualify + Math.max(0, needSlots - 1));
         }
       }
@@ -3009,7 +3012,8 @@ function launchOuterBall(mode = "normal") {
       spawnWcBurstBall();
       return;
     }
-    const curFilled = (game.jpc.innerEntries || []).length;
+    game.jpc.wcMultiActive = false;
+    wcBalls = [];
     game.statusMessage = game.jpc.isLastBall
       ? "WONDERFUL CHALLENGE ラスト1球"
       : `WONDERFUL CHALLENGE 抽選中（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
