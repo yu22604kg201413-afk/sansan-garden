@@ -6761,31 +6761,100 @@
           `;
         }
       } else if (activeTab === "baccarat") {
-        const bc = st.baccarat, hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
-        const pPay = Math.floor(refBet * bc.playerMult * st.bonusMult), bPay = Math.floor(refBet * bc.bankerMult * st.bonusMult), dPay = Math.floor(refBet * bc.drawMult * st.bonusMult);
-        setRollTarget("bac_p", pPay, delayMs); setRollTarget("bac_b", bPay, delayMs); setRollTarget("bac_d", dPay, delayMs);
-        const betSide = mySummary.baccarat.choice, actSide = (!isBetting && betSide) ? betSide : selectedBaccaratChoice, spBc = allProg.baccarat || {};
+        const sh = st.shatter || { modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, clearBonusRate: 0.35, cells: [] }, modeB: { stage: 1, totalRate: 0, chargeRate: 0.65, brokenTotal: 0, keysBroken: 0, grandShatterCount: 0, maxGrandRemaining: 0, grandBonusPerRem: 0.14, cells: [] } };
+        const sType = getCurrentShatterType();
+        const modeObj = sType === "B" ? sh.modeB : sh.modeA;
+        const hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
+        const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
+        setRollTarget("shatter_pay", curMedals, delayMs);
+        const spSh = allProg.baccarat || {};
         if (isBetting) {
           html = `
-            <div class="pane-head"><span class="font-casino">BACCARAT</span><span>${betSide ? `${getBacLabel(betSide)} ${mySummary.baccarat.bet}` : "SELECT SIDE"}</span></div>
-            ${renderHowToGuideHtml("baccarat", true)}
-            <div class="bac-arena">
-              <div class="bac-side ${actSide === "player" ? "selected" : ""}" data-action="selectBac" data-val="player"><div class="bac-side-title font-casino">PLAYER${betSide === "player" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bac-pay num-3d"><span data-roll="bac_p"></span></div></div>
-              <div class="bac-side ${actSide === "banker" ? "selected" : ""}" data-action="selectBac" data-val="banker"><div class="bac-side-title font-casino">BANKER${betSide === "banker" ? '<span class="bet-pill">BET</span>' : ""}</div><div class="bac-pay num-3d"><span data-roll="bac_b"></span></div></div>
+            <div class="pane-head"><span class="font-casino">STAINED SHATTER</span><div class="type-toggle"><button class="type-btn ${sType === "A" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="A">Type A 連鎖</button><button class="type-btn ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">Type B 大崩壊</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.baccarat.bet.toLocaleString()}</span></div>
+            ${renderHowToGuideHtml("baccarat")}
+            <div class="shatter-rule-strip">
+              <div class="shatter-rule-card ${sType === "A" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="A">
+                <div class="shatter-rule-title">Type A：連鎖クラッシュ</div>
+                <div class="shatter-rule-desc">割れた衝撃波で上下左右へ連鎖粉砕！💥周囲8マス破壊・👑3倍</div>
+              </div>
+              <div class="shatter-rule-card ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">
+                <div class="shatter-rule-title">Type B：封印解除・大崩壊</div>
+                <div class="shatter-rule-desc">🔑4枚破壊で残りガラスごと一斉大崩壊！残数が多いほど超高倍率</div>
+              </div>
             </div>
-            <div class="bac-draw ${actSide === "draw" ? "selected" : ""}" data-action="selectBac" data-val="draw"><span class="font-casino">DRAW${betSide === "draw" ? ' <span class="bet-pill">BET</span>' : ""}</span><span class="num-3d" style="font-size:1.3rem;color:#ffe07d;"><span data-roll="bac_d"></span></span></div>
             ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
           `;
         } else {
+          const fx = (shatterFxState && shatterFxState.mode === sType) ? shatterFxState : null;
+          const fxMap = new Map();
+          if (fx && Array.isArray(fx.events)) {
+            for (const ev of fx.events) if (!fxMap.has(ev.idx)) fxMap.set(ev.idx, ev);
+          }
+          const isGrandFx = Boolean(fx && (fx.allShatter || fx.grandShatter || fx.chainCount >= 6));
+          const boardShakeCls = fx ? (isGrandFx ? "is-grand-shaking" : fx.events.length > 0 ? "is-shaking" : "") : "";
+          const calloutText = !fx ? "" : fx.grandShatter ? `GRAND SHATTER!! (+${fx.grandRemCount}枚)` : fx.allShatter ? "ALL SHATTER!!" : fx.chainCount >= 3 ? `${fx.chainCount} CHAIN SHATTER!!` : "";
+          const crackSvg = `<svg class="shatter-crack-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 L18 12 M50 50 L84 16 M50 50 L92 64 M50 50 L62 94 M50 50 L14 82 M50 50 L6 46 M34 31 L42 14 M68 33 L88 38 M32 66 L26 92" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
+          const shardVectors = [
+            ["-26px", "-28px", "-42px", "105px", "-85deg", "-320deg"],
+            ["24px",  "-32px", "44px",  "110px", "95deg",  "340deg"],
+            ["-34px", "-8px",  "-54px", "96px",  "-60deg", "-260deg"],
+            ["34px",  "-10px", "56px",  "102px", "70deg",  "290deg"],
+            ["-14px", "-36px", "-22px", "124px", "-110deg","-360deg"],
+            ["16px",  "-22px", "28px",  "120px", "120deg", "380deg"],
+          ];
+          const buildShardsHtml = (ev) => {
+            const col = ev.kind === "gold" ? "#ffe066" : ev.kind === "bomb" ? "#e879f9" : (SUIT_COLOR[ev.suit] || "#ffe066");
+            const wDelay = ((Number(ev.wave) || 0) * 0.14).toFixed(2) + "s";
+            const pieces = shardVectors.map(([x1, y1, x2, y2, r1, r2]) =>
+              `<span class="shatter-shard" style="background:${col};--wdelay:${wDelay};--sx1:${x1};--sy1:${y1};--sx2:${x2};--sy2:${y2};--sr1:${r1};--sr2:${r2};"></span>`
+            ).join("");
+            return `<div class="shatter-shard-wrap"><div class="shatter-flash-ring" style="--wdelay:${wDelay};"></div>${pieces}</div>`;
+          };
+
+          const shDetail = sType === "B"
+            ? { method1: "封印解除・大崩壊を2回達成で +1", method2: "残り8枚以上を巻き込む一斉大崩壊で +1" }
+            : { method1: "累計24枚のガラス粉砕で +1", method2: "1球で6枚以上連鎖粉砕 or 全消しで +1" };
+          const m1Prog = sType === "B" ? `${modeObj.grandShatterCount || 0}/${targets.shatterStockB || 2}` : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 24}`;
+          const m2Prog = sType === "B" ? `MAX ${modeObj.maxGrandRemaining || 0}枚` : `MAX ${modeObj.maxChain || 0}連鎖`;
+
+          let hudHtml = "";
+          if (sType === "A") {
+            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 0.35) * st.bonusMult);
+            setRollTarget("shatter_sub_val", clrMedals, 0);
+            hudHtml = `<div class="shatter-hud-strip"><span>💥 周囲8マス破壊 ／ 👑 配当3倍</span><span class="shatter-hud-pill num-3d">全消し +<span data-roll="shatter_sub_val"></span></span></div>`;
+          } else {
+            const remCells = (modeObj.cells || []).filter((c) => !c.broken).length;
+            const remMult = Math.round((1.0 + remCells * (Number(modeObj.grandBonusPerRem) || 0.14)) * 100) / 100;
+            const grandMedals = Math.floor(refBet * (Number(modeObj.chargeRate) || 0.65) * remMult * st.bonusMult);
+            setRollTarget("shatter_sub_val", grandMedals, 0);
+            hudHtml = `<div class="shatter-hud-strip ${(modeObj.keysBroken || 0) >= 3 ? "is-hot" : ""}"><span>🔑 封印 ${modeObj.keysBroken || 0}/4（残${remCells}枚 ×${remMult}）</span><span class="shatter-hud-pill num-3d">大崩壊 +<span data-roll="shatter_sub_val"></span></span></div>`;
+          }
+
+          const cellsHtml = (modeObj.cells || []).map((c) => {
+            const ev = fxMap.get(c.idx);
+            const isCracking = Boolean(fx && fx.cracked && fx.cracked.has(c.idx));
+            const topTag = c.broken ? "" : c.kind === "bomb" ? `<span class="shatter-tag-top">💥8方向</span>` : c.kind === "gold" ? `<span class="shatter-tag-top">👑×3</span>` : c.kind === "key" ? `<span class="shatter-tag-top">🔑封印</span>` : "";
+            const hpTag = (!c.broken && c.hp >= 2) ? `<span class="shatter-tag-hp num-3d">HP${c.hp}</span>` : "";
+            const cls = [
+              "shatter-cell",
+              `suit-${c.suit}`,
+              c.broken ? "broken" : `hp-${Math.min(3, Math.max(1, c.hp))}`,
+              c.kind && c.kind !== "normal" ? `kind-${c.kind}` : "",
+              isCracking ? "is-cracking" : "",
+            ].filter(Boolean).join(" ");
+            return `<div class="${cls}">${topTag}${!c.broken && c.hp === 1 ? crackSvg : ""}${!c.broken ? `<div class="shatter-cell-ico">${gemSvg(c.suit)}</div>` : ""}${hpTag}${ev ? buildShardsHtml(ev) : ""}</div>`;
+          }).join("");
+
           html = `
-            <div class="pane-head"><span class="font-casino">BACCARAT</span><span>${betSide ? `${getBacLabel(betSide)} ${mySummary.baccarat.bet}` : "SELECT SIDE"}</span></div>
-            ${renderStepPathsHtml(details.baccarat, Boolean(spBc.method1Done), `${st.ballCount}/31`, Boolean(spBc.method2Done), "5C")}
-            <div class="bac-arena">
-              <div class="bac-side ${actSide === "player" ? "selected" : ""} ${bc.winner === "player" ? "winning-player" : ""}" data-action="selectBac" data-val="player"><div class="bac-side-title font-casino">PLAYER${bc.winner === "player" ? '<span class="lead-badge p">LEAD</span>' : ""}${betSide === "player" ? '<span class="bet-pill">BET</span>' : ""}</div>${renderPokerRailHtml(bc.playerCards, playerSliding)}<div class="bac-hand">${bc.playerHand.name}</div><div class="bac-pay num-3d"><span data-roll="bac_p"></span></div></div>
-              <div class="bac-side ${actSide === "banker" ? "selected" : ""} ${bc.winner === "banker" ? "winning-banker" : ""}" data-action="selectBac" data-val="banker"><div class="bac-side-title font-casino">BANKER${bc.winner === "banker" ? '<span class="lead-badge b">LEAD</span>' : ""}${betSide === "banker" ? '<span class="bet-pill">BET</span>' : ""}</div>${renderPokerRailHtml(bc.bankerCards, bankerSliding)}<div class="bac-hand">${bc.bankerHand.name}</div><div class="bac-pay num-3d"><span data-roll="bac_b"></span></div></div>
+            <div class="pane-head"><span class="font-casino">STAGE ${modeObj.stage || 1}</span><span>Type ${sType}（${sType === "B" ? "大崩壊" : "連鎖"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
+            ${renderStepPathsHtml(shDetail, Boolean(spSh.method1Done), m1Prog, Boolean(spSh.method2Done), m2Prog)}
+            ${hudHtml}
+            <div class="shatter-stage">
+              <div class="shatter-board-wrap ${boardShakeCls}" data-fx-seq="${fx ? fx.seq : 0}">
+                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}">${calloutText}</div>` : ""}
+                <div class="shatter-grid">${cellsHtml}</div>
+              </div>
             </div>
-            <div class="bac-draw ${actSide === "draw" ? "selected" : ""} ${bc.winner === "draw" ? "winning-draw" : ""}" data-action="selectBac" data-val="draw"><span class="font-casino">DRAW${bc.winner === "draw" ? ' <span class="lead-badge d">LEAD</span>' : ""}${betSide === "draw" ? ' <span class="bet-pill">BET</span>' : ""}</span><span class="num-3d" style="font-size:1.3rem;color:#ffe07d;"><span data-roll="bac_d"></span></span></div>
-            ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
           `;
         }
       }
