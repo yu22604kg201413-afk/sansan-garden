@@ -2474,8 +2474,12 @@ function resetForNextRound() {
   game.suitHits = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 }; game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
   game.towerOddsMult = 1.0; game.towerOddsUpSeq = 0; game.lastTowerOddsUp = null; game.pairHits = {}; for (const pid of PAIR_IDS) game.pairHits[pid] = 0;
   game.balloon = { stage: 1, levelUpSeq: 0, popSeq: 0, lastPopEvents: [], totalRateA: 0, totalRateB: 0, poppedCount: 0, current: createBalloonLayer(1), next: createBalloonLayer(2), modeA: createInitialBalloonAState() };
+  game.poLevel = rollPoLevel();
   game.isPerfectRound = false;
-  game.bingoCalledA = []; game.bingoCalledB = []; game.bingoQueueB = []; initBingoNextNums(true); game.bingoCards.clear(); for (const c of wss.clients) if (c.playerId) getOrCreateBingoCard(c.playerId);
+  game.bingoFreeCounts.clear(); game.balloonACards.clear();
+  game.bingoCalledA = []; game.bingoCalledB = []; game.bingoQueueB = []; initBingoNextNums(true); game.bingoCards.clear();
+  for (const c of wss.clients) if (c.playerId) { getOrCreateBingoCard(c.playerId); getOrCreateBalloonA(c.playerId); }
+  console.log(`🎯 次ラウンドPO抽選: Lv.${game.poLevel}/9（実測PO=${(getServerActualPo() * 100).toFixed(1)}%）`);
   const pC = generatePokerHand(), bC = generatePokerHand();
   game.baccarat = { playerCards: pC, bankerCards: bC, playerHand: evaluatePokerHand(pC), bankerHand: evaluatePokerHand(bC), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" };
   updateBaccaratWinner(); game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
