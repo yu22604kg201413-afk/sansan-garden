@@ -5670,12 +5670,21 @@
       const isMeEligible = (me.jpSteps || 0) >= 5, jpcDisplayJp = isMeEligible ? (me.jpValue || 0) : 0;
       const entries = Array.isArray(jp.innerEntries) ? jp.innerEntries : [];
       const jpMult = Math.max(1, Math.floor(Number(jp.jpMult) || 1));
+      const winMult = Math.max(1, Math.floor(Number(jp.winnerJpMult || jpMult) || 1));
+      const myStObj = (jp.stations || []).find((s) => Number(s.num) === Number(me.stationNo));
+      const myHits = myStObj ? Math.max(0, Number(myStObj.count) || 0) : 0;
+
       setRollTarget("jpc_disp_jp", jpcDisplayJp, 0);
+      setRollTarget("jpc_odds_0", 0, 0);
+      setRollTarget("jpc_odds_1", Math.floor(jpcDisplayJp * 0.1), 0);
+      setRollTarget("jpc_odds_2", Math.floor(jpcDisplayJp * 0.2), 0);
+      setRollTarget("jpc_odds_3", Math.floor(jpcDisplayJp * 0.4), 0);
+      setRollTarget("jpc_odds_jp", Math.floor(jpcDisplayJp * (isResult ? winMult : jpMult)), 0);
       if (mr && mr.won) setRollTarget("jpc_mini_win", mr.win, 0);
 
       const stageTitle = isInnerStage ? "JACKPOT CHANCE" : "WONDERFUL CHALLENGE";
       const rightTag = isResult
-        ? (isMyJpWin ? `WIN ×${jp.winnerJpMult || jpMult}!` : `決着 ×${jp.winnerJpMult || jpMult}`)
+        ? (isMyJpWin ? `WIN ×${winMult}!` : `決着 ×${winMult}`)
         : jp.isLastBall ? "🔥 LAST BALL (3HIT)"
         : isInnerStage ? `1球勝負 · ×${jpMult}`
         : `進出 ${entries.length}/6`;
@@ -5687,22 +5696,62 @@
         return `<div class="jpc-slot-pill">${i === 5 ? "LAST" : `枠${i + 1}`}</div>`;
       }).join("")}<div class="jpc-slot-pill jpup ${jpMult > 1 ? "boosted" : ""} num-3d">UP ×${jpMult}</div></div>`;
 
-      const ruleText = isInnerStage
-        ? `内周1球勝負！当選STがJP×${jpMult}獲得（JP UP入賞で+100%＆再抽選）／未当選はWC配当お持ち帰り`
-        : jp.isLastBall
-          ? `🔥 ラスト1球は3HIT扱い！どのステーションに入っても進出確定（6枠完成でJACKPOT CHANCEへ）`
-          : `3HITで進出（以降1HITごとに枠追加）｜0HIT:0倍 / 1HIT:0.1倍 / 2HIT:0.2倍 / 3HIT~:0.4倍`;
+      const stListHtml = (jp.stations || []).map((s) => {
+        const entryCnt = Number(s.entryCount) || 0;
+        const isMine = Number(s.num) === Number(me.stationNo) && s.seated;
+        const isMyMini = mb && Number(mb.station) === Number(s.num);
+        const cls = [
+          s.num === jp.winnerStation ? "winner" : entryCnt > 0 ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "",
+          isMine ? "is-mine" : "",
+        ].filter(Boolean).join(" ");
+        const hitStr = s.count >= 3 ? `🔥${s.count}HIT` : `${"★".repeat(s.count)}${"☆".repeat(3 - s.count)}`;
+        const nameText = !s.seated ? "未着席" : `${escapeHtml(s.ownerName)}${!s.eligible ? " (未)" : ""}`;
+        const slotTag = entryCnt > 0 ? `<span class="jpc-st-slot-tag num-3d">${entryCnt}枠</span>` : "";
+        return `
+          <div class="jpc-st-row ${cls}" data-action="selectMiniSt" data-val="${s.num}">
+            <span class="jpc-st-num num-3d">ST.${s.num}${isMyMini ? "◆" : ""}</span>
+            <span class="jpc-st-name ${!s.seated || !s.eligible ? "dim" : ""}">${nameText}</span>
+            <span class="jpc-st-meta">${slotTag}<span>${hitStr}</span></span>
+          </div>
+        `;
+      }).join("");
+
+      const activeTier = !isMeEligible ? "" : (isResult && isMyJpWin) ? "jp" : myHits >= 3 ? "3" : myHits === 2 ? "2" : myHits === 1 ? "1" : "0";
+      const oddsRows = [
+        { key: "0",  lbl: "0HIT",    sub: "×0.0",                           roll: "jpc_odds_0",  isJp: false },
+        { key: "1",  lbl: "1HIT",    sub: "JP ×0.1",                        roll: "jpc_odds_1",  isJp: false },
+        { key: "2",  lbl: "2HIT",    sub: "JP ×0.2",                        roll: "jpc_odds_2",  isJp: false },
+        { key: "3",  lbl: "3HIT以上", sub: "JP ×0.4",                        roll: "jpc_odds_3",  isJp: false },
+        { key: "jp", lbl: "JACKPOT", sub: `JP ×${isResult ? winMult : jpMult}`, roll: "jpc_odds_jp", isJp: true  },
+      ];
+      const oddsPanelHtml = `
+        <div class="jpc-odds-wrap ${isMeEligible ? "" : "is-locked"}">
+          <div class="jpc-odds-head font-casino">ODDS LIST</div>
+          <div class="jpc-odds-list">
+            ${oddsRows.map((row) => `
+              <div class="jpc-odds-row ${row.isJp ? "is-jp" : ""} ${activeTier === row.key ? "current" : ""}">
+                <div class="jpc-odds-lbl">
+                  <span class="${row.isJp ? "font-casino" : ""}">${row.lbl}</span>
+                  <span class="jpc-odds-sub num-3d">${row.sub}</span>
+                </div>
+                <span class="jpc-odds-val num-3d"><span data-roll="${row.roll}"></span></span>
+              </div>
+            `).join("")}
+          </div>
+          ${isMeEligible ? "" : `<div class="jpc-not-entry-overlay"><div class="jpc-not-entry-box">JP STEPが5個未満のため、<br>未エントリーです</div></div>`}
+        </div>
+      `;
 
       const myResultNote = isResult && myPayoutInfo
         ? (myPayoutInfo.isWinner
-            ? `👑 JP当選 +${Number(myPayoutInfo.prize || 0).toLocaleString()}（×${myPayoutInfo.jpMult || jpMult}）`
+            ? `👑 JP当選 +${Number(myPayoutInfo.prize || 0).toLocaleString()}（×${myPayoutInfo.jpMult || winMult}）`
             : myPayoutInfo.prize > 0
               ? `WCお持ち帰り +${Number(myPayoutInfo.prize || 0).toLocaleString()}（${myPayoutInfo.count}HIT）`
               : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選`)
-        : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選（×${jp.winnerJpMult || jpMult}）`;
+        : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選（×${winMult}）`;
 
       const bottomHtml = isPrep ? `
-        ${mb ? `<div class="mini-status-box" style="margin-bottom:5px;">ミニJP予想 ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
+        ${mb ? `<div class="mini-status-box" style="margin-bottom:4px;padding:4px 8px;font-size:0.78rem;">ミニJP予想 ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
         <div class="bet-bar-new"><div class="bet-cur-badge num-3d">ST.${selectedMiniStation} <span>${curMiniBet.toLocaleString()}</span></div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="10" ${atMiniMax ? "disabled" : ""}>+10</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="100" ${atMiniMax ? "disabled" : ""}>+100</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="1000" ${atMiniMax ? "disabled" : ""}>+1000</button><button class="cancel-btn" data-action="cancelMiniBet" ${mb ? "" : "disabled"}>取消</button></div></div>
       ` : isResult ? `<div class="mini-status-box">${myResultNote}${mr && mr.won ? ` ／ MINI +<span class="num-3d" data-roll="jpc_mini_win"></span>` : ""}</div>`
         : `<div class="mini-status-box">${isInnerStage ? `👑 JACKPOT CHANCE 抽選中（JP ×${jpMult}）` : jp.isLastBall ? "🔥 ラスト1球（3HIT扱い・進出確定！）" : `🌟 WONDERFUL CHALLENGE 抽選中（${entries.length}/6枠）`}</div>`;
@@ -5710,21 +5759,10 @@
       return `
         <div class="pane-head"><span class="font-casino">${stageTitle} · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${rightTag}</span></div>
         ${slotsBarHtml}
-        <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:3px 10px;margin-bottom:5px;text-align:center;font-size:0.72rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">${ruleText}</span></div>
-        <div class="jpc-grid">${jp.stations.map((s) => {
-          const entryCnt = Number(s.entryCount) || 0;
-          const cls = s.num === jp.winnerStation ? "winner" : entryCnt > 0 ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "";
-          const isMine = s.num === me.stationNo && s.seated, isMyMini = mb && Number(mb.station) === s.num;
-          const wcRate = Number(s.wcRate || 0);
-          const statusLine = !s.seated
-            ? `<div style="font-size:0.68rem;color:var(--muted);">未着席</div>`
-            : isMine
-              ? `<div style="font-size:0.72rem;color:${s.eligible ? "var(--neon)" : "#ffb8a8"};font-weight:900;">${s.eligible ? (wcRate > 0 ? `保証 ${Math.floor(jpcDisplayJp * wcRate).toLocaleString()}` : `JP ${jpcDisplayJp.toLocaleString()}`) : "STEP<5"}</div>`
-              : `<div style="font-size:0.68rem;color:${s.eligible ? "var(--neon)" : "var(--muted)"};">${s.eligible ? (wcRate > 0 ? `×${wcRate.toFixed(1)}` : "ENTRY") : "STEP<5"}</div>`;
-          const hitStars = s.count >= 3 ? `🔥${s.count}HIT` : `${"★".repeat(s.count)}${"☆".repeat(3 - s.count)}`;
-          const slotBadge = entryCnt > 0 ? ` <span style="color:#fff3b0;font-size:0.68rem;">[${entryCnt}枠]</span>` : "";
-          return `<div class="jpc-st ${cls}" data-action="selectMiniSt" data-val="${s.num}"><div class="num-3d" style="font-size:0.92rem;font-weight:900;color:var(--accent);">ST.${s.num}${isMyMini ? " ◆" : ""}${slotBadge}</div><div style="font-size:0.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.ownerName)}</div>${statusLine}<div style="font-size:0.84rem;color:#ffe066;font-weight:900;">${hitStars}</div></div>`;
-        }).join("")}</div>
+        <div class="jpc-split-body">
+          <div class="jpc-st-list">${stListHtml}</div>
+          ${oddsPanelHtml}
+        </div>
         ${bottomHtml}
       `;
     }
