@@ -3006,6 +3006,25 @@ function resolveOuterHit(idx) {
       else { sendSfx("guard"); game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; }
       return;
     }
+    if (devOutDisabled) {
+      game.history.push("🛡️");
+      sendSfx("guard");
+      game.statusMessage = "OUT無効中（ガード）";
+      if (game.ballCount >= MAX_BALLS) {
+        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.isPerfectRound = true;
+        game.phase = "PERFECT_HOLD";
+        game.countdown = PERFECT_HOLD_SEC;
+        sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200);
+        sendSfx("special");
+      } else {
+        game.nextAction = "outer";
+        game.phase = "LAUNCH_PAUSE";
+        game.countdown = LAUNCH_PAUSE_SEC;
+      }
+      scheduleSaveAll();
+      return;
+    }
     if (game.ballCount <= 10 && !game.revivalUsed) {
       game.history.push("🍂");
       game.pendingEndText = `第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`;
