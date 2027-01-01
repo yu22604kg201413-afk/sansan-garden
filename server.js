@@ -3909,18 +3909,19 @@ function stepWcBurstBalls(dt) {
     }
   }
 
-  if ((game.jpc.wcLaunchedCount || 0) >= WC_BURST_COUNT && wcBalls.length === 0) {
+  if ((game.jpc.wcLaunchedCount || 0) >= burstLimit && wcBalls.length === 0) {
     game.jpc.wcMultiActive = false;
+    game.jpc.wcRound = (Number(game.jpc.wcRound) || 1) + 1;
     if ((game.jpc.innerEntries || []).length >= JPC_MAX_ENTRIES - 1) {
       game.jpc.isLastBall = true;
-      sendBanner("LAST BALL!!", "最後の1球は3HIT扱い！どのSTでも進出確定！", "jpc", 3200);
+      sendBanner("LAST BALL!!", "最後の1球は3HIT扱い・進出確定！", "jpc", 3200);
       game.nextAction = "jpc_outer";
       game.phase = "OUTER_DELAY";
       game.countdown = 3.5;
     } else {
       game.nextAction = "jpc_outer";
-      game.phase = "LAUNCH_PAUSE";
-      game.countdown = LAUNCH_PAUSE_SEC;
+      game.phase = "OUTER_DELAY";
+      game.countdown = 2.0;
     }
     scheduleSaveAll();
   }
