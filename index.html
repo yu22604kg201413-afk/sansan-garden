@@ -6895,6 +6895,7 @@
       document.querySelectorAll("#menuModal .menu-view").forEach((v) => {
         v.classList.toggle("active", v.dataset.menuView === viewName);
       });
+      if (viewName === "mixer") { syncMixerInputs(); if (serverState) updateUI(); }
       if (viewName === "inbox" || viewName === "items") renderInboxAndItems();
       if (viewName === "mission" || viewName === "profile" || viewName === "items" || viewName === "home") renderLevelAndMissions();
       syncRollDomValues();
