@@ -5197,33 +5197,9 @@
         // バルーン：ステージ変化は即反映、次層レベルアップは3秒遅延させてから上昇演出
         if (msg.balloon) {
           const b = msg.balloon;
-          const ba = b.modeA;
-          if (ba) {
-            if (msg.phase === "BETTING") {
-              lastBalloonASlotSeq = ba.slotSeq || 0;
-              lastBalloonAClearSeq = ba.clearSeq || 0;
-              lastBalloonAOddsSeq = ba.oddsUpSeq || 0;
-              balloonASlotPhase = "idle"; balloonASlotData = null; balloonASlotQueue = [];
-              clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
-            } else {
-              if (ba.slotSeq > lastBalloonASlotSeq && ba.lastSlot) {
-                lastBalloonASlotSeq = ba.slotSeq;
-                balloonASlotQueue.push({ ...ba.lastSlot });
-                playNextBalloonASlot();
-              }
-              if (ba.clearSeq > lastBalloonAClearSeq) {
-                lastBalloonAClearSeq = ba.clearSeq;
-                showClearAAnim = true;
-                clearTimeout(clearAAnimTimer);
-                clearAAnimTimer = setTimeout(() => { showClearAAnim = false; lastPaneHtml = ""; updateGamePane(); }, 1650);
-              }
-              if (ba.oddsUpSeq > lastBalloonAOddsSeq) {
-                lastBalloonAOddsSeq = ba.oddsUpSeq;
-                balloonAOddsUpCol = ba.lastOddsUpCol;
-                clearTimeout(balloonAOddsUpTimer);
-                balloonAOddsUpTimer = setTimeout(() => { balloonAOddsUpCol = -1; lastPaneHtml = ""; updateGamePane(); }, 1400);
-              }
-            }
+          if (msg.phase === "BETTING") {
+            balloonASlotPhase = "idle"; balloonASlotData = null; balloonASlotQueue = [];
+            clearTimeout(balloonASlotSpinTimer); clearTimeout(balloonASlotClearTimer);
           }
           if (msg.phase === "BETTING" || b.stage !== lastBalloonStage || !displayedNextLayer) {
             clearTimeout(lvUpDelayTimer); clearTimeout(lvBoostTimer); clearTimeout(lvUpTimer);
