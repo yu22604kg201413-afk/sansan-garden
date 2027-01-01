@@ -2259,8 +2259,8 @@ function lockBetsForRoundStart() {
 }
 function onPocketLanded(isOuter, idx) {
   game.phase = "COLLECTING"; game.pendingHit = { isOuter, idx }; ball.lockAge = 0; sendSfx("pocket_lock");
-  if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "🔥 リバイバル【成功】ポケットに入賞！" : "🍂 リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `🌟 JPC【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！` : game.outerMode === "sansan" ? (key === "special" ? `第 ${game.ballCount} 球：🌈 SANSAN継続抽選ポケットに入賞！` : `第 ${game.ballCount} 球：🌻 2色スートに入賞！`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).emoji}${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
-  else { const res = getCurrentInnerPockets()[idx]; game.statusMessage = `${game.innerMode === "jpc" ? "👑 JPC内周" : game.innerMode === "sansan_continue" ? "🌻 SANSAN継続" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${res.emoji}】に入賞！`; }
+  if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "🔥 リバイバル【成功】ポケットに入賞！" : "🍂 リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `🌟 WONDERFUL CHALLENGE【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！${game.jpc.isLastBall ? "（ラスト1球・3HIT扱い！）" : ""}` : game.outerMode === "sansan" ? (key === "special" ? `第 ${game.ballCount} 球：🌈 SANSAN継続抽選ポケットに入賞！` : `第 ${game.ballCount} 球：🌻 2色スートに入賞！`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).emoji}${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
+  else { const res = getCurrentInnerPockets()[idx]; game.statusMessage = `${game.innerMode === "jpc" ? "👑 JACKPOT CHANCE" : game.innerMode === "sansan_continue" ? "🌻 SANSAN継続" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${res.emoji}】に入賞！`; }
 }
 function onBallCollected() { ball.active = false; ball.lockedIndex = null; collectFlash = 0.35; sendSfx("collect"); const hit = game.pendingHit; game.pendingHit = null; if (!hit) return; if (hit.isOuter) resolveOuterHit(hit.idx); else resolveInnerHit(hit.idx); }
 function launchOuterBall(mode = "normal") {
@@ -2273,7 +2273,13 @@ function launchOuterBall(mode = "normal") {
     if (game.ballCount === STEP_TARGETS.baccaratDrawStockBall) { for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "draw") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏DRAW 31球到達"); syncAllPlayers(); scheduleSaveAll(); }
     game.phase = "ROLLING_OUTER";
   } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
-  else if (mode === "jpc") { game.outerMode = "jpc"; game.phase = "ROLLING_JPC_OUTER"; game.statusMessage = "🌟 JPC外周抽選！"; }
+  else if (mode === "jpc") {
+    game.outerMode = "jpc"; game.phase = "ROLLING_JPC_OUTER";
+    const curFilled = (game.jpc.innerEntries || []).length;
+    game.statusMessage = game.jpc.isLastBall
+      ? "🔥 WONDERFUL CHALLENGE ラスト1球！（3球入賞扱い・進出確定の大チャンス！）"
+      : `🌟 WONDERFUL CHALLENGE 抽選中…（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
+  }
   ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null; ball.stickDuration = pickBallStickDuration();
   const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.7 ? -1 : 1, speed = 11.4 + Math.random() * 2.6;
   ball.x = CX + Math.cos(a0) * 211; ball.y = CY + Math.sin(a0) * 211;
@@ -2288,16 +2294,24 @@ function launchInnerBall(kind) {
   if (kind === "special") { game.spRevealed = true; game.spTeasing = false; game.phase = "ROLLING_SPECIAL"; }
   else if (kind === "sansan_inner") { game.innerMode = "sansan_continue"; game.phase = "ROLLING_SANSAN_INNER"; }
   else if (kind === "revival") game.phase = "ROLLING_REVIVAL_INNER";
-  else if (kind === "jpc") { game.innerMode = "jpc"; game.phase = "ROLLING_JPC_INNER"; }
+  else if (kind === "jpc") {
+    game.innerMode = "jpc"; game.phase = "ROLLING_JPC_INNER";
+    game.statusMessage = `👑 JACKPOT CHANCE 1球勝負！（当選時JP配当 ×${game.jpc.jpMult || 1}）`;
+  }
   sendSfx("launch");
 }
 function startJpcPrep() {
   ["jpc_start", "jpc_outer", "jpc_inner", "jpc_win"].forEach((s) => sceneStartedAtMap.delete(s));
-  game.jpc.active = true; game.jpc.challengerNum = null; game.jpc.winnerStation = null; game.jpc.winnerName = ""; game.jpc.winnerJpMult = 1; game.jpc.miniBets.clear(); game.jpc.miniWinners = [];
+  game.jpc.active = true;
+  game.jpc.innerEntries = [];
+  game.jpc.isLastBall = false;
+  game.jpc.jpMult = 1;
+  game.jpc.stationPayouts = {};
+  game.jpc.challengerNum = null; game.jpc.winnerStation = null; game.jpc.winnerName = ""; game.jpc.winnerJpMult = 1; game.jpc.miniBets.clear(); game.jpc.miniWinners = [];
   const seatedMap = new Map();
   for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId) continue; const p = players.get(c.playerId); if (p && p.stationNo && !seatedMap.has(p.stationNo)) { seatedMap.set(p.stationNo, p); if (p.jpSteps >= JPC_ENTRY_STEPS) { p.jpcEnteredThisRound = true; ensurePlayerStats(p).jpcEntries += 1; } } }
   const stations = []; for (let i = 1; i <= 10; i++) { const p = seatedMap.get(i) || null, eligible = Boolean(p && p.jpSteps >= JPC_ENTRY_STEPS); stations.push({ num: i, ownerId: eligible ? p.id : null, ownerName: p ? p.name : "未着席", seated: Boolean(p), eligible, count: 0 }); }
-  game.jpc.stations = stations; game.outerMode = "jpc"; game.innerMode = "jpc"; game.phase = "JPC_PREP"; game.countdown = JPC_PREP_SEC; game.statusMessage = "🌟 JACKPOT CHANCE 開幕！"; syncAllPlayers();
+  game.jpc.stations = stations; game.outerMode = "jpc"; game.innerMode = "jpc"; game.phase = "JPC_PREP"; game.countdown = JPC_PREP_SEC; game.statusMessage = "🌟 WONDERFUL CHALLENGE 開幕！3HITでJACKPOT CHANCE進出！"; syncAllPlayers();
 }
 function resumeMainRoundAfterJpc() {
   game.jpc.active = false; if (game.sansanActive) { game.outerMode = "sansan"; game.innerMode = "sansan_continue"; } else { game.outerMode = "normal"; game.innerMode = "special"; }
