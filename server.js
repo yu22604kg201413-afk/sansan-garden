@@ -2130,7 +2130,10 @@ function pickRandomPattern(exclude = -1) { const c = OUTER_PATTERNS.map((_, i) =
 function getCurrentOuterPockets() { if (game.outerMode === "revival") return REVIVAL_OUTER_POCKETS; if (game.outerMode === "jpc") return JPC_OUTER_POCKETS; if (game.outerMode === "sansan" && game.sansanOuterPockets.length === 20) return game.sansanOuterPockets; return OUTER_PATTERNS[game.patternIndex].pockets; }
 function getCurrentInnerPockets() {
   if (game.innerMode === "revival_continue") return REVIVAL_CONTINUE_PATTERNS[game.revivalContPatternIdx];
-  if (game.innerMode === "revival_return") return REVIVAL_RETURN_PATTERNS[game.revivalRetPatternIdx];
+  poLevel: 5,
+  bingoFreeCounts: new Map(),
+  balloonACards: new Map(),
+  bingoCards: new Map(),
   if (game.innerMode === "jpc") return buildJpcInnerPockets(game.jpc);
   if (game.innerMode === "sansan_continue") return SANSAN_INNER_POCKETS;
   return [...TWO_SUIT_PAIRS, SP_VARIANTS[game.spRevealed ? game.spVariant : "hidden"] || SP_VARIANTS.hidden];
