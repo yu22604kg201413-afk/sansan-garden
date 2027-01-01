@@ -6458,8 +6458,11 @@
         outStEl.textContent = st.devOutDisabled ? "無効中（ガード）" : "有効";
         outStEl.style.color = st.devOutDisabled ? "#58f0b8" : "#ffe07d";
       }
+      updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
+      if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
+    }
 
-      // イベント
+    // イベント
     document.getElementById("gameTabs").addEventListener("click", (e) => {
       const btn = e.target.closest(".tab-btn"); if (!btn || btn.classList.contains("hidden")) return;
       activeTab = btn.dataset.tab;
