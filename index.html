@@ -705,15 +705,209 @@
     .jpc-st.challenger { border-color: #ffd46b; background: #4a3519; }
     .jpc-st.winner { border-color: var(--neon); background: #144032; }
     .mini-status-box { background: #201a38; border: 1.5px solid #7b61ff; border-radius: 10px; padding: 8px 12px; text-align: center; font-size: 0.92rem; font-weight: 900; }
-    .jpc-slots-bar { flex: 0 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 5px; }
+    .jpc-slots-bar { flex: 0 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
     .jpc-slot-pill { background: rgba(18, 14, 38, 0.92); border: 1.5px solid rgba(139, 92, 246, 0.45); border-radius: 8px; padding: 3px 2px; text-align: center; font-size: 0.72rem; font-weight: 900; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .jpc-slot-pill.filled { border-color: #ffe066; background: linear-gradient(180deg, rgba(84, 52, 16, 0.95), rgba(38, 22, 6, 0.96)); color: #fff6cc; }
     .jpc-slot-pill.last-ready { border-color: #ff7675; background: linear-gradient(180deg, #7f1d1d, #450a0a); color: #fff3b0; animation: stepReadyGlow 1s ease-in-out infinite alternate; }
     .jpc-slot-pill.jpup { border-color: #f59e0b; background: linear-gradient(180deg, #78350f, #451a03); color: #fde047; }
     .jpc-slot-pill.jpup.boosted { animation: stepReadyGlow 1.1s ease-in-out infinite alternate; }
+
+    /* JPC画面：どの画面比率でも 左半分＝縦1列10段ST ／ 右半分＝下から5段ODDSリスト */
+    .jpc-split-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 7px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .jpc-st-list {
+      height: 100%;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: repeat(10, minmax(0, 1fr));
+      gap: 2px;
+      overflow: hidden;
+    }
+    .jpc-st-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 5px;
+      min-height: 0;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: rgba(25, 20, 48, 0.92);
+      border: 1.5px solid #584a8c;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .jpc-st-row.is-mine { border-color: rgba(57, 217, 163, 0.78); }
+    .jpc-st-row.selected,
+    .jpc-st-row.reach { animation: breatheGlow 1.6s ease-in-out infinite alternate; }
+    .jpc-st-row.challenger { border-color: #ffd46b; background: rgba(74, 53, 25, 0.95); }
+    .jpc-st-row.winner { border-color: var(--neon); background: rgba(20, 64, 50, 0.96); }
+    .jpc-st-num {
+      font-size: clamp(0.62rem, 1.8dvh, 0.86rem);
+      font-weight: 900;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .jpc-st-name {
+      min-width: 0;
+      font-size: clamp(0.58rem, 1.65dvh, 0.8rem);
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .jpc-st-name.dim { color: var(--muted); }
+    .jpc-st-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: clamp(0.58rem, 1.65dvh, 0.8rem);
+      font-weight: 900;
+      color: #ffe066;
+    }
+    .jpc-st-slot-tag {
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(255, 224, 102, 0.2);
+      border: 1px solid rgba(255, 224, 102, 0.65);
+      color: #fff3b0;
+      font-size: clamp(0.52rem, 1.4dvh, 0.68rem);
+    }
+    .jpc-odds-wrap {
+      position: relative;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      border: 1.5px solid rgba(216, 178, 94, 0.42);
+      background: rgba(13, 12, 30, 0.94);
+      padding: 6px;
+      overflow: hidden;
+    }
+    .jpc-odds-head {
+      flex: 0 0 auto;
+      text-align: center;
+      font-size: clamp(0.62rem, 1.7dvh, 0.82rem);
+      font-weight: 900;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+    .jpc-odds-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 5px;
+      transition: filter 0.25s ease, opacity 0.25s ease;
+    }
+    .jpc-odds-wrap.is-locked .jpc-odds-list,
+    .jpc-odds-wrap.is-locked .jpc-odds-head {
+      filter: brightness(0.24) saturate(0.35);
+      opacity: 0.72;
+      pointer-events: none;
+    }
+    .jpc-odds-row {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(216, 178, 94, 0.26);
+      overflow: hidden;
+    }
+    .jpc-odds-row.current {
+      background: rgba(57, 217, 163, 0.18);
+      border-color: var(--neon);
+      box-shadow: inset 0 0 12px rgba(57, 217, 163, 0.3);
+    }
+    .jpc-odds-row.is-jp {
+      flex: 1.38 1 0;
+      background: linear-gradient(135deg, rgba(114, 44, 164, 0.94), rgba(168, 108, 18, 0.94) 58%, rgba(74, 24, 114, 0.96));
+      border: 2px solid #ffe066;
+      box-shadow: 0 0 18px rgba(255, 224, 102, 0.55), inset 0 0 14px rgba(255, 243, 176, 0.28);
+      animation: stepReadyGlow 1.5s ease-in-out infinite alternate;
+    }
+    .jpc-odds-lbl {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      font-size: clamp(0.66rem, 1.9dvh, 0.94rem);
+      font-weight: 900;
+      color: #e6f2ef;
+      line-height: 1.1;
+    }
+    .jpc-odds-sub {
+      font-size: clamp(0.5rem, 1.3dvh, 0.66rem);
+      color: #b7d2ce;
+      font-weight: 800;
+    }
+    .jpc-odds-row.is-jp .jpc-odds-lbl {
+      font-size: clamp(0.82rem, 2.5dvh, 1.18rem);
+      color: #fffbe6;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    }
+    .jpc-odds-row.is-jp .jpc-odds-sub { color: #ffe89e; }
+    .jpc-odds-val {
+      font-size: clamp(0.8rem, 2.4dvh, 1.24rem);
+      font-weight: 900;
+      color: var(--neon);
+      white-space: nowrap;
+    }
+    .jpc-odds-row.is-jp .jpc-odds-val {
+      font-size: clamp(1rem, 3.2dvh, 1.6rem);
+      color: #fff3b0;
+      text-shadow: 0 0 12px rgba(255, 224, 102, 0.9);
+    }
+    .jpc-not-entry-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      background: rgba(4, 6, 14, 0.56);
+    }
+    .jpc-not-entry-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 142, 136, 0.85);
+      background: rgba(24, 10, 18, 0.9);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.85);
+      font-size: clamp(0.84rem, 2.5dvh, 1.22rem);
+      font-weight: 900;
+      line-height: 1.45;
+      color: #ffe4e6;
+    }
     @media (max-width: 640px), (orientation: landscape) and (max-height: 520px) {
-      .jpc-slots-bar { gap: 2px; margin-bottom: 3px; }
+      .jpc-slots-bar { gap: 2px; margin-bottom: 2px; }
       .jpc-slot-pill { font-size: 0.56rem; padding: 2px 1px; border-radius: 6px; }
+      .jpc-split-body { gap: 4px; margin-bottom: 2px; }
+      .jpc-st-list { gap: 1.5px; }
+      .jpc-st-row { padding: 0 4px; gap: 3px; border-radius: 5px; border-width: 1px; }
+      .jpc-odds-wrap { padding: 4px; border-radius: 9px; }
+      .jpc-odds-head { margin-bottom: 2px; }
+      .jpc-odds-list { gap: 3px; }
+      .jpc-odds-row { padding: 0 6px; border-radius: 7px; }
+      .jpc-not-entry-box { padding: 8px 10px; font-size: clamp(0.72rem, 2.4dvh, 0.96rem); }
     }
 
     
