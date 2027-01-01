@@ -68,7 +68,7 @@
   let outerDimMesh = null, outerDimMat = null, outerDimLevel = 0;
   let innerFlowMeshA = null, innerFlowMeshB = null, innerFlowMatA = null, innerFlowMatB = null;
   let ledMeshes = [], outerPockets = [], innerPockets = [];
-  let ballMesh = null, ballContactShadow = null, trailMeshes = [], rimRingMeshes = [];
+  let ballMesh = null, ballContactShadow = null, ballUnits = [], trailMeshes = [], rimRingMeshes = [];
   const texCache = new Map();
 
   let currentW = 0, currentH = 0, curCamDist = 16.5, curCamX = 0, shakePower = 0, lastHitKey = "";
@@ -77,20 +77,21 @@
   // GC負荷防止の再利用カラー
   let tmpColA = null, tmpColB = null, tmpColCurA = null, tmpColCurB = null, tmpColWhite = null;
 
-  function makeDiscTexture(sig, drawFn, noGloss = false) {
+  function makeDiscTexture(sig, drawFn, noGloss = false, size = 128) {
     if (texCache.has(sig)) return texCache.get(sig);
     const c = document.createElement("canvas");
-    c.width = 128; c.height = 128;
+    c.width = size; c.height = size;
     const g = c.getContext("2d");
-    g.clearRect(0, 0, 128, 128);
-    drawFn(g, 128);
+    g.clearRect(0, 0, size, size);
+    drawFn(g, size);
     if (!noGloss) {
-      const gloss = g.createRadialGradient(42, 34, 3, 64, 64, 66);
+      const s = size / 128;
+      const gloss = g.createRadialGradient(42 * s, 34 * s, 3 * s, 64 * s, 64 * s, 66 * s);
       gloss.addColorStop(0, "rgba(255,255,255,0.52)");
       gloss.addColorStop(0.36, "rgba(255,255,255,0.10)");
       gloss.addColorStop(1, "rgba(0,0,0,0.26)");
       g.fillStyle = gloss;
-      g.fillRect(0, 0, 128, 128);
+      g.fillRect(0, 0, size, size);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -100,6 +101,103 @@
   }
 
   function getPocketTexture(spec) {
+    // WONDERFUL CHALLENGE 外周3HIT以上：白ベース＋黒特大数字（discMat.colorのHSL乗算で滑らかレインボー）
+    if (spec.kind === "jpc_rainbow") {
+      const label = String(spec.label || "");
+      return makeDiscTexture(`jpc_rb:${label}`, (g, S) => {
+        g.fillStyle = "#ffffff";
+        g.fillRect(0, 0, S, S);
+        const rad = g.createRadialGradient(S / 2, S / 2, S * 0.14, S / 2, S / 2, S * 0.54);
+        rad.addColorStop(0, "rgba(255,255,255,0.18)");
+        rad.addColorStop(0.75, "rgba(255,255,255,0.0)");
+        rad.addColorStop(1, "rgba(0,0,0,0.22)");
+        g.fillStyle = rad; g.fillRect(0, 0, S, S);
+
+        g.strokeStyle = "rgba(255,255,255,0.95)";
+        g.lineWidth = 8;
+        g.beginPath(); g.arc(S / 2, S / 2, S * 0.44, 0, Math.PI * 2); g.stroke();
+
+        g.textAlign = "center"; g.textBaseline = "middle";
+        const px = label.length >= 2 ? 124 : 148;
+        g.font = `900 ${px}px "Arial Black","Segoe UI",sans-serif`;
+        g.lineJoin = "round";
+        g.lineWidth = 22;
+        g.strokeStyle = "#ffffff";
+        g.strokeText(label, S / 2, S * 0.54);
+        g.fillStyle = "#080a0f";
+        g.fillText(label, S / 2, S * 0.54);
+      }, false, 256);
+    }
+
+    // JACKPOT CHANCE 内周：ST番号特大表示（256px高精細）
+    if (spec.kind === "jpc_st") {
+      const label = String(spec.label || "");
+      const bg = spec.bg || "#2980b9";
+      return makeDiscTexture(`jpc_st:${bg}:${label}`, (g, S) => {
+        g.fillStyle = bg; g.fillRect(0, 0, S, S);
+        const vig = g.createRadialGradient(S / 2, S / 2, S * 0.12, S / 2, S / 2, S * 0.54);
+        vig.addColorStop(0, "rgba(0,0,0,0.18)");
+        vig.addColorStop(0.68, "rgba(0,0,0,0.34)");
+        vig.addColorStop(1, "rgba(0,0,0,0.62)");
+        g.fillStyle = vig; g.fillRect(0, 0, S, S);
+
+        g.strokeStyle = "rgba(255,255,255,0.9)";
+        g.lineWidth = 8;
+        g.beginPath(); g.arc(S / 2, S / 2, S * 0.45, 0, Math.PI * 2); g.stroke();
+
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineJoin = "round";
+
+        g.font = '900 38px "Arial Black","Segoe UI",sans-serif';
+        g.lineWidth = 9;
+        g.strokeStyle = "#05070a";
+        g.strokeText("ST", S / 2, S * 0.22);
+        g.fillStyle = "#fff3b0";
+        g.fillText("ST", S / 2, S * 0.22);
+
+        const numPx = label.length >= 2 ? 116 : 138;
+        g.font = `900 ${numPx}px "Arial Black","Segoe UI",sans-serif`;
+        g.lineWidth = 22;
+        g.strokeStyle = "#05070a";
+        g.strokeText(label, S / 2, S * 0.62);
+        g.fillStyle = "#ffffff";
+        g.fillText(label, S / 2, S * 0.62);
+      }, true, 256);
+    }
+
+    // JACKPOT CHANCE 内周：JP UP専用表示
+    if (spec.kind === "jpc_up") {
+      const mult = Math.max(2, Number(spec.mult) || 2);
+      return makeDiscTexture(`jpc_up:${mult}`, (g, S) => {
+        const bg = g.createRadialGradient(S / 2, S / 2, S * 0.06, S / 2, S / 2, S * 0.54);
+        bg.addColorStop(0, "#fbbf24");
+        bg.addColorStop(0.65, "#d97706");
+        bg.addColorStop(1, "#78350f");
+        g.fillStyle = bg; g.fillRect(0, 0, S, S);
+
+        g.strokeStyle = "#fef08a";
+        g.lineWidth = 10;
+        g.beginPath(); g.arc(S / 2, S / 2, S * 0.45, 0, Math.PI * 2); g.stroke();
+
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineJoin = "round";
+
+        g.font = '900 42px "Arial Black","Segoe UI",sans-serif';
+        g.lineWidth = 10;
+        g.strokeStyle = "#3b1502";
+        g.strokeText("JP UP", S / 2, S * 0.30);
+        g.fillStyle = "#fffbeb";
+        g.fillText("JP UP", S / 2, S * 0.30);
+
+        g.font = '900 84px "Arial Black","Segoe UI",sans-serif';
+        g.lineWidth = 16;
+        g.strokeStyle = "#3b1502";
+        g.strokeText(`×${mult}`, S / 2, S * 0.67);
+        g.fillStyle = "#fef08a";
+        g.fillText(`×${mult}`, S / 2, S * 0.67);
+      }, true, 256);
+    }
+
     if (spec.kind === "split") {
       const s1 = SUIT_INFO[spec.suits[0]] || SUIT_INFO.sun;
       const s2 = SUIT_INFO[spec.suits[1]] || SUIT_INFO.drop;
@@ -127,7 +225,6 @@
     return makeDiscTexture(sig, (g, S) => {
       if (spec.bg && spec.bg !== "rgba(0,0,0,0)") {
         g.fillStyle = spec.bg; g.fillRect(0, 0, S, S);
-        // 内側ダークビネットで縁と中央のコントラストを強調
         const rad = g.createRadialGradient(S / 2, S / 2, S * 0.08, S / 2, S / 2, S * 0.54);
         rad.addColorStop(0, "rgba(255,255,255,0.14)");
         rad.addColorStop(0.65, "rgba(0,0,0,0.14)");
@@ -135,7 +232,6 @@
         g.fillStyle = rad; g.fillRect(0, 0, S, S);
       }
 
-      // 文字系ポケット（JPC / +50% / +10% / SS / MISS / ×2.0 等）は濃色プレート＋太枠で視認性を確保
       if (isTextPocket && !spec.noGloss) {
         g.fillStyle = "rgba(8, 10, 14, 0.76)";
         g.beginPath(); g.arc(S / 2, S / 2, S * 0.41, 0, Math.PI * 2); g.fill();
@@ -198,7 +294,6 @@
     g.clearRect(0, 0, 512, 512);
     const cx = 256, cy = 256;
 
-    // 1. 円周に沿ってフェードしながら流れる光の帯（アーク）
     const lanes = isOuter
       ? (reverse ? [146, 186, 224] : [136, 174, 212, 240])
       : (reverse ? [92, 168, 228] : [76, 138, 198, 240]);
@@ -224,7 +319,6 @@
       }
     });
 
-    // 2. 盤面を斜めに駆け抜けるスパイラル光線
     const spiralCount = isOuter ? 6 : 5;
     const rMin = isOuter ? 132 : 64;
     const rMax = isOuter ? 248 : 244;
@@ -259,7 +353,6 @@
     const g = c.getContext("2d");
     g.clearRect(0, 0, 256, 256);
 
-    // サブ方眼線
     g.strokeStyle = "rgba(255,255,255,0.24)";
     g.lineWidth = 1.5;
     for (let i = 64; i < 256; i += 64) {
@@ -267,7 +360,6 @@
       g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke();
     }
 
-    // メイン方眼線（柔らかい外光＋シャープな芯）
     g.strokeStyle = "rgba(255,255,255,0.32)";
     g.lineWidth = 8;
     g.strokeRect(0, 0, 256, 256);
@@ -275,7 +367,6 @@
     g.lineWidth = 2.4;
     g.strokeRect(0, 0, 256, 256);
 
-    // 交差点のネオンクロス＆ドット
     const drawCross = (x, y) => {
       const rg = g.createRadialGradient(x, y, 0, x, y, 16);
       rg.addColorStop(0, "rgba(255,255,255,0.95)");
@@ -296,7 +387,6 @@
     return tex;
   }
 
-  // 筐体周囲のネオン床グロウテクスチャ
   function makeNeonFloorGlowTexture() {
     const c = document.createElement("canvas");
     c.width = 256; c.height = 256;
@@ -409,7 +499,6 @@
   }
 
   function buildNeonFloorArena() {
-    // 1. 発光ネオン方眼（状況で色変化＆フラッシュ）
     neonGridMat = new THREE.MeshBasicMaterial({
       map: makeNeonGridTexture(),
       color: 0xff9ec7,
@@ -423,7 +512,6 @@
     neonGridPlane.position.y = -0.74;
     scene.add(neonGridPlane);
 
-    // 2. 筐体周りの床面ネオングロウ
     neonGlowFloorMat = new THREE.MeshBasicMaterial({
       map: makeNeonFloorGlowTexture(),
       color: 0xffb3d9,
@@ -437,7 +525,6 @@
     glowPlane.position.y = -0.76;
     scene.add(glowPlane);
 
-    // 3. 筐体すぐ外の発光ベースリング
     baseNeonRingMat = new THREE.MeshBasicMaterial({
       color: 0xffb3d9,
       transparent: true,
@@ -451,7 +538,6 @@
     baseNeonRing.position.y = -0.72;
     scene.add(baseNeonRing);
 
-    // 4. 回転する2重ネオンアーク（方眼スペースのサイバー装飾）
     innerArcGroup = new THREE.Group();
     innerArcMat = new THREE.MeshBasicMaterial({ color: 0xffb3d9, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const innerArcGeo = new THREE.RingGeometry(7.25, 7.52, 24, 1, 0, Math.PI * 0.22);
@@ -476,7 +562,6 @@
     }
     scene.add(outerArcGroup);
 
-    // 5. 16本の放射ネオンエネルギーライン（回転ウェーブ＆入賞全フラッシュ）
     const rayGeo = new THREE.PlaneGeometry(0.11, 6.2);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -493,7 +578,6 @@
       radialLines.push({ mesh, mat, angle: a });
     }
 
-    // 6. 筐体から広がるパルス波紋リング（2枚）
     const pulseGeo = new THREE.RingGeometry(0.95, 1.0, 64);
     for (let i = 0; i < 2; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -507,7 +591,6 @@
       pulseRings.push({ mesh, mat, phase: i * 0.5 });
     }
 
-    // 7. 筐体周囲のネオンノード＆アップライト（カメラ四隅に映る8基）
     const nodeBaseGeo = new THREE.CylinderGeometry(0.32, 0.44, 0.24, 6);
     const nodeCoreGeo = new THREE.OctahedronGeometry(0.24, 0);
     const nodeBeamGeo = new THREE.ConeGeometry(0.55, 3.6, 12, 1, true);
@@ -532,7 +615,6 @@
       neonNodes.push({ core, coreMat, beamMat, idx: i });
     }
 
-    // 8. 浮遊ネオン光粒子（72粒・軽量Points）
     const count = 72;
     const positions = new Float32Array(count * 3);
     particleMeta = [];
@@ -593,7 +675,6 @@
 
       scene = new THREE.Scene();
       scene.fog = new THREE.FogExp2(0x050b0a, 0.017);
-      // 画角を少し絞り、基本倍率を拡大（48° -> 43°）
       camera = new THREE.PerspectiveCamera(43, 1, 0.2, 160);
 
       buildStudioEnv();
@@ -615,7 +696,6 @@
       cabShadow.rotation.x = -Math.PI / 2; cabShadow.position.y = -0.79;
       scene.add(cabShadow);
 
-      // 周囲の方眼スペースのネオングラフィック構築
       buildNeonFloorArena();
 
       const pillarGeo = new THREE.CylinderGeometry(0.28, 0.36, 13, 12);
@@ -653,6 +733,7 @@
       outerTrackMat = new THREE.MeshPhysicalMaterial({ color: 0x154032, map: trackTex, metalness: 0.38, roughness: 0.32, clearcoat: 0.70, clearcoatRoughness: 0.14, envMapIntensity: 1.45 });
       const outerTrack = new THREE.Mesh(new THREE.RingGeometry(R_MID_WALL - 0.02, R_OUTER_WALL + 0.02, 72, 1), outerTrackMat);
       outerTrack.rotation.x = -Math.PI / 2; outerTrack.receiveShadow = true; scene.add(outerTrack);
+
       outerFlowMatA = new THREE.MeshBasicMaterial({
         map: makeTrackNeonFlowTexture(true, false), color: 0x2ee6a6,
         transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -728,7 +809,6 @@
       );
       innerShutter.rotation.x = -Math.PI / 2; innerShutter.position.y = 0.44; scene.add(innerShutter);
 
-      // 内周抽選中に外周〜背景をゆっくり暗転させるリングシェード
       outerDimMat = new THREE.MeshBasicMaterial({
         color: 0x020406, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false,
       });
@@ -759,17 +839,20 @@
       for (let i = 0; i < 20; i++) { const u = createPocketUnit(R_OUTER_POCKET); scene.add(u.group); outerPockets.push(u); }
       for (let i = 0; i < 8; i++) { const u = createPocketUnit(R_INNER_POCKET); u.group.visible = false; scene.add(u.group); innerPockets.push(u); }
 
-      ballMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(R_BALL, 32, 32),
-        new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, metalness: 0.94, roughness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02, reflectivity: 1.0, envMapIntensity: 2.1 })
-      );
-      ballMesh.castShadow = true; ballMesh.visible = false; scene.add(ballMesh);
-
-      ballContactShadow = new THREE.Mesh(
-        new THREE.CircleGeometry(R_BALL * 1.12, 18),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.50, depthWrite: false })
-      );
-      ballContactShadow.rotation.x = -Math.PI / 2; ballContactShadow.position.y = 0.022; ballContactShadow.visible = false; scene.add(ballContactShadow);
+      const sharedBallGeo = new THREE.SphereGeometry(R_BALL, 28, 28);
+      const sharedBallMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fbff, metalness: 0.94, roughness: 0.05, clearcoat: 1.0, clearcoatRoughness: 0.02, reflectivity: 1.0, envMapIntensity: 2.1 });
+      const sharedShadowGeo = new THREE.CircleGeometry(R_BALL * 1.12, 18);
+      const sharedShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.50, depthWrite: false });
+      ballUnits = [];
+      for (let i = 0; i < 8; i++) {
+        const bm = new THREE.Mesh(sharedBallGeo, sharedBallMat);
+        bm.castShadow = true; bm.visible = false; scene.add(bm);
+        const bs = new THREE.Mesh(sharedShadowGeo, sharedShadowMat);
+        bs.rotation.x = -Math.PI / 2; bs.position.y = 0.022; bs.visible = false; scene.add(bs);
+        ballUnits.push({ mesh: bm, shadow: bs });
+      }
+      ballMesh = ballUnits[0].mesh;
+      ballContactShadow = ballUnits[0].shadow;
 
       const trailGeo = new THREE.SphereGeometry(R_BALL * 0.72, 10, 10);
       for (let i = 0; i < 14; i++) {
@@ -814,6 +897,7 @@
     const outerAngle = st ? st.outerAngle : tSec * 0.35, innerAngle = st ? st.innerAngle : -tSec * 0.5;
     const outerArr = st && st.outerPockets ? st.outerPockets : [], innerArr = st && st.innerPockets ? st.innerPockets : [];
     const hitFlash = st ? st.hitFlash : null;
+    const hitFlashes = (st && Array.isArray(st.hitFlashes)) ? st.hitFlashes : (hitFlash ? [hitFlash] : []);
 
     const isInnerActive = Boolean(st && (
       st.phase === "ROLLING_SPECIAL" || st.phase === "ROLLING_SANSAN_INNER" ||
@@ -835,7 +919,6 @@
     midNeonMat.emissive.setHex(isSansanInner ? 0xffe066 : isRevivalInner ? 0xff7b3b : isInnerActive ? 0xd980fa : th.midNeon);
     centerLight.color.setHex(th.light); bounceLight.color.setHex(th.bounce);
 
-    // 周囲方眼スペースのネオン色決定（通常時は球数帯で変化、特別モード・SPあおり・入賞時は専用色＆フラッシュ）
     if (themeKey === "normal") {
       if (isSpecialTension) {
         tmpColA.setHex(fastBlink ? 0xff66e0 : 0xffe066);
@@ -859,7 +942,6 @@
     const flashMix = hitFlash ? (fastBlink ? 0.24 : 0.06) : (isSpecialTension && fastBlink ? 0.30 : 0);
     const cf = st ? (st.collectFlash || 0) * 0.35 : 0;
 
-    // 周囲ネオン方眼・床グロウ・回転アーク・放射ライン・波紋・ノード・粒子を更新
     neonGridMat.color.copy(tmpColCurA).lerp(tmpColWhite, flashMix * 0.75);
     neonGridMat.opacity = hitFlash
       ? (fastBlink ? 0.48 : 0.28)
@@ -873,7 +955,6 @@
     baseNeonRingMat.color.copy(tmpColCurB).lerp(tmpColWhite, flashMix);
     baseNeonRingMat.opacity = hitFlash ? (fastBlink ? 0.65 : 0.38) : (0.62 + slowPulse * 0.32);
 
-    // 外周・内周の盤面ネオン光流（球数・特別モード・入賞フラッシュで加速＆色変化）
     const ballStageBoost = Math.min(1, (st ? (st.ballCount || 0) : 0) / 50);
     const outerFlowSpd = hitFlash ? 0.055 : isExcitingMode ? 0.028 : (0.008 + ballStageBoost * 0.012);
     if (outerFlowMeshA && outerFlowMeshB) {
@@ -994,7 +1075,6 @@
     innerShutter.material.opacity += (targetShutter - innerShutter.material.opacity) * 0.12;
     innerShutter.visible = innerShutter.material.opacity > 0.02;
 
-    // 内周抽選中は内周以外をゆっくり暗転させる
     const targetOuterDim = isInnerActive ? 0.78 : 0.0;
     outerDimLevel += (targetOuterDim - outerDimLevel) * 0.045;
     if (outerDimMat && outerDimMesh) {
@@ -1003,7 +1083,13 @@
     }
 
     const jpcReachNums = new Set();
-    if (st && st.outerMode === "jpc" && st.jpc && st.jpc.stations) for (const s of st.jpc.stations) if (s.count === 2) jpcReachNums.add(s.num);
+    const jpcRainbowNums = new Set();
+    if (st && st.outerMode === "jpc" && st.jpc && st.jpc.stations) {
+      for (const s of st.jpc.stations) {
+        if ((Number(s.count) || 0) >= 3) jpcRainbowNums.add(Number(s.num));
+        else if (s.count === 2) jpcReachNums.add(Number(s.num));
+      }
+    }
 
     let activeHitPos = null;
     if (hitFlash) { const hitKey = `${hitFlash.mode}:${hitFlash.index}`; if (hitKey !== lastHitKey) { lastHitKey = hitKey; shakePower = 0.22; } }
@@ -1015,24 +1101,53 @@
       u.group.visible = true;
       const key = outerArr[i], a = outerAngle + (i / outerArr.length) * Math.PI * 2;
       const px = Math.cos(a) * R_OUTER_RING, pz = Math.sin(a) * R_OUTER_RING;
-      const isHit = Boolean(hitFlash && hitFlash.mode === "outer" && hitFlash.index === i);
-      let isJpcReach = false, spec, isSelectedTower = false;
+      const isHit = hitFlashes.some((hf) => hf.mode === "outer" && hf.index === i);
+      let isJpcReach = false, isJpcRainbow = false, stNum = 0, spec, isSelectedTower = false;
       if (PAIR_MAP[key]) { spec = { kind: "split", suits: PAIR_MAP[key].suits }; isSelectedTower = key === towerChoice; }
       else if (key === "rev_ok") spec = { bg: "#e67e22", label: "🔥" };
       else if (key === "ss_p10") spec = { bg: "#15803d", label: "+10%" };
       else if (key === "ss_p50") spec = { bg: "#b45309", label: "+50%" };
       else if (key === "rev_ng") spec = { bg: "#3d3533", label: "🍂" };
-      else if (key.startsWith("st_")) { const num = parseInt(key.slice(3), 10); isJpcReach = jpcReachNums.has(num); spec = { bg: isJpcReach ? "#d97706" : (num % 2 === 0 ? "#3c40c6" : "#575fcf"), label: String(num), isNum: true }; }
-      else { const info = SUIT_INFO[key] || SUIT_INFO.sun; const safeOut = key === "out" && st && !st.outActive; spec = { bg: safeOut ? "#2d4c3b" : info.color, label: safeOut ? "🌱" : info.emoji }; isSelectedTower = key === towerChoice; }
+      else if (key.startsWith("st_")) {
+        stNum = parseInt(key.slice(3), 10) || 0;
+        isJpcRainbow = jpcRainbowNums.has(stNum);
+        isJpcReach = !isJpcRainbow && jpcReachNums.has(stNum);
+        spec = isJpcRainbow
+          ? { kind: "jpc_rainbow", label: String(stNum) }
+          : { bg: isJpcReach ? "#d97706" : (stNum % 2 === 0 ? "#3c40c6" : "#575fcf"), label: String(stNum), isNum: true };
+      } else {
+        const info = SUIT_INFO[key] || SUIT_INFO.sun;
+        const safeOut = key === "out" && st && !st.outActive;
+        spec = { bg: safeOut ? "#2d4c3b" : info.color, label: safeOut ? "🌱" : info.emoji };
+        isSelectedTower = key === towerChoice;
+      }
       const tex = getPocketTexture(spec);
       if (u.discMat.map !== tex) { u.discMat.map = tex; u.discMat.needsUpdate = true; }
-      u.group.position.set(px, isHit ? (fastBlink ? 0.085 : 0.03) : (isJpcReach ? slowPulse * 0.03 : 0), pz);
-      if (isHit) { u.discMat.emissive.setHex(fastBlink ? 0xfff3b0 : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.18 : 0.05; u.rimMat.color.setHex(0xfff3c4); u.rimMat.emissive.setHex(fastBlink ? 0xfff0a8 : 0xffd46b); u.rimMat.emissiveIntensity = fastBlink ? 0.42 : 0.14; u.haloMat.color.setHex(0xfff0b8); u.haloMat.opacity = fastBlink ? 0.22 : 0.06; activeHitPos = { x: px, z: pz }; }
-      else if (isJpcReach) { u.discMat.emissive.setHex(0xffe066); u.discMat.emissiveIntensity = slowPulse * 0.5; u.rimMat.color.setHex(0xfff3b0); u.rimMat.emissive.setHex(0xffbe0b); u.rimMat.emissiveIntensity = 0.5 + slowPulse * 1.1; u.haloMat.color.setHex(0xffe066); u.haloMat.opacity = 0.2 + slowPulse * 0.55; }
-      else if (isSelectedTower) { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xfff3b0); u.rimMat.emissive.setHex(0xf6c453); u.rimMat.emissiveIntensity = 0.55 + slowPulse * 0.35; u.haloMat.color.setHex(0xf6c453); u.haloMat.opacity = 0.16 + slowPulse * 0.18; }
-      else { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xebd7a0); u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0; u.haloMat.opacity = 0; }
+      u.group.position.set(px, isHit ? (fastBlink ? 0.085 : 0.03) : ((isJpcReach || isJpcRainbow) ? slowPulse * 0.035 : 0), pz);
+
+      if (isJpcRainbow) {
+        const hue = ((nowMs * 0.00032) + (stNum * 0.085)) % 1.0;
+        const rimHue = (hue + 0.30) % 1.0;
+        const haloHue = (hue + 0.58) % 1.0;
+        u.discMat.color.setHSL(hue, 0.94, 0.58);
+        u.discMat.emissive.setHSL(hue, 1.0, 0.44);
+        u.discMat.emissiveIntensity = isHit ? (fastBlink ? 0.95 : 0.48) : 0.56;
+        u.rimMat.color.setHSL(rimHue, 1.0, 0.72);
+        u.rimMat.emissive.setHSL(rimHue, 1.0, 0.52);
+        u.rimMat.emissiveIntensity = isHit ? (fastBlink ? 1.50 : 0.75) : (0.85 + slowPulse * 0.45);
+        u.haloMat.color.setHSL(haloHue, 1.0, 0.65);
+        u.haloMat.opacity = isHit ? (fastBlink ? 0.76 : 0.36) : (0.34 + slowPulse * 0.34);
+        if (isHit) activeHitPos = { x: px, z: pz };
+      } else {
+        u.discMat.color.setHex(0xffffff);
+        if (isHit) { u.discMat.emissive.setHex(fastBlink ? 0xfff3b0 : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.18 : 0.05; u.rimMat.color.setHex(0xfff3c4); u.rimMat.emissive.setHex(fastBlink ? 0xfff0a8 : 0xffd46b); u.rimMat.emissiveIntensity = fastBlink ? 0.42 : 0.14; u.haloMat.color.setHex(0xfff0b8); u.haloMat.opacity = fastBlink ? 0.22 : 0.06; activeHitPos = { x: px, z: pz }; }
+        else if (isJpcReach) { u.discMat.emissive.setHex(0xffe066); u.discMat.emissiveIntensity = slowPulse * 0.5; u.rimMat.color.setHex(0xfff3b0); u.rimMat.emissive.setHex(0xffbe0b); u.rimMat.emissiveIntensity = 0.5 + slowPulse * 1.1; u.haloMat.color.setHex(0xffe066); u.haloMat.opacity = 0.2 + slowPulse * 0.55; }
+        else if (isSelectedTower) { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xfff3b0); u.rimMat.emissive.setHex(0xf6c453); u.rimMat.emissiveIntensity = 0.55 + slowPulse * 0.35; u.haloMat.color.setHex(0xf6c453); u.haloMat.opacity = 0.16 + slowPulse * 0.18; }
+        else { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xebd7a0); u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0; u.haloMat.opacity = 0; }
+      }
     }
 
+    const isJpcInnerMode = Boolean(st && st.innerMode === "jpc");
     for (let i = 0; i < innerPockets.length; i++) {
       const u = innerPockets[i];
       if (i >= innerArr.length) { u.group.visible = false; continue; }
@@ -1041,30 +1156,68 @@
       const px = Math.cos(a) * R_INNER_RING, pz = Math.sin(a) * R_INNER_RING;
       const isHit = Boolean(hitFlash && hitFlash.mode === "inner" && hitFlash.index === i);
       const isSpTease = Boolean(st && st.spTeasing && st.innerMode === "special" && i === innerArr.length - 1);
-      const spec = (item.suits && item.suits.length === 2) ? { kind: "split", suits: item.suits } : { bg: (isSpTease && fastBlink) ? "#fff3b0" : (item.color || "#555"), label: item.emoji || "", fg: (isSpTease && fastBlink) ? "#1b1404" : "#ffffff" };
+
+      let spec;
+      const stNoInner = isJpcInnerMode ? (Number(item.stationNum) || 0) : 0;
+      const isJpUpSlot = isJpcInnerMode && Boolean(item.isJpUp);
+      if (isJpcInnerMode && stNoInner > 0) {
+        spec = { kind: "jpc_st", bg: item.color || "#2980b9", label: String(stNoInner) };
+      } else if (isJpUpSlot) {
+        const nextMult = Math.max(1, Math.floor(Number(st.jpc && st.jpc.jpMult) || 1)) + 1;
+        spec = { kind: "jpc_up", mult: nextMult };
+      } else if (item.suits && item.suits.length === 2) {
+        spec = { kind: "split", suits: item.suits };
+      } else {
+        spec = { bg: (isSpTease && fastBlink) ? "#fff3b0" : (item.color || "#555"), label: item.emoji || "", fg: (isSpTease && fastBlink) ? "#1b1404" : "#ffffff" };
+      }
+
       const tex = getPocketTexture(spec);
       if (u.discMat.map !== tex) { u.discMat.map = tex; u.discMat.needsUpdate = true; }
+      const pScale = isJpcInnerMode ? 1.18 : 1.0;
+      u.group.scale.set(pScale, 1.0, pScale);
       u.group.position.set(px, (isHit || isSpTease) && fastBlink ? 0.08 : 0.0, pz);
-      if (isHit || isSpTease) { u.discMat.emissive.setHex(fastBlink ? 0xfff3b0 : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.20 : 0.05; u.rimMat.color.setHex(0xfff3c4); u.rimMat.emissive.setHex(fastBlink ? 0xfff0a8 : 0xffe066); u.rimMat.emissiveIntensity = fastBlink ? 0.42 : 0.14; u.haloMat.color.setHex(0xfff0b8); u.haloMat.opacity = fastBlink ? 0.22 : 0.06; if (isHit) activeHitPos = { x: px, z: pz }; }
-      else { u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0; u.rimMat.color.setHex(0xebd7a0); u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0; u.haloMat.opacity = 0; }
+
+      if (isHit || isSpTease) {
+        u.discMat.emissive.setHex(fastBlink ? 0xfff3b0 : 0xffe066); u.discMat.emissiveIntensity = fastBlink ? 0.24 : 0.06;
+        u.rimMat.color.setHex(0xfff3c4); u.rimMat.emissive.setHex(fastBlink ? 0xfff0a8 : 0xffe066); u.rimMat.emissiveIntensity = fastBlink ? 0.48 : 0.16;
+        u.haloMat.color.setHex(0xfff0b8); u.haloMat.opacity = fastBlink ? 0.26 : 0.08;
+        if (isHit) activeHitPos = { x: px, z: pz };
+      } else if (isJpUpSlot) {
+        u.discMat.emissive.setHex(0xd97706); u.discMat.emissiveIntensity = 0.12 + slowPulse * 0.18;
+        u.rimMat.color.setHex(0xfef08a); u.rimMat.emissive.setHex(0xf59e0b); u.rimMat.emissiveIntensity = 0.45 + slowPulse * 0.55;
+        u.haloMat.color.setHex(0xfde047); u.haloMat.opacity = 0.18 + slowPulse * 0.26;
+      } else {
+        u.discMat.emissive.setHex(0x000000); u.discMat.emissiveIntensity = 0;
+        u.rimMat.color.setHex(isJpcInnerMode && stNoInner > 0 ? 0xffffff : 0xebd7a0);
+        u.rimMat.emissive.setHex(0x000000); u.rimMat.emissiveIntensity = 0;
+        u.haloMat.opacity = 0;
+      }
     }
 
-   if (activeHitPos) { hitLight.position.set(activeHitPos.x, 1.15, activeHitPos.z); hitLight.intensity = fastBlink ? 0.85 : 0.28; }
+    if (activeHitPos) { hitLight.position.set(activeHitPos.x, 1.15, activeHitPos.z); hitLight.intensity = fastBlink ? 0.85 : 0.28; }
     else hitLight.intensity = 0;
-    if (st && st.ball && st.ball.active) {
-      ballMesh.visible = true;
-      const bx = to3dX(st.ball.x), bz = to3dZ(st.ball.y);
-      const by = st.ball.locked ? R_BALL * 0.66 + (hitFlash && fastBlink ? 0.08 : 0.0) : R_BALL + 0.025 + Math.abs(Math.sin(tSec * 14)) * 0.015;
-      ballMesh.position.set(bx, by, bz);
-      ballMesh.rotation.set(tSec * 6.5, tSec * 4.2, 0);
 
-      ballContactShadow.visible = true;
-      ballContactShadow.position.set(bx + 0.06, 0.022, bz + 0.07);
-      const shadowScale = st.ball.locked ? 0.85 : 1.06;
-      ballContactShadow.scale.set(shadowScale, shadowScale, 1);
-    } else {
-      ballMesh.visible = false;
-      ballContactShadow.visible = false;
+    const activeBalls3d = (st && Array.isArray(st.balls) && st.balls.length > 0)
+      ? st.balls
+      : (st && st.ball && st.ball.active ? [st.ball] : []);
+    for (let i = 0; i < ballUnits.length; i++) {
+      const bu = ballUnits[i];
+      const b = activeBalls3d[i];
+      if (b && b.active) {
+        bu.mesh.visible = true;
+        const bx = to3dX(b.x), bz = to3dZ(b.y);
+        const by = b.locked ? R_BALL * 0.66 + (hitFlash && fastBlink ? 0.08 : 0.0) : R_BALL + 0.025 + Math.abs(Math.sin(tSec * 14 + i)) * 0.015;
+        bu.mesh.position.set(bx, by, bz);
+        bu.mesh.rotation.set(tSec * 6.5 + i, tSec * 4.2 + i, 0);
+
+        bu.shadow.visible = true;
+        bu.shadow.position.set(bx + 0.06, 0.022, bz + 0.07);
+        const shadowScale = b.locked ? 0.85 : 1.06;
+        bu.shadow.scale.set(shadowScale, shadowScale, 1);
+      } else {
+        bu.mesh.visible = false;
+        bu.shadow.visible = false;
+      }
     }
 
     const trail = Array.isArray(ballTrail) ? ballTrail : [];
@@ -1086,7 +1239,6 @@
       } else rm.visible = false;
     }
 
-    // 俯瞰角を少し落として(約54°)迫力を出しつつ、ボールの動きがギリギリ収まる倍率に拡大
     const aspect = currentW && currentH ? currentW / currentH : 1;
     const clampedAspect = Math.max(0.60, Math.min(1.12, aspect));
     const outerTargetDist = Math.max(14.3, 15.55 / clampedAspect);
