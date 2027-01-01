@@ -5459,15 +5459,21 @@
       { spin: 14, start: 86.25, stops: [87.73, 88.47, 89.03, 89.40, 89.77] },
       { spin: 15, start: 92.18, stops: [93.66, 94.40, 94.96, 95.33, 95.70] },
     ];
+    function getCurrentSjpOffsetSec() {
+      return (serverState && Number.isFinite(Number(serverState.sansanJpAudioOffset)))
+        ? Number(serverState.sansanJpAudioOffset)
+        : SJP_CLIENT_OFFSET_SEC;
+    }
     function getSansanJpAudioClock() {
+      const off = getCurrentSjpOffsetSec();
       const slotAudio = (typeof bgmPool !== "undefined" && bgmPool.sansan_jp) ? bgmPool.sansan_jp : null;
       if (slotAudio && !slotAudio.paused && Number.isFinite(slotAudio.currentTime)) {
-        return Math.max(0, slotAudio.currentTime - SJP_CLIENT_OFFSET_SEC);
+        return Math.max(0, slotAudio.currentTime - off);
       }
       const srvElapsed = (serverState && serverState.bgmStartedAt)
         ? Math.max(0, ((Date.now() + clockOffsetMs) - serverState.bgmStartedAt) / 1000)
         : 0;
-      return Math.max(0, srvElapsed - SJP_CLIENT_OFFSET_SEC);
+      return Math.max(0, srvElapsed - off);
     }
     function updateSansanJpOverlay(st) {
       const ov = document.getElementById("sansanJpOverlay"), sj = st && st.sansanJp;
