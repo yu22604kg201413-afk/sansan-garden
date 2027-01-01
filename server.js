@@ -2478,7 +2478,60 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
 }
 function resolveOuterHit(idx) {
   const key = getCurrentOuterPockets()[idx];
-　if (game.outerMode === "sansan") { if (key === "special") { game.suitCombos = { sun:0,drop:0,leaf:0,flower:0 }; game.history.push("🌈"); game.innerMode = "sansan_continue"; sendSfx("special"); game.nextAction = "sansan_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; } if (key === "ss_p10" || key === "ss_p50") { const add = key === "ss_p50" ? 0.5 : 0.1; game.bonusMult = round2(game.bonusMult + add); game.history.push(key === "ss_p50" ? "✨+50%" : "✨+10%"); sendSfx("special"); syncAllPlayers(); if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); } else { game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } return; } const pair = PAIR_BY_ID[key]; if (pair) { game.history.push(pair.emoji); sendSfx("hit"); applySuitHits(pair.suits, pair.id, null); if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); } else { game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } } return; }
+　if (game.outerMode === "sansan") {
+    if (key === "special") {
+      game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+      game.history.push("🌈");
+      game.innerMode = "sansan_continue";
+      sendSfx("special");
+      game.nextAction = "sansan_inner";
+      game.phase = "INNER_DELAY";
+      game.countdown = INNER_DELAY_SEC;
+      return;
+    }
+    if (key === "out") {
+      game.sansanActive = false;
+      game.sansanOuterPockets = [];
+      game.sansanInnerSlots = [];
+      game.outerMode = "normal";
+      game.innerMode = "special";
+      game.spVariant = "hidden";
+      game.spRevealed = false;
+      game.spTeasing = false;
+      game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+      game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+      game.history.push("🔚SS");
+      sendSfx("out");
+      sendBanner("SANSAN TIME END", "通常ゲームを再開します！", "gold", 2800);
+      game.statusMessage = "🌻 SANSAN TIME 終了！通常ゲームを再開します…";
+      if (game.ballCount >= MAX_BALLS) {
+        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.isPerfectRound = true;
+        game.phase = "PERFECT_HOLD";
+        game.countdown = PERFECT_HOLD_SEC;
+        sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200);
+        sendSfx("special");
+      } else {
+        game.nextAction = "outer";
+        game.phase = "OUTER_DELAY";
+        game.countdown = 3.2;
+      }
+      syncAllPlayers();
+      scheduleSaveAll();
+      return;
+    }
+    const pair = PAIR_BY_ID[key];
+    if (pair) {
+      game.sansanOuterPockets[idx] = "out";
+      game.history.push(pair.emoji);
+      sendSfx("hit");
+      applySuitHits(pair.suits, pair.id, null);
+      game.nextAction = "outer";
+      game.phase = "LAUNCH_PAUSE";
+      game.countdown = LAUNCH_PAUSE_SEC;
+    }
+    return;
+  }
   if (game.outerMode === "revival") { game.innerMode = key === "rev_ok" ? "revival_continue" : "revival_return"; if (key === "rev_ok") game.revivalContPatternIdx = Math.floor(Math.random() * REVIVAL_CONTINUE_PATTERNS.length); else game.revivalRetPatternIdx = Math.floor(Math.random() * REVIVAL_RETURN_PATTERNS.length); sendSfx(key === "rev_ok" ? "special" : "out"); game.nextAction = "revival_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; }
   if (game.outerMode === "jpc") {
     const stNum = parseInt(key.replace("st_", ""), 10);
