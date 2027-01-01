@@ -2833,11 +2833,14 @@ function stepPhysics(dt) {
   if (ball.lockedIndex !== null) { const pos = ball.mode === "outer" ? getOuterPocketPos(ball.lockedIndex) : getInnerPocketPos(ball.lockedIndex); ball.x = pos.x; ball.y = pos.y; ball.lockAge += dt; if (game.phase === "COLLECTING" && ball.lockAge >= HIT_FLASH_SEC) if (normalizeAngleDiff(pos.angle, COLLECTION_ANGLE) < 0.085 || ball.lockAge > HIT_FLASH_SEC + 9.5) onBallCollected(); return; }
   ball.age += dt;
   const isOuter = ball.mode === "outer", substeps = 3, sdt = dt / substeps, stepScale = sdt * 60, rMax = (isOuter ? R_OUTER_WALL : R_INNER_WALL) - BALL_R, rMin = (isOuter ? R_MID_WALL : R_HUB) + BALL_R, rRing = isOuter ? R_OUTER_POCKET_RING : R_INNER_POCKET_RING, pocketR = isOuter ? OUTER_POCKET_R : INNER_POCKET_R, pocketCount = isOuter ? 20 : getCurrentInnerPockets().length, omega = isOuter ? OUTER_OMEGA : INNER_OMEGA;
-  const inStickPhase = ball.age < Math.max(2.6, ball.stickDuration - 1.8), cruiseCutoff = Math.min(4.8, Math.max(2.6, ball.stickDuration - 1.8) * 0.45);
+  const stickScale = Math.max(1.0, Number(ball.stickScale) || 1.0);
+  const stickThreshold = Math.max(2.6 * stickScale, ball.stickDuration - 1.8 * stickScale);
+  const inStickPhase = ball.age < stickThreshold, cruiseCutoff = Math.min(4.8 * stickScale, stickThreshold * 0.45);
   for (let s = 0; s < substeps; s++) {
     const dx = ball.x - CX, dy = ball.y - CY, dist = Math.hypot(dx, dy) || 0.001, nx = dx / dist, ny = dy / dist;
     if (dist > rRing) { ball.vx -= nx * (isOuter ? 0.30 : 0.36) * stepScale; ball.vy -= ny * (isOuter ? 0.30 : 0.36) * stepScale; } else { ball.vx += nx * (rRing - dist) * 0.011 * stepScale; ball.vy += ny * (rRing - dist) * 0.011 * stepScale; }
-    const drag = Math.pow(inStickPhase ? (ball.age < cruiseCutoff ? 0.9988 : 0.9984) : (ball.age < ball.stickDuration + 1.5 ? 0.9910 : 0.9840), stepScale);
+    const dragStep = inStickPhase ? (stepScale / stickScale) : stepScale;
+    const drag = Math.pow(inStickPhase ? (ball.age < cruiseCutoff ? 0.9988 : 0.9984) : (ball.age < ball.stickDuration + 1.5 ? 0.9910 : 0.9840), dragStep);
     ball.vx *= drag; ball.vy *= drag;
     let nearestIdx = 0, nearestDist = Infinity, nearestPos = null;
     for (let i = 0; i < pocketCount; i++) { const p = isOuter ? getOuterPocketPos(i) : getInnerPocketPos(i), d = Math.hypot(ball.x - p.x, ball.y - p.y); if (d < nearestDist) { nearestDist = d; nearestIdx = i; nearestPos = p; } }
