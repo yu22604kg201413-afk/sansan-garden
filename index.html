@@ -3492,7 +3492,34 @@
           <div class="menu-action-row">
             <button type="button" class="menu-action-btn" id="bgmBtn">🎵 BGM:ON</button>
             <button type="button" class="menu-action-btn" id="soundBtn">🔊 SE:ON</button>
-            <button type="button" class="menu-action-btn" id="mixerBtn">🎚️ 音量ミキサー</button>
+            <button type="button" class="menu-action-btn" id="mixerBtn" data-menu-open="mixer">🎚️ 音量ミキサー</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 音量ミキサー（オプションからメニュー枠内で遷移） -->
+      <div class="menu-view" data-menu-view="mixer" id="mixerPanel">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">🎚️ 音量ミキサー（100%）</span>
+          <button type="button" class="btn-small" data-menu-open="options">← オプションへ</button>
+        </div>
+        <div class="menu-mixer-wrap">
+          <div class="menu-info-card">
+            <div class="mixer-sec" style="margin-top:0;">マスター音量</div>
+            <div class="vol-row"><span>🎵 BGM 全体</span><input type="range" min="0" max="100" step="1" data-vol-key="bgmMaster" /><span class="vol-pct" data-vol-label="bgmMaster">100%</span></div>
+            <div class="vol-row"><span>🔊 効果音 全体</span><input type="range" min="0" max="100" step="1" data-vol-key="seMaster" /><span class="vol-pct" data-vol-label="seMaster">100%</span></div>
+            <div class="mixer-sec">効果音 個別調整</div>
+            <div class="vol-row"><span>⚪ リップ弾き音</span><input type="range" min="0" max="100" step="1" data-vol-key="se_rim" /><span class="vol-pct" data-vol-label="se_rim">100%</span></div>
+            <div class="vol-row"><span>🚀 発射・回収音</span><input type="range" min="0" max="100" step="1" data-vol-key="se_mech" /><span class="vol-pct" data-vol-label="se_mech">100%</span></div>
+            <div class="vol-row"><span>✨ 入賞・演出音</span><input type="range" min="0" max="100" step="1" data-vol-key="se_event" /><span class="vol-pct" data-vol-label="se_event">100%</span></div>
+            <div class="vol-row"><span>🍂 OUT・終了音</span><input type="range" min="0" max="100" step="1" data-vol-key="se_out" /><span class="vol-pct" data-vol-label="se_out">100%</span></div>
+            <div class="vol-row"><span>💬 チャット通知</span><input type="range" min="0" max="100" step="1" data-vol-key="se_chat" /><span class="vol-pct" data-vol-label="se_chat">100%</span></div>
+            <div id="bgmDebugInfo" style="margin:8px 0 4px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,0.35);border:1px solid rgba(216,178,94,0.3);font-size:0.74rem;color:#cde6de;line-height:1.45;">BGM状態: 接続待ち</div>
+            <details class="mixer-details">
+              <summary>🎼 BGM シーン別 個別調整（全21シーン）</summary>
+              <div id="sceneVolList"></div>
+            </details>
+            <div class="mixer-footer"><button type="button" class="btn-small" id="resetVolBtn">100%に戻す</button></div>
           </div>
         </div>
       </div>
