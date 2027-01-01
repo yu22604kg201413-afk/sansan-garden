@@ -3840,7 +3840,7 @@ wss.on("connection", (ws, req) => {
         }
         player.medals -= actualAdd; const newBet = curBet + actualAdd;
         if (gKey === "tower") rec.tower = { bet: newBet, choice: [...SUITS, ...PAIR_IDS].includes(msg.choice) ? msg.choice : ((rec.tower && rec.tower.choice) || "sun") };
-        else if (gKey === "baccarat") rec.baccarat = { bet: newBet, choice: ["player", "banker", "draw"].includes(msg.choice) ? msg.choice : ((rec.baccarat && rec.baccarat.choice) || "player") };
+        else if (gKey === "baccarat") { const v = msg.variant === "B" ? "B" : "A"; player.shatterType = v; rec.baccarat = { bet: newBet, type: v }; }
         else if (gKey === "bingo") { const v = msg.variant === "B" ? "B" : "A"; player.bingoType = v; rec.bingo = { bet: newBet, type: v }; getOrCreateBingoCard(player.id, v); }
         else if (gKey === "balloon") { const v = msg.variant === "B" ? "B" : "A"; player.balloonType = v; rec.balloon = { bet: newBet, type: v }; }
         scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
