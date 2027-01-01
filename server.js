@@ -953,16 +953,7 @@ function buildJpcInnerPockets(jpcState) {
   return pockets;
 }
 const RC_ITEM = { p100: { multAdd: 1.0, emoji: "+100%", label: "復活＆配当 +100% 大UP！！", color: "#f1c40f" }, p50: { multAdd: 0.5, emoji: "+50%", label: "復活＆配当 +50% UP！", color: "#e67e22" }, p10: { multAdd: 0.1, emoji: "+10%", label: "復活＆配当 +10% UP！", color: "#16a085" }, miss: { multAdd: 0.0, emoji: "MISS", label: "上乗せなし（復活再開！）", color: "#576574" } };
-const REVIVAL_PATTERN_WEIGHTS = [0.10, 0.20, 0.26, 0.21, 0.13, 0.07, 0.03];
-function pickRevivalPatternIdx() {
-  const r = Math.random();
-  let acc = 0;
-  for (let i = 0; i < REVIVAL_PATTERN_WEIGHTS.length; i++) {
-    acc += REVIVAL_PATTERN_WEIGHTS[i];
-    if (r < acc) return i;
-  }
-  return 0;
-}
+
 function pickWeightedIndex(weights) {
   let total = 0;
   for (let i = 0; i < weights.length; i++) total += Math.max(0, Number(weights[i]) || 0);
