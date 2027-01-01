@@ -4427,8 +4427,15 @@
       else if (inp.dataset.sceneVol) { volCfg.scene[inp.dataset.sceneVol] = parseInt(inp.value, 10); const lb = document.querySelector(`[data-scene-label="${inp.dataset.sceneVol}"]`); if (lb) lb.textContent = `${inp.value}%`; }
       saveVolCfg(); applyLiveVolumes();
     });
-    document.getElementById("resetVolBtn").addEventListener("click", () => { volCfg = JSON.parse(JSON.stringify(DEFAULT_VOLS)); saveVolCfg(); syncMixerInputs(); applyLiveVolumes(); });
-
+    document.getElementById("resetVolBtn").addEventListener("click", () => {
+      try {
+        volCfg = JSON.parse(JSON.stringify(DEFAULT_VOLS));
+        saveVolCfg(); syncMixerInputs(); applyLiveVolumes();
+        showNotice("音量を100%に戻しました");
+      } catch (err) {
+        showAppError("E5005", "音量リセットに失敗しました", err && err.message ? err.message : "");
+      }
+    });
     // Web Audio API（SFX＋AudioBuffer BGMエンジン）
     let audioCtx = null, sfxBus = null, reverbNode = null, synthBgmBus = null;
     let soundOn = true, bgmOn = true, clockOffsetMs = 0, audioResuming = false;
