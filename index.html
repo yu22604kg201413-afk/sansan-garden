@@ -5088,7 +5088,11 @@
       const is2d = wheelMode === "2d";
       document.body.classList.toggle("mode-2d", is2d);
       const btn = document.getElementById("wheelModeBtn");
-      if (btn) btn.textContent = is2d ? "⚡ 抽選機: 2D（軽量）" : "🎮 抽選機: 3D";
+      if (btn) {
+        btn.textContent = is2d ? "2D" : "3D";
+        btn.classList.toggle("is-2d", is2d);
+        btn.title = is2d ? "現在：2D軽量モード（タップで3Dへ）" : "現在：3Dモード（タップで2D軽量へ）";
+      }
       const holder = canvas.parentElement;
       if (holder) {
         const extraCanvases = Array.from(holder.querySelectorAll("canvas")).filter((c) => c !== canvas);
