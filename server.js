@@ -2278,7 +2278,7 @@ function applyShatterHits(suits) {
       grandEvs.push({ idx: rc.idx, suit: rc.suit, kind: rc.kind, grand: true });
     });
     stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], label: `封印全解除！残り${grandRemCount}枚一斉大崩壊！`, cells: cloneShatterCells(mB.cells) });
-    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.015));
+    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.010));
     const payoutRateB = round2((mB.chargeRate || mB.grandBase) * remMult);
     mB.totalRate = round2((mB.totalRate || 0) + payoutRateB);
     mB.grandShatterCount = (mB.grandShatterCount || 0) + 1;
@@ -2294,8 +2294,8 @@ function applyShatterHits(suits) {
     stepsB.push({ kind: "reset", label: `新盤面 STAGE ${mB.stage}`, cells: cloneShatterCells(mB.cells) });
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || rec.baccarat.type !== "B") continue;
-      if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター大崩壊達成");
-      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB || mB.grandShatterCount >= 2) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, grandRemCount >= STEP_TARGETS.shatterGrandRemB ? `シャッター残り${grandRemCount}枚大崩壊` : "シャッター大崩壊2回達成");
+      if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター大崩壊2回達成");
+      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB || mB.grandShatterCount >= 3) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, grandRemCount >= STEP_TARGETS.shatterGrandRemB ? `シャッター残り${grandRemCount}枚大崩壊` : "シャッター大崩壊3回達成");
     }
   }
     else if (brokenB.length > 0) {
