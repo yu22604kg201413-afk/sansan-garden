@@ -5344,9 +5344,9 @@
       if (!chatMessages.length) { el.innerHTML = `<div class="chat-empty">まだメッセージはありません。</div>`; return; }
       el.innerHTML = chatMessages.map((m) => {
         const reactions = m.reactions || {};
-        const btns = REACTIONS.map((emoji) => {
-          const users = Array.isArray(reactions[emoji]) ? reactions[emoji] : [];
-          return `<button class="reaction-btn ${users.includes(myId) ? "active" : ""}" data-react-id="${escapeHtml(m.id)}" data-emoji="${emoji}">${emoji}${users.length ? ` ${users.length}` : ""}</button>`;
+        const btns = REACTIONS.map((key) => {
+          const users = Array.isArray(reactions[key]) ? reactions[key] : [];
+          return `<button class="reaction-btn ${users.includes(myId) ? "active" : ""}" data-react-id="${escapeHtml(m.id)}" data-emoji="${key}">${uiIconSvg(key)}${users.length ? ` ${users.length}` : ""}</button>`;
         }).join("");
         return `<div class="chat-item ${m.playerId === "system" ? "sys" : m.playerId === myId ? "mine" : ""}"><div class="chat-meta"><span class="chat-sender"><span class="chat-st">${m.playerId === "system" ? "★" : `ST.${m.stationNo || "?"}`}</span>${escapeHtml(m.name)}</span><span class="chat-time">${escapeHtml(m.time || "")}</span></div><div class="chat-text">${escapeHtml(m.text)}</div><div class="reaction-bar">${btns}</div></div>`;
       }).join("");
