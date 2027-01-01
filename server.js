@@ -2248,10 +2248,11 @@ function applyShatterHits(suits) {
         nhC.push(tk.idx);
       }
     }
-    mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.15);
-    stepsB.push({ kind: "nohit", label: "NO HIT BONUS: 封印共鳴 & チャージUP!", cracked: nhC, broken: nhB, cells: cloneShatterCells(mB.cells) });
+    mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.06);
+    stepsB.push({ kind: "nohit", label: "NO HIT恩恵：封印に共鳴ダメージ＆チャージUP", cracked: nhC, broken: nhB, cells: cloneShatterCells(mB.cells) });
   } else {
-    stepsB.push({ kind: brokenB.length > 0 ? "break" : "crack", wave: 0, cracked: crackedB, broken: brokenB, cells: cloneShatterCells(mB.cells) });
+    const bLbl = brokenB.length > 0 ? `直接HIT：${brokenB.length}枚粉砕（チャージUP）` : `直接HIT：${crackedB.length}枚にヒビ`;
+    stepsB.push({ kind: brokenB.length > 0 ? "break" : "crack", wave: 0, label: bLbl, cracked: crackedB, broken: brokenB, cells: cloneShatterCells(mB.cells) });
   }
 
   let grandShatterB = false, grandRemCount = 0;
@@ -2265,8 +2266,8 @@ function applyShatterHits(suits) {
       mB.brokenTotal += 1;
       grandEvs.push({ idx: rc.idx, suit: rc.suit, kind: rc.kind, grand: true });
     });
-    stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], label: `GRAND SHATTER!! (+${grandRemCount}枚)`, cells: cloneShatterCells(mB.cells) });
-    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.04));
+    stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], label: `封印全解除！残り${grandRemCount}枚一斉大崩壊！`, cells: cloneShatterCells(mB.cells) });
+    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.015));
     const payoutRateB = round2((mB.chargeRate || mB.grandBase) * remMult);
     mB.totalRate = round2((mB.totalRate || 0) + payoutRateB);
     mB.grandShatterCount = (mB.grandShatterCount || 0) + 1;
@@ -2279,13 +2280,14 @@ function applyShatterHits(suits) {
     mB.grandBonusPerRem = nextB.grandBonusPerRem;
     mB.chargeRate = nextB.grandBase;
     mB.cells = nextB.cells;
-    stepsB.push({ kind: "reset", label: `STAGE ${mB.stage}`, cells: cloneShatterCells(mB.cells) });
+    stepsB.push({ kind: "reset", label: `新盤面 STAGE ${mB.stage}`, cells: cloneShatterCells(mB.cells) });
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || rec.baccarat.type !== "B") continue;
       if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター大崩壊達成");
-      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, `シャッター残り${grandRemCount}枚大崩壊`);
+      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB || mB.grandShatterCount >= 2) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, grandRemCount >= STEP_TARGETS.shatterGrandRemB ? `シャッター残り${grandRemCount}枚大崩壊` : "シャッター大崩壊2回達成");
     }
-  } else if (brokenB.length > 0) {
+  }
+    else if (brokenB.length > 0) {
     const dropsB = applyShatterGravity(mB.cells);
     if (dropsB.length > 0) {
       stepsB.push({ kind: "gravity", drops: dropsB, cells: cloneShatterCells(mB.cells) });
