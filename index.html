@@ -7001,9 +7001,9 @@
           };
 
           const shDetail = sType === "B"
-            ? { method1: "封印解除・大崩壊を1回達成で +1", method2: "残り30枚以上を巻き込む一斉大崩壊で +1" }
-            : { method1: "累計60枚のガラス粉砕で +1", method2: "1球で12枚以上連鎖粉砕 or 全消しで +1" };
-          const m1Prog = sType === "B" ? `${modeObj.grandShatterCount || 0}/${targets.shatterStockB || 1}` : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 60}`;
+            ? { method1: "封印解除・大崩壊を1回達成で +1", method2: "残り42枚以上を巻き込む大崩壊 or 2回達成で +1" }
+            : { method1: "累計45枚のガラス粉砕で +1", method2: "1球で10枚以上連鎖粉砕 or 全消しで +1" };
+          const m1Prog = sType === "B" ? `${modeObj.grandShatterCount || 0}/${targets.shatterStockB || 1}` : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 45}`;
           const m2Prog = sType === "B" ? `MAX ${modeObj.maxGrandRemaining || 0}枚` : `MAX ${modeObj.maxChain || 0}連鎖`;
 
           const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
@@ -7012,17 +7012,29 @@
 
           let hudHtml = "";
           if (sType === "A") {
-            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 0.60) * st.bonusMult);
+            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 0.45) * st.bonusMult);
             setRollTarget("shatter_sub_val", clrMedals, 0);
-            hudHtml = `<div class="shatter-hud-strip"><span>${shatterMarkSvg("bomb")} 周囲8マス破壊 ／ ${shatterMarkSvg("gold")} 配当3倍</span><span class="shatter-hud-pill num-3d">全消し +<span data-roll="shatter_sub_val"></span></span></div>`;
+            hudHtml = `<div class="shatter-hud-strip"><span>割れると上下左右へ1ダメ連鎖（${shatterMarkSvg("bomb")}8方向 / ${shatterMarkSvg("gold")}2.5倍）</span><span class="shatter-hud-pill num-3d">全消し +<span data-roll="shatter_sub_val"></span></span></div>`;
           } else {
             const remCells = displayCells.filter((c) => !c.broken).length;
-            const remMult = Math.round((1.0 + remCells * (Number(modeObj.grandBonusPerRem) || 0.04)) * 100) / 100;
-            const grandMedals = Math.floor(refBet * (Number(modeObj.chargeRate) || 0.65) * remMult * st.bonusMult);
+            const remMult = Math.round((1.0 + remCells * (Number(modeObj.grandBonusPerRem) || 0.015)) * 100) / 100;
+            const grandMedals = Math.floor(refBet * (Number(modeObj.chargeRate) || 0.45) * remMult * st.bonusMult);
             setRollTarget("shatter_sub_val", grandMedals, 0);
             hudHtml = `<div class="shatter-hud-strip ${(modeObj.keysBroken || 0) >= 3 ? "is-hot" : ""}"><span>${shatterMarkSvg("key")} 封印 ${modeObj.keysBroken || 0}/4（残${remCells}枚 ×${remMult}）</span><span class="shatter-hud-pill num-3d">大崩壊 +<span data-roll="shatter_sub_val"></span></span></div>`;
           }
 
+          // 連鎖の起点から上下左右（ボムは8方向）へ伸びる衝撃波ラインSVG
+          const shockSources = (curStep && Array.isArray(curStep.sources)) ? curStep.sources : [];
+          const shockSvg = shockSources.length > 0 ? `<svg class="shatter-shock-svg" viewBox="0 0 800 900" preserveAspectRatio="none">${shockSources.map((src) => {
+            const sr = Math.floor(src.idx / 8), sc = src.idx % 8, cx = sc * 100 + 50, cy = sr * 100 + 50;
+            const dirs = src.bomb ? [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1]];
+            const strokeCol = src.bomb ? "#f0abfc" : "#fff3b0";
+            return `<g class="shatter-shock-group">${dirs.map(([dr, dc]) => {
+              const nr = sr + dr, nc = sc + dc;
+              if (nr < 0 || nr >= 9 || nc < 0 || nc >= 8) return "";
+              return `<line x1="${cx}" y1="${cy}" x2="${nc * 100 + 50}" y2="${nr * 100 + 50}" stroke="${strokeCol}" stroke-width="${src.bomb ? 14 : 10}" stroke-linecap="round" />`;
+            }).join("")}<circle cx="${cx}" cy="${cy}" r="${src.bomb ? 28 : 18}" fill="#ffffff" opacity="0.85" /></g>`;
+          }).join("")}</svg>` : "";
           const stepBrokenSet = new Set(stepBrokenArr.map((b) => b.idx));
           const stepCrackedSet = new Set(stepCrackedArr);
           const dropMap = (fx && fx.dropMap) ? fx.dropMap : new Map();
