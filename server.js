@@ -3614,11 +3614,12 @@ function resolveWcBurstHit(idx) {
 function stepWcBurstBalls(dt) {
   if (!game.jpc.wcMultiActive || game.phase !== "ROLLING_JPC_OUTER") return;
 
-  if ((game.jpc.wcLaunchedCount || 0) < WC_BURST_COUNT) {
+  const burstLimit = Math.max(1, Number(game.jpc.wcBurstTarget) || WC_BURST_COUNT);
+  const reachedFiveSlots = (game.jpc.innerEntries || []).length >= JPC_MAX_ENTRIES - 1;
+  if (!reachedFiveSlots && (game.jpc.wcLaunchedCount || 0) < burstLimit) {
     game.jpc.wcBurstTimer = (Number(game.jpc.wcBurstTimer) || 0) - dt;
     if (game.jpc.wcBurstTimer <= 0) spawnWcBurstBall();
   }
-
   const substeps = 3, sdt = dt / substeps, stepScale = sdt * 60;
   const rMax = R_OUTER_WALL - BALL_R, rMin = R_MID_WALL + BALL_R, rRing = R_OUTER_POCKET_RING, pocketR = OUTER_POCKET_R, pocketCount = 20, omega = OUTER_OMEGA;
   const occupied = new Set();
