@@ -7303,7 +7303,7 @@
 
       const inboxEl = document.getElementById("inboxList");
       const claimAllBtn = document.getElementById("claimAllInboxBtn");
-      if (claimAllBtn) claimAllBtn.disabled = cnt === 0;
+      if (claimAllBtn) claimAllBtn.style.opacity = cnt === 0 ? "0.45" : "1";
       if (inboxEl) {
         if (cnt === 0) {
           inboxEl.innerHTML = `<div class="bag-empty">受信箱に届いているアイテムはありません。<br><small>アイテムなどが贈られるとここに届きます（受け取り期限：30日間）</small></div>`;
