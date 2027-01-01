@@ -5679,7 +5679,7 @@
           playNextStep();
         }
       } else if (msg.type === "towerOddsUp") {
-        showTowerOddsToast(msg.suits, msg.maxStreak); lastPaneHtml = ""; updateGamePane();
+        showTowerOddsToast(msg.suits, msg.maxStreak, msg.addPct || 0, msg.totalBonusPct || 0); lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "jpGain") {
         setRollTarget("me_jp_value", msg.jpValue || 0, shouldDelayPayout() ? PAYOUT_DELAY_MS : 0);
         showJpGainToast(msg.addedSteps, msg.addedValue, msg.sourceLabel || "");
