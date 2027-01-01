@@ -6538,14 +6538,19 @@
       }
       return [
         {
-          visual: `<div class="ht-cards-mini"><div class="ht-card">${gemSvg("sun")}</div><div class="ht-card">${gemSvg("drop")}</div><span>➡</span><span class="ht-pill neon">PLAYER</span></div>`,
-          title: "PLAYER・BANKER・DRAWを予想",
-          desc: "太陽/しずくでPLAYER、わかば/はなびらでBANKERの5枚役が更新！最終役が強い方が勝利。",
+          visual: `<div class="ht-glass-mini"><div class="ht-gpane"></div><div class="ht-gpane c2"></div><div class="ht-gpane"></div><div class="ht-gpane c3"></div><div class="ht-gpane c4"></div><div class="ht-gpane c2"></div></div>`,
+          title: "Type A：ひび割れ連鎖で一斉粉砕！",
+          desc: "割れたガラスの衝撃波が上下左右へ伝播！💥プリズムボムは周囲8マス破壊、👑ゴールドは配当3倍。",
         },
         {
-          visual: `<div class="ht-cards-mini"><div class="ht-card">${gemSvg("leaf")}</div><div class="ht-card">${gemSvg("flower")}</div><span>➡</span><span class="ht-pill">倍率UP</span></div>`,
-          title: "役が更新されるほど配当倍率アップ",
-          desc: "フォーカードやファイブカード等の強い役が出るほど倍率急上昇！引き分けはDRAWが総取り。",
+          visual: `<div class="ht-pop-wrap"><span class="ht-pill">🔑 封印4枚破壊</span><span>➡</span><span class="ht-pill neon">一斉大崩壊!</span></div>`,
+          title: "Type B：封印解除で盤面まるごと大崩壊！",
+          desc: "通常ガラスで倍率をチャージし、🔑4枚すべて割ると残りのガラスごと一斉大崩壊して特大配当！",
+        },
+        {
+          visual: `<div class="ht-pop-wrap"><span class="ht-pill">6枚連鎖 / 全消し</span><span class="ht-pill neon">残り8枚大崩壊</span></div>`,
+          title: "爽快ブレイクでJPステップ獲得",
+          desc: "Type Aは累計24枚・6枚連鎖or全消し、Type Bは大崩壊2回・残り8枚以上同時大崩壊でSTEP +1。",
         },
       ];
     }
