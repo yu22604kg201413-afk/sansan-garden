@@ -5254,19 +5254,23 @@
         updateUI();
       }
     });
-    ws.addEventListener("close", () => {
+   ws.addEventListener("close", (ev) => {
       bgmPlayer.stop(); setConfetti(false);
       setHistoryBanner([]);
-      setStatusMessage("接続が切れました（再読み込みしてください）");
+      const closeCode = (ev && ev.code) ? ev.code : 0;
+      const reasonTxt = (ev && ev.reason) ? ` / ${ev.reason}` : "";
+      setStatusMessage(`[E1005] 接続が切れました（code:${closeCode}）`);
       clearInfoHistoryTimer();
-      showServerDownModal("サーバーとの接続が切れました。");
+      showAppError("E1005", "サーバーとの接続が切れました", `close code: ${closeCode}${reasonTxt}`, true);
+      showServerDownModal(`サーバーとの接続が切れました（close code: ${closeCode}）。`, "E1005");
     });
     ws.addEventListener("error", () => {
       if (ws.readyState !== WebSocket.OPEN) {
-        showServerDownModal("サーバーへ接続できません。");
+        setStatusMessage("[E1004] サーバーへ接続できません");
+        showAppError("E1004", "サーバーとの通信接続に失敗しました", `接続先: ${wsUrl}`, true);
+        showServerDownModal("サーバーへ接続できません。", "E1004");
       }
     });
-
     // インフォメーション欄：通常ゲーム（内周・外周抽選）中のみ、実況更新の4.5秒後にHISTORY（最新順）へ切替
     const INFO_TO_HISTORY_MS = 4500;
     let latestStatusText = "サーバーに接続中…";
