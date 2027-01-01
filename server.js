@@ -2486,12 +2486,12 @@ function stepSansanJp() {
     return;
   }
   const tl = SANSAN_JP_TIMELINE[sj.spinCount - 1]; if (!tl) return;
-  if (sj.subPhase === "SPINNING") { if (elapsedSec >= tl.stops[0]) { sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(0); } return; }
+  if (sj.subPhase === "SPINNING") { game.statusMessage = "SANSAN JACKPOT 抽選中"; if (elapsedSec >= tl.stops[0]) { sj.subPhase = "STOPPING"; sj.stoppedCount = 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(0); } return; }
   if (sj.subPhase === "STOPPING") {
     while (sj.stoppedCount < SANSAN_JP_REELS && elapsedSec >= tl.stops[sj.stoppedCount]) { const idx = sj.stoppedCount; sj.stoppedCount += 1; sendSfx("pocket_lock"); applySansanJpReelStopMedal(idx); }
     if (sj.stoppedCount >= SANSAN_JP_REELS) {
       for (const ps of Object.values(sj.playersState)) for (let i = 0; i < SANSAN_JP_REELS; i++) if (!ps.locked[i] && ps.spinResults[i] === "jp") ps.locked[i] = true;
-      if (sj.spinCount >= SANSAN_JP_TOTAL_SPINS) { sj.subPhase = "WINNER_DELAY"; sj.winnerReadyAt = nowMs + 7000; syncAllPlayers(); scheduleSaveAll(); }
+      if (sj.spinCount >= SANSAN_JP_TOTAL_SPINS) { sj.subPhase = "WINNER_DELAY"; sj.winnerReadyAt = nowMs + 7000; game.statusMessage = "SANSAN JACKPOT 集計中"; syncAllPlayers(); scheduleSaveAll(); }
       else { sj.subPhase = "SPIN_RESULT"; syncAllPlayers(); scheduleSaveAll(); }
     }
     return;
