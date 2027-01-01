@@ -8172,7 +8172,7 @@
         balloon:  { enabled: document.getElementById("autoEnBalloon").checked,  bet: clampAutoBet(document.getElementById("autoBetBalloon").value),  type: document.getElementById("autoTypeBalloon").value },
         bingo:    { enabled: document.getElementById("autoEnBingo").checked,    bet: clampAutoBet(document.getElementById("autoBetBingo").value),    type: document.getElementById("autoTypeBingo").value },
         tower:    { enabled: document.getElementById("autoEnTower").checked,    bet: clampAutoBet(document.getElementById("autoBetTower").value),    choice: document.getElementById("autoChoiceTower").value },
-        baccarat: { enabled: document.getElementById("autoEnBaccarat").checked, bet: clampAutoBet(document.getElementById("autoBetBaccarat").value), choice: document.getElementById("autoChoiceBaccarat").value },
+        baccarat: { enabled: document.getElementById("autoEnBaccarat").checked, bet: clampAutoBet(document.getElementById("autoBetBaccarat").value), type: document.getElementById("autoChoiceBaccarat").value },
         jpc:      { enabled: document.getElementById("autoEnJpc").checked,      bet: clampAutoBet(document.getElementById("autoBetJpc").value),      station: document.getElementById("autoStationJpc").value },
       };
       try { localStorage.setItem(AUTO_CFG_KEY, JSON.stringify(autoCfg)); } catch (e) {}
