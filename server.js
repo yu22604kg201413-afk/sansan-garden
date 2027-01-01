@@ -1628,6 +1628,8 @@ function restoreActiveRound(saved) {
     innerEntries: Array.isArray(savedJpc.innerEntries) ? savedJpc.innerEntries.slice(0, JPC_MAX_ENTRIES) : [],
     isLastBall: Boolean(savedJpc.isLastBall),
     jpMult: Math.max(1, Math.floor(Number(savedJpc.jpMult) || 1)),
+    wcRound: Math.max(1, Math.floor(Number(savedJpc.wcRound) || 1)),
+    wcBurstTarget: Math.max(1, Math.floor(Number(savedJpc.wcBurstTarget) || WC_BURST_COUNT)),
     wcLaunchedCount: Math.max(0, Math.floor(Number(savedJpc.wcLaunchedCount) || 0)),
     wcBurstTimer: Math.max(0, Number(savedJpc.wcBurstTimer) || 0),
     wcMultiActive: Boolean(savedJpc.wcMultiActive),
