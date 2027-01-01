@@ -2009,9 +2009,14 @@ function calcPlayerBetsSummary(pid) {
     tower: { method1Done: track.tower.method1, method2Done: track.tower.method2, method1Cur: towerCh ? (towerIsPair ? towerPairSum : (game.suitHits[towerCh] || 0)) : 0, method1Target: towerIsPair ? STEP_TARGETS.towerPairStockSum : STEP_TARGETS.towerSingleStock, method2Cur: towerCh ? (towerIsPair ? (game.pairHits[towerCh] || 0) : (game.suitCombos[towerCh] || 0)) : 0, method2Target: towerIsPair ? 1 : STEP_TARGETS.towerSingleLuckCombo },
     baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: bacCh === "player" ? game.baccarat.playerUpdates : bacCh === "banker" ? game.baccarat.bankerUpdates : bacCh === "draw" ? game.ballCount : 0, method1Target: bacCh === "draw" ? STEP_TARGETS.baccaratDrawStockBall : STEP_TARGETS.baccaratStockUpdates },
   };
-  const res = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0, hasLastBets: Boolean(pl && pl.lastRoundBets), balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 }, bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 }, tower: { bet: 0, choice: null, steps: 0, payout: 0 }, baccarat: { bet: 0, choice: null, payout: 0, won: false }, myMiniBet: mb, myMiniResult, stepProgress };
+  const myJpcPayoutInfo = (game.jpc.stationPayouts && game.jpc.stationPayouts[pid]) ? game.jpc.stationPayouts[pid] : null;
+  const res = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0, hasLastBets: Boolean(pl && pl.lastRoundBets), balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 }, bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 }, tower: { bet: 0, choice: null, steps: 0, payout: 0 }, baccarat: { bet: 0, choice: null, payout: 0, won: false }, myMiniBet: mb, myMiniResult, myJpcPayoutInfo, stepProgress };
   if (card) { res.bingo.lines = card.lines; res.bingo.type = card.type; }
-  for (const l of game.roundJpcLogs) { if (l.winnerId === pid) res.jpcPayout += l.jpPrize; if (l.miniWins && l.miniWins[pid]) res.miniJpPayout += l.miniWins[pid]; }
+  for (const l of game.roundJpcLogs) {
+    if (l.stationPayouts && l.stationPayouts[pid]) res.jpcPayout += Math.max(0, Math.floor(Number(l.stationPayouts[pid].prize) || 0));
+    else if (l.winnerId === pid) res.jpcPayout += l.jpPrize || 0;
+    if (l.miniWins && l.miniWins[pid]) res.miniJpPayout += l.miniWins[pid];
+  }
   if (!rec) return res;
   if (rec.balloon) { const bType = rec.balloon.type || "A", pay = Math.floor(rec.balloon.bet * (bType === "B" ? game.balloon.totalRateB : game.balloon.totalRateA) * game.bonusMult); res.balloon = { bet: rec.balloon.bet, type: bType, payout: pay }; res.totalBet += rec.balloon.bet; res.totalPayout += pay; }
   if (rec.bingo) { const gType = rec.bingo.type || (card ? card.type : "A"), lines = card ? card.lines : 0, pay = Math.floor(rec.bingo.bet * calcBingoLineRate(lines, gType) * game.bonusMult); res.bingo = { bet: rec.bingo.bet, type: gType, payout: pay, lines }; res.totalBet += rec.bingo.bet; res.totalPayout += pay; }
