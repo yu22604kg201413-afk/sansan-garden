@@ -5858,6 +5858,7 @@
     }
 
     function drawWheel() {
+      if (serverState && serverState.phase === "SANSAN_JP") updateSansanJpOverlay(serverState);
       const towerChoice = mySummary.tower.choice || selectedTowerChoice;
       if (wheelMode === "2d") {
         renderWheel2D(serverState, towerChoice, ballTrail);
