@@ -5583,6 +5583,7 @@
       } else if (msg.type === "notice") {
         showNotice(msg.text);
       } else if (msg.type === "state") {
+        if (window.__sansanBootState) { window.__sansanBootState.stateReceived = true; window.__sansanBootState.step = "稼働中"; }
         serverState = msg;
         flushBucketRolls(msg.numSyncBucket);
         document.body.classList.remove("mode-sansan", "mode-revival", "mode-jpc");
