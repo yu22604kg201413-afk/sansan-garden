@@ -6416,7 +6416,7 @@
       } else if (act === "cancelBet") {
         ws.send(JSON.stringify({ type: "cancelBet", game: el.dataset.game }));
       } else if (act === "selectMiniSt") {
-        if (serverState && serverState.phase !== "JPC_PREP") return;
+        if (serverState && serverState.phase !== "JPC_PREP") { showAppError("E2007", "ミニJP予想の受付時間外のためステーションを変更できません"); return; }
         selectedMiniStation = parseInt(el.dataset.val, 10);
         if (mySummary.myMiniBet) ws.send(JSON.stringify({ type: "changeMiniJpStation", station: selectedMiniStation }));
         lastPaneHtml = ""; updateGamePane();
