@@ -1572,10 +1572,19 @@ function restoreActiveRound(saved) {
 
   game.bets.clear();
   for (const [pid, rec] of Object.entries(saved.bets || {})) game.bets.set(pid, rec);
+  game.poLevel = clampPoLevel(saved.poLevel || 5);
   game.bingoCards.clear();
   for (const [pid, card] of Object.entries(saved.bingoCards || {})) game.bingoCards.set(pid, card);
+  game.bingoFreeCounts.clear();
+  for (const [pid, fc] of Object.entries(saved.bingoFreeCounts || {})) game.bingoFreeCounts.set(pid, Math.max(0, Math.min(9, Math.floor(Number(fc) || 0))));
+  game.balloonACards.clear();
+  for (const [pid, ba] of Object.entries(saved.balloonACards || {})) {
+    const mergedA = { ...createInitialBalloonAState(), ...(ba || {}) };
+    if (!PAIR_IDS.includes(mergedA.spPairId)) mergedA.spPairId = PAIR_IDS[Math.floor(Math.random() * PAIR_IDS.length)];
+    mergedA.chanceTimeLeft = Math.max(0, Math.floor(Number(mergedA.chanceTimeLeft) || 0));
+    game.balloonACards.set(pid, mergedA);
+  }
   restoreBingoNextNumsFromSave(saved);
-
   game.roundStepTrack.clear();
   for (const [pid, tr] of Object.entries(saved.roundStepTrack || {})) game.roundStepTrack.set(pid, tr);
   game.roundMiniTotalBets.clear();
