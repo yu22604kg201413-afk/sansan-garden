@@ -5948,7 +5948,9 @@
     function renderAddBetBarHtml(gKey, canBet, curBet) {
       if (!canBet) return "";
       const atMax = curBet >= 1000;
-      return `<div class="bet-bar-new"><div class="bet-cur-badge num-3d">BET <span>${curBet.toLocaleString()}</span> / 1,000</div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="10" ${atMax ? "disabled" : ""}>+10</button><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="100" ${atMax ? "disabled" : ""}>+100</button><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="1000" ${atMax ? "disabled" : ""}>+1000</button><button class="cancel-btn" data-action="cancelBet" data-game="${gKey}" ${curBet > 0 ? "" : "disabled"}>取消</button></div></div>`;
+      const maxSt = atMax ? 'style="opacity:0.45;"' : "";
+      const canSt = curBet > 0 ? "" : 'style="opacity:0.45;"';
+      return `<div class="bet-bar-new"><div class="bet-cur-badge num-3d">BET <span>${curBet.toLocaleString()}</span> / 1,000</div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="10" ${maxSt}>+10</button><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="100" ${maxSt}>+100</button><button class="add-bet-btn num-3d" data-action="addBet" data-game="${gKey}" data-amt="1000" ${maxSt}>+1000</button><button class="cancel-btn" data-action="cancelBet" data-game="${gKey}" ${canSt}>取消</button></div></div>`;
     }
     const getTowerChoiceLabel = (ch) => PAIR_MAP[ch] ? suitHtml(ch) : SUIT_COLOR[ch] ? gemSvg(ch) : "-";
     const getBacLabel = (ch) => ch === "player" ? "PLAYER" : ch === "banker" ? "BANKER" : ch === "draw" ? "DRAW" : "-";
@@ -5956,10 +5958,9 @@
       const bar = document.getElementById("bulkBetBar"), isBetting = Boolean(serverState && serverState.phase === "BETTING");
       bar.style.display = isBetting ? "flex" : "none";
       if (!isBetting) return;
-      document.getElementById("rebetBtn").disabled = !(me.hasLastBets || mySummary.hasLastBets);
-      document.getElementById("cancelAllBtn").disabled = mySummary.totalBet <= 0;
+      document.getElementById("rebetBtn").style.opacity = (me.hasLastBets || mySummary.hasLastBets) ? "1" : "0.45";
+      document.getElementById("cancelAllBtn").style.opacity = mySummary.totalBet > 0 ? "1" : "0.45";
     }
-
     function buildJpcPaneHtml(st) {
       const jp = st.jpc, isPrep = st.phase === "JPC_PREP", isResult = st.phase === "JPC_RESULT";
       const isInnerStage = st.phase === "ROLLING_JPC_INNER" || (st.phase === "INNER_DELAY" && st.bgmScene === "jpc_inner") || (st.phase === "COLLECTING" && st.ball && st.ball.mode === "inner") || isResult;
