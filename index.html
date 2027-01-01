@@ -6471,16 +6471,17 @@
     document.getElementById("nameChangeForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const nameEl = document.getElementById("settingsNameInput");
-      if (me.isDiscord) { showNotice("Discord連携中は名前を変更できません"); return; }
+      if (me.isDiscord) { showAppError("E3005", "Discord連携中は名前を変更できません"); return; }
       const nextAt = Number(me.nextNameChangeAt) || 0;
       if (nextAt > Date.now()) {
         const remainDays = Math.ceil((nextAt - Date.now()) / (24 * 60 * 60 * 1000));
-        showNotice(`名前はあと${remainDays}日間変更できません（90日制限）`);
+        showAppError("E3005", `名前はあと${remainDays}日間変更できません（90日制限）`);
         if (nameEl) nameEl.value = me.name;
         return;
       }
       const nextName = String((nameEl && nameEl.value) || "").trim().slice(0, 12);
-      if (!nextName || nextName === me.name) { if (nameEl) nameEl.value = me.name; return; }
+      if (!nextName) { showAppError("E3005", "名前を入力してください（12文字以内）"); if (nameEl) nameEl.value = me.name; return; }
+      if (nextName === me.name) { showAppError("E3005", "現在と同じ名前には変更できません"); if (nameEl) nameEl.value = me.name; return; }
       if (!window.confirm(`名前を「${nextName}」に変更しますか？\n変更すると90日間は再変更できません。`)) {
         if (nameEl) nameEl.value = me.name;
         return;
