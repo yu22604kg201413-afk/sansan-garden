@@ -4413,7 +4413,7 @@
   <script>
     // 独立エラー監視（メインスクリプト構文エラー・接続停滞を必ず画面にエラーコード表示）
     (function () {
-      const boot = { scriptStarted: false, connected: false, joined: false, step: "スクリプト初期化中" };
+      const boot = { scriptStarted: false, connected: false, joined: false, stateReceived: false, step: "スクリプト初期化中" };
       window.__sansanBootState = boot;
 
       function esc(s) {
