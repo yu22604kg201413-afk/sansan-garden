@@ -6568,13 +6568,16 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.url) {
-          msgEl.className = "uid-msg err"; msgEl.textContent = data.error || "決済ページを開けませんでした";
+          const em = data.error || "決済ページを開けませんでした";
+          msgEl.className = "uid-msg err"; msgEl.textContent = `[E5002] ${em}`;
+          showAppError("E5002", em, `HTTP ${resp.status}`);
           btn.disabled = false; return;
         }
         if (isDiscordActivity) window.open(data.url, "_blank", "noopener");
         else location.href = data.url;
       } catch (err) {
-        msgEl.className = "uid-msg err"; msgEl.textContent = "通信エラーが発生しました";
+        msgEl.className = "uid-msg err"; msgEl.textContent = "[E5002] 通信エラーが発生しました";
+        showAppError("E5002", "決済サーバーとの通信に失敗しました", err && err.message ? err.message : "");
         btn.disabled = false;
       }
     });
