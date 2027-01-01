@@ -5664,8 +5664,8 @@
             lastPaneHtml = "";
             updateGamePane();
             stepIdx += 1;
-            const waitMs = cur.kind === "grand" ? 780 : cur.kind === "gravity" ? 420 : cur.kind === "reset" ? 560 : 360;
-            shatterFxTimer = setTimeout(playNextStep, isLast ? 620 : waitMs);
+            const waitMs = cur.kind === "grand" ? 900 : cur.kind === "gravity" ? 520 : cur.kind === "reset" ? 680 : 520;
+            shatterFxTimer = setTimeout(playNextStep, isLast ? 760 : waitMs);
           };
           playNextStep();
         }
