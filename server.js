@@ -2870,8 +2870,7 @@ function launchOuterBall(mode = "normal") {
       game.ballCount += 1; serverStats.ballsSinceLastJpc += 1;
       game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false;
       if (game.ballCount === 4) game.patternIndex = pickRandomPattern(game.patternIndex);
-      game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;
-      if (game.ballCount === STEP_TARGETS.baccaratDrawStockBall) { for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "draw") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏DRAW 31球到達"); syncAllPlayers(); scheduleSaveAll(); }
+    game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;  
     }
     game.phase = "ROLLING_OUTER";
   } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
