@@ -907,12 +907,51 @@ const OUTER_PATTERNS = [
 ];
 const REVIVAL_OUTER_POCKETS = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? "rev_ok" : "rev_ng"));
 const JPC_OUTER_POCKETS = [1,2,3,4,5,6,7,8,9,10,1,2,3,4,5,6,7,8,9,10].map((n) => `st_${n}`);
-const JPC_INNER_POCKETS = [
-  { id: "jp2x", isJp: true, jpMult: 2, emoji: "👑JP×2", color: "#ff9f43" }, { id: "m1", isJp: false, jpMult: 0, emoji: "MISS", color: "#4b5563" },
-  { id: "jp1", isJp: true, jpMult: 1, emoji: "👑JP", color: "#f1c40f" }, { id: "m2", isJp: false, jpMult: 0, emoji: "MISS", color: "#4b5563" },
-  { id: "m3", isJp: false, jpMult: 0, emoji: "MISS", color: "#4b5563" }, { id: "jp2", isJp: true, jpMult: 1, emoji: "👑JP", color: "#f1c40f" },
-  { id: "m4", isJp: false, jpMult: 0, emoji: "MISS", color: "#4b5563" },
+const JPC_MAX_ENTRIES = 6;
+const JPC_STATION_COLORS = [
+  "#e74c3c", "#e67e22", "#d4ac0d", "#27ae60", "#16a085",
+  "#2980b9", "#6c5ce7", "#a55eea", "#e84393", "#00a8ff",
 ];
+function calcWonderfulChallengeRate(hits) {
+  const h = Math.max(0, Math.floor(Number(hits) || 0));
+  if (h >= 3) return 0.4;
+  if (h === 2) return 0.2;
+  if (h === 1) return 0.1;
+  return 0;
+}
+function buildJpcInnerPockets(jpcState) {
+  const entries = (jpcState && Array.isArray(jpcState.innerEntries)) ? jpcState.innerEntries : [];
+  const pockets = [];
+  for (let i = 0; i < JPC_MAX_ENTRIES; i++) {
+    const stNum = Number(entries[i]) || 0;
+    if (stNum >= 1 && stNum <= 10) {
+      pockets.push({
+        id: `jpc_st_${i}_${stNum}`,
+        isJpUp: false,
+        stationNum: stNum,
+        emoji: `ST.${stNum}`,
+        color: JPC_STATION_COLORS[(stNum - 1) % JPC_STATION_COLORS.length],
+      });
+    } else {
+      pockets.push({
+        id: `jpc_empty_${i}`,
+        isJpUp: false,
+        stationNum: null,
+        emoji: i === JPC_MAX_ENTRIES - 1 ? "🔥LAST" : `枠${i + 1}`,
+        color: "#334155",
+      });
+    }
+  }
+  const nextMult = Math.max(1, Math.floor(Number(jpcState && jpcState.jpMult) || 1)) + 1;
+  pockets.push({
+    id: "jpc_up",
+    isJpUp: true,
+    stationNum: null,
+    emoji: `⬆JP×${nextMult}`,
+    color: "#f59e0b",
+  });
+  return pockets;
+}
 const RC_ITEM = { p100: { multAdd: 1.0, emoji: "+100%", label: "復活＆配当 +100% 大UP！！", color: "#f1c40f" }, p50: { multAdd: 0.5, emoji: "+50%", label: "復活＆配当 +50% UP！", color: "#e67e22" }, p10: { multAdd: 0.1, emoji: "+10%", label: "復活＆配当 +10% UP！", color: "#16a085" }, miss: { multAdd: 0.0, emoji: "MISS", label: "上乗せなし（復活再開！）", color: "#576574" } };
 const REVIVAL_CONTINUE_PATTERNS = [["p100","p10","miss","p50","p10","miss","p10","miss"],["p100","p50","p10","miss","p50","p10","miss","miss"],["p100","miss","p10","p50","miss","p10","p10","miss"],["p50","p100","miss","p10","miss","p50","miss","p10"]].map((arr, pIdx) => arr.map((k, i) => ({ id: `rc_${pIdx}_${i}`, ...RC_ITEM[k] })));
 const RR_ITEM = { r20: { retMult: 2.0, emoji: "×2.0", label: "BETの2.0倍 返還！！", color: "#f1c40f" }, r10: { retMult: 1.0, emoji: "×1.0", label: "BETの1.0倍 返還！", color: "#2ecc71" }, r05: { retMult: 0.5, emoji: "×0.5", label: "BETの0.5倍 返還！", color: "#3498db" }, miss: { retMult: 0.0, emoji: "MISS", label: "返還なし（MISS）", color: "#576574" } };
