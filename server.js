@@ -929,7 +929,7 @@ function buildJpcInnerPockets(jpcState) {
         id: `jpc_st_${i}_${stNum}`,
         isJpUp: false,
         stationNum: stNum,
-        emoji: `ST.${stNum}`,
+        emoji: String(stNum),
         color: JPC_STATION_COLORS[(stNum - 1) % JPC_STATION_COLORS.length],
       });
     } else {
