@@ -1338,6 +1338,7 @@ function serializeActiveRound() {
       vy: ball.vy,
       age: ball.age,
       stickDuration: ball.stickDuration,
+      stickScale: Number(ball.stickScale) || 1.0,
       lockedIndex: ball.lockedIndex,
       lockAge: ball.lockAge,
     },
