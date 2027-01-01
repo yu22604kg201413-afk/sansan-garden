@@ -2386,7 +2386,9 @@ function launchOuterBall(mode = "normal") {
   sendSfx("launch");
 }
 function launchInnerBall(kind) {
-  ball.active = true; ball.mode = "inner"; ball.age = 0; ball.lockedIndex = null; ball.stickDuration = pickBallStickDuration();
+  ball.active = true; ball.mode = "inner"; ball.age = 0; ball.lockedIndex = null;
+  ball.stickScale = (kind === "special" || kind === "jpc") ? 2.0 : 1.0;
+  ball.stickDuration = pickBallStickDuration() * ball.stickScale;
   const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.7 ? 1 : -1, speed = 8.0 + Math.random() * 2.0;
   ball.x = CX + Math.cos(a0) * 91; ball.y = CY + Math.sin(a0) * 91;
   ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.12 + Math.random() * 0.2); ball.vy = Math.cos(a0) * speed * dir - Math.sin(a0) * (0.12 + Math.random() * 0.2);
