@@ -6329,14 +6329,16 @@
           ctx.strokeStyle = isHit ? (pulse > 0.5 ? "#fff" : "#ffe066") : "rgba(255,255,255,0.55)";
           ctx.stroke();
 
-          const rawLbl = String(p.emoji || "");
-          const shortLbl = Array.isArray(p.suits)
-            ? (WHEEL2D_SUIT_GLYPH[p.suits[0]] || "") + (WHEEL2D_SUIT_GLYPH[p.suits[1]] || "")
-            : rawLbl.replace(/^[^\w+\-×ST枠]+/u, "").slice(0, 5) || rawLbl.slice(0, 3);
-          ctx.font = shortLbl.length >= 4 ? "bold 8.5px sans-serif" : "bold 10px sans-serif";
-          ctx.fillStyle = "#fff";
-          ctx.fillText(shortLbl, px, py + 0.5);
-        }
+          if (Array.isArray(p.suits) && p.suits.length === 2) {
+            drawSuitSymbol2D(px - pR * 0.36, py, pR * 0.34, p.suits[0]);
+            drawSuitSymbol2D(px + pR * 0.36, py, pR * 0.34, p.suits[1]);
+          } else {
+            const rawLbl = String(p.emoji || "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
+            const shortLbl = rawLbl.slice(0, 5) || "SP";
+            ctx.font = shortLbl.length >= 4 ? "bold 8.5px sans-serif" : "bold 10px sans-serif";
+            ctx.fillStyle = "#fff";
+            ctx.fillText(shortLbl, px, py + 0.5);
+          }
 
         // 中央ハブ
         const hubGrad = ctx.createRadialGradient(CX - 5, CY - 5, 2, CX, CY, 22);
