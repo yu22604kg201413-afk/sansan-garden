@@ -7400,7 +7400,7 @@
       const filtered = missions.filter((m) => m.category === activeMissionCat);
       const claimableInCat = filtered.filter((m) => m.completed && !m.claimed).length;
       const claimAllBtn = document.getElementById("claimAllMissionsBtn");
-      if (claimAllBtn) claimAllBtn.disabled = claimableInCat === 0;
+      if (claimAllBtn) claimAllBtn.style.opacity = claimableInCat === 0 ? "0.45" : "1";
 
       const getNextDailyResetMsClient = (nowMs = Date.now()) => {
         const shifted = new Date(nowMs + 4 * 60 * 60 * 1000);
