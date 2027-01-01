@@ -3744,48 +3744,47 @@
           <span class="menu-sub-title">オプション</span>
           <button type="button" class="btn-small" data-menu-open="home">← メニューへ</button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px;">
-          <button type="button" class="mission-tab-btn active" data-opt-tab="sound">サウンド設定</button>
-          <button type="button" class="mission-tab-btn" data-opt-tab="dev">開発用設定</button>
-        </div>
-        <div id="optPaneSound" class="menu-info-card">
-          <div class="menu-info-lbl" style="margin-bottom:8px;">サウンド設定</div>
-          <div class="menu-action-row">
-            <button type="button" class="menu-action-btn" id="bgmBtn">🎵 BGM:ON</button>
-            <button type="button" class="menu-action-btn" id="soundBtn">🔊 SE:ON</button>
-            <button type="button" class="menu-action-btn" id="mixerBtn" data-menu-open="mixer">🎚️ 音量ミキサー</button>
+        <div style="display:flex;flex-direction:column;gap:10px;max-width:640px;margin:0 auto;">
+          <div id="optPaneSound" class="menu-info-card" style="margin-bottom:0;">
+            <div class="menu-info-lbl" style="margin-bottom:8px;">サウンド設定</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button type="button" class="menu-action-btn" style="flex:none;width:100%;" id="bgmBtn">🎵 BGM:ON</button>
+              <button type="button" class="menu-action-btn" style="flex:none;width:100%;" id="soundBtn">🔊 SE:ON</button>
+              <button type="button" class="menu-action-btn" style="flex:none;width:100%;" id="mixerBtn" data-menu-open="mixer">🎚️ 音量ミキサー</button>
+            </div>
           </div>
-        </div>
-        <div id="optPaneDev" class="menu-info-card" style="display:none;">
-          <div class="menu-info-lbl" style="margin-bottom:6px;">開発用設定（パスワード認証）</div>
-          <form class="uid-form" id="devAuthForm" autocomplete="off">
-            <input class="uid-input" id="devPassInput" type="password" style="text-transform:none;letter-spacing:0.06em;" placeholder="パスワードを入力" />
-            <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">解除</button>
-          </form>
-          <div class="uid-msg" id="devAuthMsg"></div>
-          <div id="devSecretPanel" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
-            <div class="menu-info-lbl" style="color:#ffe07d;margin-bottom:8px;">裏設定メニュー</div>
-            <div class="menu-action-row" style="margin-bottom:8px;">
-              <button type="button" class="menu-action-btn" data-dev-action="forceSansanJp">👑 SANSAN JACKPOT 強制発動</button>
-              <button type="button" class="menu-action-btn" data-dev-action="forceSansanTime">🌻 SANSAN TIME 強制突入</button>
-              <button type="button" class="menu-action-btn" data-dev-action="forceJpc">🌟 WC 強制突入</button>
-            </div>
-           <div class="menu-info-lbl" style="margin-bottom:4px;">SJP リール開始オフセット（早い時は ＋ で遅らせる）：<strong class="num-3d" id="devSjpOffsetText">+0.80秒</strong></div>
-            <div class="menu-action-row" style="margin-bottom:8px;">
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="-0.50">-0.50s</button>
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="-0.10">-0.10s</button>
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="-0.01">-0.01s</button>
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="0.01">+0.01s</button>
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="0.10">+0.10s</button>
-              <button type="button" class="btn-small num-3d" data-dev-action="adjustSjpOffset" data-dev-delta="0.50">+0.50s</button>
-            </div>
-            <div class="menu-action-row" style="margin-bottom:8px;">
-              <button type="button" class="menu-action-btn" data-dev-action="addMedals" data-dev-amt="10000">🪙 メダル +10,000</button>
-              <button type="button" class="menu-action-btn" data-dev-action="addMedals" data-dev-amt="100000">🪙 メダル +100,000</button>
-              <button type="button" class="menu-action-btn" data-dev-action="addJpStep">⭐ JP STEP +1</button>
-            </div>
-            <div class="menu-action-row">
-              <button type="button" class="menu-action-btn" data-dev-action="skipToBetting">🔄 ベットタイムへ移行</button>
+          <div id="optPaneDev" class="menu-info-card" style="margin-bottom:0;">
+            <div class="menu-info-lbl" style="margin-bottom:6px;">開発用設定（パスワード認証）</div>
+            <form class="uid-form" id="devAuthForm" autocomplete="off">
+              <input class="uid-input" id="devPassInput" type="password" style="text-transform:none;letter-spacing:0.06em;" placeholder="パスワードを入力" />
+              <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">解除</button>
+            </form>
+            <div class="uid-msg" id="devAuthMsg"></div>
+            <div id="devSecretPanel" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+              <div class="menu-info-lbl" style="color:#ffe07d;margin-bottom:8px;">裏設定メニュー（現在OUT：<strong id="devOutStatusText">有効</strong>）</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="disableOut">🛡️ OUT無効化</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="enableOut">🍂 OUT有効化</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="forceOut">💥 強制OUT（10球以内初回はリバイバル抽選）</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="forceSansanJp">👑 SANSAN JACKPOT 強制発動</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="forceSansanTime">🌻 SANSAN TIME 強制突入</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="forceJpc">🌟 WC 強制突入</button>
+                <div style="padding:8px;border-radius:10px;background:rgba(0,0,0,0.28);border:1px solid rgba(216,178,94,0.28);">
+                  <div class="menu-info-lbl" style="margin-bottom:6px;">SJP リール開始オフセット：<strong class="num-3d" id="devSjpOffsetText">+0.80秒</strong></div>
+                  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="-0.50">-0.50s</button>
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="-0.10">-0.10s</button>
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="-0.01">-0.01s</button>
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="0.01">+0.01s</button>
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="0.10">+0.10s</button>
+                    <button type="button" class="btn-small num-3d" style="justify-content:center;" data-dev-action="adjustSjpOffset" data-dev-delta="0.50">+0.50s</button>
+                  </div>
+                </div>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="addMedals" data-dev-amt="10000">🪙 メダル +10,000</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="addMedals" data-dev-amt="100000">🪙 メダル +100,000</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="addJpStep">⭐ JP STEP +1</button>
+                <button type="button" class="menu-action-btn" style="flex:none;width:100%;" data-dev-action="skipToBetting">🔄 ベットタイムへ移行</button>
+              </div>
             </div>
           </div>
         </div>
