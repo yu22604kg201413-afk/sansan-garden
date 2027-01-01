@@ -834,7 +834,7 @@ const MAX_JP_STEPS = 10, JPC_ENTRY_STEPS = 5, BINGO_DOUBLE_OPEN_RATE = 0, PO_WIN
 const ALLOWED_REACTIONS = ["👍", "🔥", "😂", "👑"];
 
 const SANSAN_JP_START = 1000, SANSAN_JP_MAX = 99999, SANSAN_JP_REELS = 5, SANSAN_JP_WINNER_HOLD_SEC = 12.0;
-const SANSAN_JP_AUDIO_OFFSET_SEC = 0.00;
+let sansanJpAudioOffset = 1.20;
 const SANSAN_JP_TIMELINE = [
   { spin: 1,  start: 6.20,  stops: [7.68,  8.42,  8.98,  9.35,  9.72] },
   { spin: 2,  start: 12.13, stops: [13.61, 14.35, 14.91, 15.28, 15.65] },
