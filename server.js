@@ -2861,285 +2861,552 @@ function stepPhysics(dt) {
 function ensureBetRecord(player) { if (!game.bets.has(player.id)) game.bets.set(player.id, { id: player.id, name: player.name, balloon: null, bingo: null, tower: null, baccarat: null }); return game.bets.get(player.id); }
 function refundAllCurrentBets(player) { const rec = game.bets.get(player.id); if (!rec) return 0; let refunded = 0; for (const gKey of ["balloon","bingo","tower","baccarat"]) if (rec[gKey]) { refunded += rec[gKey].bet; player.medals += rec[gKey].bet; rec[gKey] = null; } return refunded; }
 
+function sendError(ws, code, text, detail = "") {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({ type: "error", code: String(code || "E5004"), text: String(text || "処理に失敗しました"), detail: detail ? String(detail) : "" }));
+  }
+}
+
 wss.on("connection", (ws, req) => {
   ws.netPlayerId = getNetworkPlayerId(req); ws.lastChatAt = 0;
   ws.on("close", () => { if (ws.playerId) releaseStationIfDisconnected(ws.playerId); });
   ws.on("message", (raw) => {
-    let msg; try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
-    if (msg.type === "join") {
-      const linkedPlayer = findPlayerByUserId(msg.userId);
-      const rawCid = String(msg.clientId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
-      const pid = linkedPlayer ? linkedPlayer.id : (rawCid ? `cid_${rawCid}` : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
-      ws.playerId = pid; const stNo = assignStationToPlayer(pid);
-      let discordName = null; if (msg.authToken && pendingAuth.has(msg.authToken)) { const auth = pendingAuth.get(msg.authToken); pendingAuth.delete(msg.authToken); if (auth && auth.expiresAt > Date.now()) discordName = auth.name; }
-      if (!linkedPlayer && !players.has(pid) && ws.netPlayerId && players.has(ws.netPlayerId) && ws.netPlayerId !== pid) {
-        const oldP = players.get(ws.netPlayerId);
-        players.delete(ws.netPlayerId);
-        players.set(pid, { ...oldP, id: pid, userId: oldP.userId || generateUniqueUserId(), nameChangedAt: oldP.nameChangedAt || 0, stationNo: stNo });
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch (e) {
+      sendError(ws, "E5004", "リクエストデータの解析に失敗しました");
+      return;
+    }
+    try {
+      if (msg.type === "join") {
+        const linkedPlayer = findPlayerByUserId(msg.userId);
+        const rawCid = String(msg.clientId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+        const pid = linkedPlayer ? linkedPlayer.id : (rawCid ? `cid_${rawCid}` : `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+        ws.playerId = pid; const stNo = assignStationToPlayer(pid);
+        let discordName = null; if (msg.authToken && pendingAuth.has(msg.authToken)) { const auth = pendingAuth.get(msg.authToken); pendingAuth.delete(msg.authToken); if (auth && auth.expiresAt > Date.now()) discordName = auth.name; }
+        if (!linkedPlayer && !players.has(pid) && ws.netPlayerId && players.has(ws.netPlayerId) && ws.netPlayerId !== pid) {
+          const oldP = players.get(ws.netPlayerId);
+          players.delete(ws.netPlayerId);
+          players.set(pid, { ...oldP, id: pid, userId: oldP.userId || generateUniqueUserId(), nameChangedAt: oldP.nameChangedAt || 0, stationNo: stNo });
+          scheduleSaveAll();
+        }
+        if (!players.has(pid)) { players.set(pid, { id: pid, userId: generateUniqueUserId(), nameChangedAt: 0, name: discordName || String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`, medals: INITIAL_MEDALS, tickets: 0, ticketsFree: 0, ticketsPaid: 0, isDiscord: Boolean(discordName), jpSteps: 0, jpValue: 0, pendingCompensation: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false, level: 1, exp: 0, totalExp: 0, activeCloverBuff: false, missions: normalizePlayerMissions(null), items: {}, itemLots: {}, inbox: [], stats: createEmptyStats() }); scheduleSaveAll(); }
+        else { const p = players.get(pid); p.stationNo = stNo; ensurePlayerStats(p).lastActiveAt = Date.now(); if (!p.userId) { p.userId = generateUniqueUserId(); scheduleSaveAll(); } if (discordName) { p.name = discordName; p.isDiscord = true; scheduleSaveAll(); } }
+        const p = players.get(pid); const hadLoginMission = Boolean(p.missions && p.missions.progress && p.missions.progress.main_first_login); addMissionProgress(p, "login", 1); if (!hadLoginMission && p.missions && p.missions.progress && p.missions.progress.main_first_login) scheduleSaveAll(); sendPlayerUpdate(ws, p); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws); ws.send(JSON.stringify({ type: "chatHistory", messages: chatHistory }));
+        if (p.pendingCompensation > 0) { const comp = p.pendingCompensation; p.pendingCompensation = 0; scheduleSaveAll(); ws.send(JSON.stringify({ type: "compensationNotice", amount: comp })); }
+        return;
+      }
+
+      const player = ws.playerId ? players.get(ws.playerId) : null;
+      if (!player) {
+        sendError(ws, "E3001", "プレイヤー情報が未同期です。再読み込みしてください");
+        return;
+      }
+
+      if (msg.type === "chat") {
+        const now = Date.now();
+        if (now - ws.lastChatAt < 700) {
+          sendError(ws, "E3002", "チャットの連続送信はできません（少し待ってから送信してください）");
+          return;
+        }
+        const text = String(msg.text || "").replace(/\r?\n/g, " ").trim().slice(0, 100);
+        if (!text) {
+          sendError(ws, "E3002", "メッセージを入力してください");
+          return;
+        }
+        ws.lastChatAt = now;
+        const entry = { id: `${now}_${Math.random().toString(36).slice(2, 7)}`, playerId: player.id, stationNo: player.stationNo || 1, name: player.name, text, time: getJstTimeString(), reactions: {} };
+        chatHistory.push(entry); if (chatHistory.length > MAX_CHAT_HISTORY) chatHistory.shift();
+        broadcast({ type: "chatMessage", message: entry, isSystem: false });
+        return;
+      }
+
+      if (msg.type === "chatReaction") {
+        const messageId = String(msg.messageId || "");
+        const emoji = String(msg.emoji || "");
+        if (!ALLOWED_REACTIONS.includes(emoji)) {
+          sendError(ws, "E3003", "使用できないリアクションです");
+          return;
+        }
+        const target = chatHistory.find((m) => m.id === messageId);
+        if (!target) {
+          sendError(ws, "E3003", "対象のチャットメッセージが見つかりません");
+          return;
+        }
+        if (!target.reactions) target.reactions = {};
+        const list = Array.isArray(target.reactions[emoji]) ? target.reactions[emoji] : [];
+        const idx = list.indexOf(player.id);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(player.id);
+        if (list.length === 0) delete target.reactions[emoji];
+        else target.reactions[emoji] = list;
+        broadcast({ type: "chatReaction", messageId, reactions: target.reactions });
+        return;
+      }
+
+      if (msg.type === "switchUserId") {
+        const now = Date.now();
+        if (ws.lastUidSwitchAt && now - ws.lastUidSwitchAt < 1500) {
+          ws.send(JSON.stringify({ type: "userIdResult", ok: false, code: "E3004", error: "[E3004] 少し待ってから再試行してください" }));
+          sendError(ws, "E3004", "ユーザーID切替は少し待ってから再試行してください");
+          return;
+        }
+        ws.lastUidSwitchAt = now;
+        const target = findPlayerByUserId(msg.userId);
+        if (!target) {
+          ws.send(JSON.stringify({ type: "userIdResult", ok: false, code: "E3004", error: "[E3004] そのユーザーIDは見つかりません（例：SS-ABCD-1234）" }));
+          sendError(ws, "E3004", "そのユーザーIDは見つかりません（例：SS-ABCD-1234）");
+          return;
+        }
+        const oldPid = ws.playerId;
+        if (target.id === oldPid) {
+          ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name, alreadySame: true }));
+          return;
+        }
+        ws.playerId = target.id;
+        if (oldPid) releaseStationIfDisconnected(oldPid);
+        target.stationNo = assignStationToPlayer(target.id);
         scheduleSaveAll();
-      }
-      if (!players.has(pid)) { players.set(pid, { id: pid, userId: generateUniqueUserId(), nameChangedAt: 0, name: discordName || String(msg.name || "").trim().slice(0, 12) || `プレイヤー${guestCounter++}`, medals: INITIAL_MEDALS, tickets: 0, ticketsFree: 0, ticketsPaid: 0, isDiscord: Boolean(discordName), jpSteps: 0, jpValue: 0, pendingCompensation: 0, stationNo: stNo, bingoType: "A", balloonType: "A", lastRoundBets: null, jpcEnteredThisRound: false, level: 1, exp: 0, totalExp: 0, activeCloverBuff: false, missions: normalizePlayerMissions(null), items: {}, itemLots: {}, inbox: [], stats: createEmptyStats() }); scheduleSaveAll(); }
-      else { const p = players.get(pid); p.stationNo = stNo; ensurePlayerStats(p).lastActiveAt = Date.now(); if (!p.userId) { p.userId = generateUniqueUserId(); scheduleSaveAll(); } if (discordName) { p.name = discordName; p.isDiscord = true; scheduleSaveAll(); } }
-      const p = players.get(pid); const hadLoginMission = Boolean(p.missions && p.missions.progress && p.missions.progress.main_first_login); addMissionProgress(p, "login", 1); if (!hadLoginMission && p.missions && p.missions.progress && p.missions.progress.main_first_login) scheduleSaveAll(); sendPlayerUpdate(ws, p); ws.send(JSON.stringify(buildSnapshot())); sendMyRoundState(ws); ws.send(JSON.stringify({ type: "chatHistory", messages: chatHistory }));
-      if (p.pendingCompensation > 0) { const comp = p.pendingCompensation; p.pendingCompensation = 0; scheduleSaveAll(); ws.send(JSON.stringify({ type: "compensationNotice", amount: comp })); }
-      return;
-    }
-    const player = ws.playerId ? players.get(ws.playerId) : null; if (!player) return;
-    if (msg.type === "chat") {
-      const now = Date.now(); if (now - ws.lastChatAt < 700) return;
-      const text = String(msg.text || "").replace(/\r?\n/g, " ").trim().slice(0, 100); if (!text) return;
-      ws.lastChatAt = now;
-      const entry = { id: `${now}_${Math.random().toString(36).slice(2, 7)}`, playerId: player.id, stationNo: player.stationNo || 1, name: player.name, text, time: getJstTimeString(), reactions: {} };
-      chatHistory.push(entry); if (chatHistory.length > MAX_CHAT_HISTORY) chatHistory.shift();
-      broadcast({ type: "chatMessage", message: entry, isSystem: false });
-      return;
-    }
-    if (msg.type === "chatReaction") {
-      const messageId = String(msg.messageId || "");
-      const emoji = String(msg.emoji || "");
-      if (!ALLOWED_REACTIONS.includes(emoji)) return;
-      const target = chatHistory.find((m) => m.id === messageId);
-      if (!target) return;
-      if (!target.reactions) target.reactions = {};
-      const list = Array.isArray(target.reactions[emoji]) ? target.reactions[emoji] : [];
-      const idx = list.indexOf(player.id);
-      if (idx >= 0) list.splice(idx, 1);
-      else list.push(player.id);
-      if (list.length === 0) delete target.reactions[emoji];
-      else target.reactions[emoji] = list;
-      broadcast({ type: "chatReaction", messageId, reactions: target.reactions });
-      return;
-    }
-    if (msg.type === "switchUserId") {
-      const now = Date.now();
-      if (ws.lastUidSwitchAt && now - ws.lastUidSwitchAt < 1500) {
-        ws.send(JSON.stringify({ type: "userIdResult", ok: false, error: "少し待ってから再試行してください" }));
+        sendPlayerUpdate(ws, target);
+        sendMyRoundState(ws);
+        ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name }));
+        broadcast(buildSnapshot());
         return;
       }
-      ws.lastUidSwitchAt = now;
-      const target = findPlayerByUserId(msg.userId);
-      if (!target) {
-        ws.send(JSON.stringify({ type: "userIdResult", ok: false, error: "そのユーザーIDは見つかりません（例：SS-ABCD-1234）" }));
-        return;
-      }
-      const oldPid = ws.playerId;
-      if (target.id === oldPid) {
-        ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name, alreadySame: true }));
-        return;
-      }
-      ws.playerId = target.id;
-      if (oldPid) releaseStationIfDisconnected(oldPid);
-      target.stationNo = assignStationToPlayer(target.id);
-      scheduleSaveAll();
-      sendPlayerUpdate(ws, target);
-      sendMyRoundState(ws);
-      ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name }));
-      broadcast(buildSnapshot());
-      return;
-    }
-    if (msg.type === "setName" && !player.isDiscord) {
-      const cleanName = String(msg.name || "").trim().slice(0, 12);
-      if (!cleanName || cleanName === player.name) { sendPlayerUpdate(ws, player); return; }
-      const now = Date.now();
-      const lastChanged = Number(player.nameChangedAt) || 0;
-      if (lastChanged > 0 && now - lastChanged < NAME_CHANGE_COOLDOWN_MS) {
-        const remainDays = Math.ceil((NAME_CHANGE_COOLDOWN_MS - (now - lastChanged)) / (24 * 60 * 60 * 1000));
-        ws.send(JSON.stringify({ type: "notice", text: `名前はあと${remainDays}日間変更できません（90日制限）` }));
-        sendPlayerUpdate(ws, player);
-        return;
-      }
-      player.name = cleanName;
-      player.nameChangedAt = now;
-      if (game.bets.has(player.id)) game.bets.get(player.id).name = cleanName;
-      for (const st of game.jpc.stations) if (st.ownerId === player.id) st.ownerName = cleanName;
-      if (game.sansanJp.active && game.sansanJp.playersState && game.sansanJp.playersState[player.id]) game.sansanJp.playersState[player.id].name = cleanName;
-      const nextDate = new Date(now + NAME_CHANGE_COOLDOWN_MS).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
-      scheduleSaveAll();
-      syncPlayerClients(player.id);
-      broadcast(buildSnapshot());
-      ws.send(JSON.stringify({ type: "notice", text: `名前を変更しました（次回変更可能：${nextDate}以降）` }));
-      return;
-    }
-    if (msg.type === "setGameType") { if (game.phase !== "BETTING") return; const t = msg.variant === "B" ? "B" : "A"; if (msg.game === "bingo") { player.bingoType = t; getOrCreateBingoCard(player.id, t); const rec = game.bets.get(player.id); if (rec && rec.bingo) rec.bingo.type = t; } else if (msg.game === "balloon") { player.balloonType = t; const rec = game.bets.get(player.id); if (rec && rec.balloon) rec.balloon.type = t; } scheduleSaveAll(); syncPlayerClients(player.id); return; }
-    if (msg.type === "changeChoice") { if (game.phase !== "BETTING") return; const rec = game.bets.get(player.id); if (!rec) return; if (msg.game === "tower" && rec.tower && [...SUITS,...PAIR_IDS].includes(msg.choice)) { rec.tower.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } else if (msg.game === "baccarat" && rec.baccarat && ["player","banker","draw"].includes(msg.choice)) { rec.baccarat.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "addBet") { if (game.phase !== "BETTING") return; const gKey = msg.game; if (!["balloon","bingo","tower","baccarat"].includes(gKey)) return; const addAmt = Math.floor(Number(msg.addAmount) || 0); if (!ALLOWED_ADD_BETS.includes(addAmt)) return; const rec = ensureBetRecord(player), curBet = rec[gKey] ? rec[gKey].bet : 0; if (curBet >= MAX_BET) return; const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10); if (actualAdd < MIN_BET) return; player.medals -= actualAdd; const newBet = curBet + actualAdd; if (gKey === "tower") rec.tower = { bet: newBet, choice: [...SUITS,...PAIR_IDS].includes(msg.choice) ? msg.choice : ((rec.tower && rec.tower.choice) || "sun") }; else if (gKey === "baccarat") rec.baccarat = { bet: newBet, choice: ["player","banker","draw"].includes(msg.choice) ? msg.choice : ((rec.baccarat && rec.baccarat.choice) || "player") }; else if (gKey === "bingo") { const v = msg.variant === "B" ? "B" : "A"; player.bingoType = v; rec.bingo = { bet: newBet, type: v }; getOrCreateBingoCard(player.id, v); } else if (gKey === "balloon") { const v = msg.variant === "B" ? "B" : "A"; player.balloonType = v; rec.balloon = { bet: newBet, type: v }; } scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "cancelAllBets") { if (game.phase === "BETTING" && refundAllCurrentBets(player) > 0) { scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "allBet50") { if (game.phase !== "BETTING") return; const rec = ensureBetRecord(player), addPlan = {}; let totalNeeded = 0; for (const g of ["balloon","bingo","tower","baccarat"]) { const add = Math.min(50, MAX_BET - (rec[g] ? rec[g].bet : 0)); addPlan[g] = add; totalNeeded += add; } if (totalNeeded <= 0 || player.medals < totalNeeded) return; player.medals -= totalNeeded; if (addPlan.balloon > 0) rec.balloon = { bet: (rec.balloon ? rec.balloon.bet : 0) + addPlan.balloon, type: (rec.balloon && rec.balloon.type) || player.balloonType || "A" }; if (addPlan.bingo > 0) { const vt = (rec.bingo && rec.bingo.type) || player.bingoType || "A"; rec.bingo = { bet: (rec.bingo ? rec.bingo.bet : 0) + addPlan.bingo, type: vt }; getOrCreateBingoCard(player.id, vt); } if (addPlan.tower > 0) rec.tower = { bet: (rec.tower ? rec.tower.bet : 0) + addPlan.tower, choice: (rec.tower && rec.tower.choice) || "sun" }; if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, choice: (rec.baccarat && rec.baccarat.choice) || "player" }; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "rebet") { if (game.phase !== "BETTING") return; const last = player.lastRoundBets; if (!last) return; const needed = (last.balloon?last.balloon.bet:0)+(last.bingo?last.bingo.bet:0)+(last.tower?last.tower.bet:0)+(last.baccarat?last.baccarat.bet:0); if (needed <= 0) return; refundAllCurrentBets(player); if (player.medals < needed) return; player.medals -= needed; game.bets.set(player.id, { id: player.id, name: player.name, balloon: last.balloon?{...last.balloon}:null, bingo: last.bingo?{...last.bingo}:null, tower: last.tower?{...last.tower}:null, baccarat: last.baccarat?{...last.baccarat}:null }); if (last.bingo) getOrCreateBingoCard(player.id, last.bingo.type || "A"); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "getRanking") {
-      const now = Date.now();
-      if (ws.lastRankReqAt && now - ws.lastRankReqAt < 100) return;
-      ws.lastRankReqAt = now;
-      const sortBy = ["medals", "totalWin", "maxRoundWin", "roundsPlayed", "jpcTotalWin"].includes(msg.sortBy) ? msg.sortBy : "medals";
-      const q = String(msg.query || "").trim().toLowerCase().slice(0, 20);
-      const onlineIds = getOnlinePlayerIdSet();
-      const myPub = getPublicPlayerId(player.id);
-      const all = Array.from(players.values()).map((p) => {
-        const st = ensurePlayerStats(p);
-        return {
-          publicId: getPublicPlayerId(p.id),
-          name: p.name,
-          medals: p.medals,
-          totalWin: st.totalWin,
-          maxRoundWin: st.maxRoundWin,
-          roundsPlayed: st.roundsPlayed,
-          jpcTotalWin: st.jpcTotalWin,
-          sansanJpTotalWin: st.sansanJpTotalWin,
-          isOnline: onlineIds.has(p.id),
-          stationNo: onlineIds.has(p.id) ? (p.stationNo || null) : null,
-          isMe: p.id === player.id,
-        };
-      });
-      all.sort((a, b) => (b[sortBy] - a[sortBy]) || (b.medals - a.medals) || String(a.name).localeCompare(String(b.name), "ja"));
-      let myRank = null;
-      all.forEach((row, idx) => { row.rank = idx + 1; if (row.isMe) myRank = row.rank; });
-      const filtered = q ? all.filter((r) => String(r.name || "").toLowerCase().includes(q)) : all;
-      ws.send(JSON.stringify({
-        type: "rankingData", sortBy, query: String(msg.query || "").trim().slice(0, 20),
-        totalCount: all.length, matchCount: filtered.length, myRank, myPublicId: myPub,
-        rows: filtered.slice(0, 100),
-      }));
-      return;
-    }
-    if (msg.type === "getPlayerStats") {
-      const reqPub = String(msg.publicId || "").trim();
-      const target = reqPub ? findPlayerByPublicId(reqPub) : player;
-      if (!target) {
-        ws.send(JSON.stringify({ type: "playerStatsData", ok: false, error: "プレイヤーが見つかりません" }));
-        return;
-      }
-      const st = ensurePlayerStats(target);
-      const onlineIds = getOnlinePlayerIdSet();
-      const isOnline = onlineIds.has(target.id);
-      const netProfit = st.totalWin - st.totalBet;
-      const rtp = st.totalBet > 0 ? round1((st.totalWin / st.totalBet) * 100) : 0;
-      ws.send(JSON.stringify({
-        type: "playerStatsData", ok: true, isMe: target.id === player.id,
-        player: {
-          publicId: getPublicPlayerId(target.id),
-          name: target.name,
-          medals: target.medals,
-          jpSteps: target.jpSteps || 0,
-          isOnline,
-          stationNo: isOnline ? (target.stationNo || null) : null,
-          stats: st, netProfit, rtp,
-        },
-      }));
-      return;
-    }
-    if (msg.type === "cancelMiniJpBet") { if (game.phase !== "JPC_PREP") return; const prev = game.jpc.miniBets.get(player.id); if (prev) { player.medals += prev.bet; const mst = ensurePlayerStats(player); mst.totalBet = Math.max(0, mst.totalBet - prev.bet); game.roundMiniTotalBets.set(player.id, Math.max(0, (game.roundMiniTotalBets.get(player.id) || 0) - prev.bet)); game.jpc.miniBets.delete(player.id); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "changeMiniJpStation") { if (game.phase !== "JPC_PREP") return; const st = Math.floor(Number(msg.station) || 0), prev = game.jpc.miniBets.get(player.id); if (prev && st >= 1 && st <= 10) { prev.station = st; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "addMiniJpBet") { if (game.phase !== "JPC_PREP") return; const station = Math.floor(Number(msg.station) || 0), addAmt = Math.floor(Number(msg.addAmount) || 0); if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) return; const prev = game.jpc.miniBets.get(player.id), curBet = prev ? prev.bet : 0; if (curBet >= MAX_BET) return; const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10); if (actualAdd < MIN_BET) return; player.medals -= actualAdd; const sjpAdd = addSansanJpContribution(actualAdd); recordPoStat(actualAdd, sjpAdd); const mst = ensurePlayerStats(player); mst.totalBet += actualAdd; mst.lastActiveAt = Date.now(); game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd); game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd }); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); return; }
-    if (msg.type === "cancelBet") { if (game.phase !== "BETTING") return; const gKey = msg.game; const rec = game.bets.get(player.id); if (rec && rec[gKey]) { player.medals += rec[gKey].bet; rec[gKey] = null; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot()); } return; }
-    if (msg.type === "claimInboxItem") {
-      prunePlayerInbox(player);
-      const targetId = String(msg.inboxId || "");
-      const idx = (player.inbox || []).findIndex((it) => it.id === targetId);
-      if (idx < 0) { ws.send(JSON.stringify({ type: "notice", text: "受取期限切れか、すでに受取済みです" })); syncPlayerClients(player.id); return; }
-      const [entry] = player.inbox.splice(idx, 1);
-      const rewardText = applyInboxRewardToPlayer(player, entry);
-      scheduleSaveAll(); syncPlayerClients(player.id);
-      ws.send(JSON.stringify({ type: "notice", text: `受信箱から受け取りました：${rewardText || entry.title}` }));
-      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
-      return;
-    }
-    if (msg.type === "claimAllInbox") {
-      prunePlayerInbox(player);
-      if (!player.inbox || player.inbox.length === 0) return;
-      const list = player.inbox.splice(0, player.inbox.length);
-      for (const entry of list) applyInboxRewardToPlayer(player, entry);
-      scheduleSaveAll(); syncPlayerClients(player.id);
-      ws.send(JSON.stringify({ type: "notice", text: `受信箱の ${list.length} 件をまとめて受け取りました！` }));
-      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
-      return;
-    }
-    if (msg.type === "useItem") {
-      const itemId = String(msg.itemId || "");
-      const def = ITEM_DEFS[itemId];
-      if (!def || !def.usable) {
-        ws.send(JSON.stringify({ type: "notice", text: "このアイテムは現在使用できません" }));
-        return;
-      }
-      if (def.effect && def.effect.cloverBuff && player.activeCloverBuff) {
-        ws.send(JSON.stringify({ type: "notice", text: "すでに幸せのクローバーの効果が発動中です" }));
-        return;
-      }
-      if (!consumePlayerItem(player, itemId, 1)) {
-        ws.send(JSON.stringify({ type: "notice", text: "所持数が不足しているか、有効期限が切れています" }));
-        syncPlayerClients(player.id);
-        return;
-      }
-      const logs = [];
-      if (def.effect && def.effect.medals) { player.medals += def.effect.medals; logs.push(`メダル +${def.effect.medals.toLocaleString()}`); }
-      if (def.effect && def.effect.ticketsFree) {
-        player.ticketsFree = Math.max(0, Math.floor(Number(player.ticketsFree) || 0)) + def.effect.ticketsFree;
-        player.ticketsPaid = Math.max(0, Math.floor(Number(player.ticketsPaid ?? player.tickets) || 0));
-        player.tickets = player.ticketsFree + player.ticketsPaid;
-        logs.push(`無償チケット +${def.effect.ticketsFree.toLocaleString()}`);
-      }
-      if (def.effect && def.effect.cloverBuff) {
-        player.activeCloverBuff = true;
-        logs.push("次の通常ゲーム配当2倍（上限+200枚）");
-      }
-      scheduleSaveAll(); syncPlayerClients(player.id);
-      ws.send(JSON.stringify({ type: "notice", text: `${def.name} を使用しました（${logs.join(" / ")}）` }));
-      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
-      return;
-    }
-    if (msg.type === "claimMission") {
-      ensurePlayerMissions(player);
-      const missionId = String(msg.missionId || "");
-      const def = MISSION_DEFS.find((m) => m.id === missionId);
-      if (!def) return;
-      const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
-      if (prog < def.target || player.missions.claimed[def.id]) {
-        syncPlayerClients(player.id);
-        return;
-      }
-      player.missions.claimed[def.id] = true;
-      const rewardTexts = [];
-      if (def.rewards.exp) {
-        addPlayerExp(player, def.rewards.exp);
-        rewardTexts.push(`${def.rewards.exp} EXP`);
-      }
-      if (Array.isArray(def.rewards.items)) {
-        for (const it of def.rewards.items) {
-          addPlayerItem(player, it.itemId, it.amount);
-          const idef = ITEM_DEFS[it.itemId];
-          rewardTexts.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
+
+      if (msg.type === "setName") {
+        if (player.isDiscord) {
+          sendError(ws, "E3005", "Discord連携中は名前を変更できません");
+          sendPlayerUpdate(ws, player);
+          return;
         }
+        const cleanName = String(msg.name || "").trim().slice(0, 12);
+        if (!cleanName) {
+          sendError(ws, "E3005", "名前を入力してください（12文字以内）");
+          sendPlayerUpdate(ws, player);
+          return;
+        }
+        if (cleanName === player.name) {
+          sendError(ws, "E3005", "現在と同じ名前には変更できません");
+          sendPlayerUpdate(ws, player);
+          return;
+        }
+        const now = Date.now();
+        const lastChanged = Number(player.nameChangedAt) || 0;
+        if (lastChanged > 0 && now - lastChanged < NAME_CHANGE_COOLDOWN_MS) {
+          const remainDays = Math.ceil((NAME_CHANGE_COOLDOWN_MS - (now - lastChanged)) / (24 * 60 * 60 * 1000));
+          sendError(ws, "E3005", `名前はあと${remainDays}日間変更できません（90日制限）`);
+          sendPlayerUpdate(ws, player);
+          return;
+        }
+        player.name = cleanName;
+        player.nameChangedAt = now;
+        if (game.bets.has(player.id)) game.bets.get(player.id).name = cleanName;
+        for (const st of game.jpc.stations) if (st.ownerId === player.id) st.ownerName = cleanName;
+        if (game.sansanJp.active && game.sansanJp.playersState && game.sansanJp.playersState[player.id]) game.sansanJp.playersState[player.id].name = cleanName;
+        const nextDate = new Date(now + NAME_CHANGE_COOLDOWN_MS).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
+        scheduleSaveAll();
+        syncPlayerClients(player.id);
+        broadcast(buildSnapshot());
+        ws.send(JSON.stringify({ type: "notice", text: `名前を変更しました（次回変更可能：${nextDate}以降）` }));
+        return;
       }
-      scheduleSaveAll(); syncPlayerClients(player.id);
-      ws.send(JSON.stringify({ type: "notice", text: `ミッション報酬を獲得：${rewardTexts.join(" ＆ ")}` }));
-      ws.send(JSON.stringify({ type: "sfx", name: "special" }));
-      return;
-    }
-    if (msg.type === "claimAllMissions") {
-      ensurePlayerMissions(player);
-      const cat = String(msg.category || "");
-      let claimedCount = 0;
-      for (const def of MISSION_DEFS) {
-        if (cat && def.category !== cat) continue;
+
+      if (msg.type === "setGameType") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のためタイプを変更できません");
+          return;
+        }
+        const t = msg.variant === "B" ? "B" : "A";
+        if (msg.game === "bingo") { player.bingoType = t; getOrCreateBingoCard(player.id, t); const rec = game.bets.get(player.id); if (rec && rec.bingo) rec.bingo.type = t; }
+        else if (msg.game === "balloon") { player.balloonType = t; const rec = game.bets.get(player.id); if (rec && rec.balloon) rec.balloon.type = t; }
+        else { sendError(ws, "E2004", "タイプ変更に対応していないゲームです"); return; }
+        scheduleSaveAll(); syncPlayerClients(player.id); return;
+      }
+
+      if (msg.type === "changeChoice") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のため選択を変更できません");
+          return;
+        }
+        const rec = game.bets.get(player.id);
+        if (!rec) { sendError(ws, "E2006", "変更対象のベットがありません"); return; }
+        if (msg.game === "tower") {
+          if (!rec.tower) { sendError(ws, "E2006", "タワーにベットされていません"); return; }
+          if (![...SUITS, ...PAIR_IDS].includes(msg.choice)) { sendError(ws, "E2004", "タワーの選択スートが不正です"); return; }
+          rec.tower.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        } else if (msg.game === "baccarat") {
+          if (!rec.baccarat) { sendError(ws, "E2006", "バカラにベットされていません"); return; }
+          if (!["player", "banker", "draw"].includes(msg.choice)) { sendError(ws, "E2004", "バカラの選択サイドが不正です"); return; }
+          rec.baccarat.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        } else {
+          sendError(ws, "E2004", "選択変更に対応していないゲームです");
+        }
+        return;
+      }
+
+      if (msg.type === "addBet") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のためベットできません");
+          return;
+        }
+        const gKey = msg.game;
+        if (!["balloon", "bingo", "tower", "baccarat"].includes(gKey)) {
+          sendError(ws, "E2004", "無効なゲームが指定されました");
+          return;
+        }
+        const addAmt = Math.floor(Number(msg.addAmount) || 0);
+        if (!ALLOWED_ADD_BETS.includes(addAmt)) {
+          sendError(ws, "E2004", "無効なベット枚数です");
+          return;
+        }
+        const rec = ensureBetRecord(player), curBet = rec[gKey] ? rec[gKey].bet : 0;
+        if (curBet >= MAX_BET) {
+          sendError(ws, "E2003", `最大ベット上限（${MAX_BET.toLocaleString()}枚）に達しています`);
+          return;
+        }
+        const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10);
+        if (actualAdd < MIN_BET) {
+          sendError(ws, "E2002", `メダルが不足しているためベットできません（最低${MIN_BET}枚必要 / 所持: ${player.medals.toLocaleString()}枚）`);
+          return;
+        }
+        player.medals -= actualAdd; const newBet = curBet + actualAdd;
+        if (gKey === "tower") rec.tower = { bet: newBet, choice: [...SUITS, ...PAIR_IDS].includes(msg.choice) ? msg.choice : ((rec.tower && rec.tower.choice) || "sun") };
+        else if (gKey === "baccarat") rec.baccarat = { bet: newBet, choice: ["player", "banker", "draw"].includes(msg.choice) ? msg.choice : ((rec.baccarat && rec.baccarat.choice) || "player") };
+        else if (gKey === "bingo") { const v = msg.variant === "B" ? "B" : "A"; player.bingoType = v; rec.bingo = { bet: newBet, type: v }; getOrCreateBingoCard(player.id, v); }
+        else if (gKey === "balloon") { const v = msg.variant === "B" ? "B" : "A"; player.balloonType = v; rec.balloon = { bet: newBet, type: v }; }
+        scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "cancelAllBets") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のため取り消しできません");
+          return;
+        }
+        if (refundAllCurrentBets(player) <= 0) {
+          sendError(ws, "E2006", "取り消すベットがありません");
+          return;
+        }
+        scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "allBet50") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のためベットできません");
+          return;
+        }
+        const rec = ensureBetRecord(player), addPlan = {}; let totalNeeded = 0;
+        for (const g of ["balloon", "bingo", "tower", "baccarat"]) { const add = Math.min(50, MAX_BET - (rec[g] ? rec[g].bet : 0)); addPlan[g] = add; totalNeeded += add; }
+        if (totalNeeded <= 0) {
+          sendError(ws, "E2003", `全ゲームが最大ベット上限（${MAX_BET.toLocaleString()}枚）に達しています`);
+          return;
+        }
+        if (player.medals < totalNeeded) {
+          sendError(ws, "E2002", `メダルが不足しています（All +50必要: ${totalNeeded.toLocaleString()}枚 / 所持: ${player.medals.toLocaleString()}枚）`);
+          return;
+        }
+        player.medals -= totalNeeded;
+        if (addPlan.balloon > 0) rec.balloon = { bet: (rec.balloon ? rec.balloon.bet : 0) + addPlan.balloon, type: (rec.balloon && rec.balloon.type) || player.balloonType || "A" };
+        if (addPlan.bingo > 0) { const vt = (rec.bingo && rec.bingo.type) || player.bingoType || "A"; rec.bingo = { bet: (rec.bingo ? rec.bingo.bet : 0) + addPlan.bingo, type: vt }; getOrCreateBingoCard(player.id, vt); }
+        if (addPlan.tower > 0) rec.tower = { bet: (rec.tower ? rec.tower.bet : 0) + addPlan.tower, choice: (rec.tower && rec.tower.choice) || "sun" };
+        if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, choice: (rec.baccarat && rec.baccarat.choice) || "player" };
+        scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "rebet") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のためリベットできません");
+          return;
+        }
+        const last = player.lastRoundBets;
+        if (!last) {
+          sendError(ws, "E2005", "前回のベット履歴がありません");
+          return;
+        }
+        const needed = (last.balloon ? last.balloon.bet : 0) + (last.bingo ? last.bingo.bet : 0) + (last.tower ? last.tower.bet : 0) + (last.baccarat ? last.baccarat.bet : 0);
+        if (needed <= 0) {
+          sendError(ws, "E2005", "前回のベット履歴がありません");
+          return;
+        }
+        const curRec = game.bets.get(player.id);
+        const curRefund = curRec ? ["balloon", "bingo", "tower", "baccarat"].reduce((acc, g) => acc + (curRec[g] ? curRec[g].bet : 0), 0) : 0;
+        if (player.medals + curRefund < needed) {
+          sendError(ws, "E2002", `メダルが不足しているためリベットできません（必要: ${needed.toLocaleString()}枚 / 利用可能: ${(player.medals + curRefund).toLocaleString()}枚）`);
+          return;
+        }
+        refundAllCurrentBets(player);
+        player.medals -= needed;
+        game.bets.set(player.id, { id: player.id, name: player.name, balloon: last.balloon ? { ...last.balloon } : null, bingo: last.bingo ? { ...last.bingo } : null, tower: last.tower ? { ...last.tower } : null, baccarat: last.baccarat ? { ...last.baccarat } : null });
+        if (last.bingo) getOrCreateBingoCard(player.id, last.bingo.type || "A");
+        scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "getRanking") {
+        const now = Date.now();
+        if (ws.lastRankReqAt && now - ws.lastRankReqAt < 100) return;
+        ws.lastRankReqAt = now;
+        const sortBy = ["medals", "totalWin", "maxRoundWin", "roundsPlayed", "jpcTotalWin"].includes(msg.sortBy) ? msg.sortBy : "medals";
+        const q = String(msg.query || "").trim().toLowerCase().slice(0, 20);
+        const onlineIds = getOnlinePlayerIdSet();
+        const myPub = getPublicPlayerId(player.id);
+        const all = Array.from(players.values()).map((p) => {
+          const st = ensurePlayerStats(p);
+          return {
+            publicId: getPublicPlayerId(p.id),
+            name: p.name,
+            medals: p.medals,
+            totalWin: st.totalWin,
+            maxRoundWin: st.maxRoundWin,
+            roundsPlayed: st.roundsPlayed,
+            jpcTotalWin: st.jpcTotalWin,
+            sansanJpTotalWin: st.sansanJpTotalWin,
+            isOnline: onlineIds.has(p.id),
+            stationNo: onlineIds.has(p.id) ? (p.stationNo || null) : null,
+            isMe: p.id === player.id,
+          };
+        });
+        all.sort((a, b) => (b[sortBy] - a[sortBy]) || (b.medals - a.medals) || String(a.name).localeCompare(String(b.name), "ja"));
+        let myRank = null;
+        all.forEach((row, idx) => { row.rank = idx + 1; if (row.isMe) myRank = row.rank; });
+        const filtered = q ? all.filter((r) => String(r.name || "").toLowerCase().includes(q)) : all;
+        ws.send(JSON.stringify({
+          type: "rankingData", sortBy, query: String(msg.query || "").trim().slice(0, 20),
+          totalCount: all.length, matchCount: filtered.length, myRank, myPublicId: myPub,
+          rows: filtered.slice(0, 100),
+        }));
+        return;
+      }
+
+      if (msg.type === "getPlayerStats") {
+        const reqPub = String(msg.publicId || "").trim();
+        const target = reqPub ? findPlayerByPublicId(reqPub) : player;
+        if (!target) {
+          ws.send(JSON.stringify({ type: "playerStatsData", ok: false, code: "E3006", error: "[E3006] プレイヤーが見つかりません" }));
+          sendError(ws, "E3006", "対象のプレイヤーが見つかりません");
+          return;
+        }
+        const st = ensurePlayerStats(target);
+        const onlineIds = getOnlinePlayerIdSet();
+        const isOnline = onlineIds.has(target.id);
+        const netProfit = st.totalWin - st.totalBet;
+        const rtp = st.totalBet > 0 ? round1((st.totalWin / st.totalBet) * 100) : 0;
+        ws.send(JSON.stringify({
+          type: "playerStatsData", ok: true, isMe: target.id === player.id,
+          player: {
+            publicId: getPublicPlayerId(target.id),
+            name: target.name,
+            medals: target.medals,
+            jpSteps: target.jpSteps || 0,
+            isOnline,
+            stationNo: isOnline ? (target.stationNo || null) : null,
+            stats: st, netProfit, rtp,
+          },
+        }));
+        return;
+      }
+
+      if (msg.type === "cancelMiniJpBet") {
+        if (game.phase !== "JPC_PREP") {
+          sendError(ws, "E2007", "ミニJP予想の受付時間外のため取り消しできません");
+          return;
+        }
+        const prev = game.jpc.miniBets.get(player.id);
+        if (!prev) {
+          sendError(ws, "E2008", "取り消すミニJP予想がありません");
+          return;
+        }
+        player.medals += prev.bet; const mst = ensurePlayerStats(player); mst.totalBet = Math.max(0, mst.totalBet - prev.bet); game.roundMiniTotalBets.set(player.id, Math.max(0, (game.roundMiniTotalBets.get(player.id) || 0) - prev.bet)); game.jpc.miniBets.delete(player.id); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "changeMiniJpStation") {
+        if (game.phase !== "JPC_PREP") {
+          sendError(ws, "E2007", "ミニJP予想の受付時間外のため変更できません");
+          return;
+        }
+        const st = Math.floor(Number(msg.station) || 0), prev = game.jpc.miniBets.get(player.id);
+        if (!prev) { sendError(ws, "E2008", "ミニJP予想がまだベットされていません"); return; }
+        if (st < 1 || st > 10) { sendError(ws, "E2008", "無効なステーション番号です"); return; }
+        prev.station = st; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "addMiniJpBet") {
+        if (game.phase !== "JPC_PREP") {
+          sendError(ws, "E2007", "ミニJP予想の受付時間外のためベットできません");
+          return;
+        }
+        const station = Math.floor(Number(msg.station) || 0), addAmt = Math.floor(Number(msg.addAmount) || 0);
+        if (station < 1 || station > 10 || !ALLOWED_ADD_BETS.includes(addAmt)) {
+          sendError(ws, "E2008", "無効なステーションまたはベット枚数です");
+          return;
+        }
+        const prev = game.jpc.miniBets.get(player.id), curBet = prev ? prev.bet : 0;
+        if (curBet >= MAX_BET) {
+          sendError(ws, "E2003", `ミニJP予想の最大ベット上限（${MAX_BET.toLocaleString()}枚）に達しています`);
+          return;
+        }
+        const actualAdd = Math.min(Math.min(addAmt, MAX_BET - curBet), Math.floor(player.medals / 10) * 10);
+        if (actualAdd < MIN_BET) {
+          sendError(ws, "E2002", `メダルが不足しているためベットできません（最低${MIN_BET}枚必要 / 所持: ${player.medals.toLocaleString()}枚）`);
+          return;
+        }
+        player.medals -= actualAdd; const sjpAdd = addSansanJpContribution(actualAdd); recordPoStat(actualAdd, sjpAdd); const mst = ensurePlayerStats(player); mst.totalBet += actualAdd; mst.lastActiveAt = Date.now(); game.roundMiniTotalBets.set(player.id, (game.roundMiniTotalBets.get(player.id) || 0) + actualAdd); game.jpc.miniBets.set(player.id, { station, bet: curBet + actualAdd }); scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "cancelBet") {
+        if (game.phase !== "BETTING") {
+          sendError(ws, "E2001", "ベット受付時間外のため取り消しできません");
+          return;
+        }
+        const gKey = msg.game; const rec = game.bets.get(player.id);
+        if (!rec || !rec[gKey]) {
+          sendError(ws, "E2006", "このゲームに取り消すベットがありません");
+          return;
+        }
+        player.medals += rec[gKey].bet; rec[gKey] = null; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "claimInboxItem") {
+        prunePlayerInbox(player);
+        const targetId = String(msg.inboxId || "");
+        const idx = (player.inbox || []).findIndex((it) => it.id === targetId);
+        if (idx < 0) {
+          sendError(ws, "E4001", "受取期限切れか、すでに受取済みです");
+          syncPlayerClients(player.id);
+          return;
+        }
+        const [entry] = player.inbox.splice(idx, 1);
+        const rewardText = applyInboxRewardToPlayer(player, entry);
+        scheduleSaveAll(); syncPlayerClients(player.id);
+        ws.send(JSON.stringify({ type: "notice", text: `受信箱から受け取りました：${rewardText || entry.title}` }));
+        ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+        return;
+      }
+
+      if (msg.type === "claimAllInbox") {
+        prunePlayerInbox(player);
+        if (!player.inbox || player.inbox.length === 0) {
+          sendError(ws, "E4001", "受信箱に受け取れるアイテムがありません");
+          return;
+        }
+        const list = player.inbox.splice(0, player.inbox.length);
+        for (const entry of list) applyInboxRewardToPlayer(player, entry);
+        scheduleSaveAll(); syncPlayerClients(player.id);
+        ws.send(JSON.stringify({ type: "notice", text: `受信箱の ${list.length} 件をまとめて受け取りました！` }));
+        ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+        return;
+      }
+
+      if (msg.type === "useItem") {
+        const itemId = String(msg.itemId || "");
+        const def = ITEM_DEFS[itemId];
+        if (!def || !def.usable) {
+          sendError(ws, "E4002", "このアイテムは現在使用できません");
+          return;
+        }
+        if (def.effect && def.effect.cloverBuff && player.activeCloverBuff) {
+          sendError(ws, "E4002", "すでに幸せのクローバーの効果が発動中です");
+          return;
+        }
+        if (!consumePlayerItem(player, itemId, 1)) {
+          sendError(ws, "E4003", "所持数が不足しているか、有効期限が切れています");
+          syncPlayerClients(player.id);
+          return;
+        }
+        const logs = [];
+        if (def.effect && def.effect.medals) { player.medals += def.effect.medals; logs.push(`メダル +${def.effect.medals.toLocaleString()}`); }
+        if (def.effect && def.effect.ticketsFree) {
+          player.ticketsFree = Math.max(0, Math.floor(Number(player.ticketsFree) || 0)) + def.effect.ticketsFree;
+          player.ticketsPaid = Math.max(0, Math.floor(Number(player.ticketsPaid ?? player.tickets) || 0));
+          player.tickets = player.ticketsFree + player.ticketsPaid;
+          logs.push(`無償チケット +${def.effect.ticketsFree.toLocaleString()}`);
+        }
+        if (def.effect && def.effect.cloverBuff) {
+          player.activeCloverBuff = true;
+          logs.push("次の通常ゲーム配当2倍（上限+200枚）");
+        }
+        scheduleSaveAll(); syncPlayerClients(player.id);
+        ws.send(JSON.stringify({ type: "notice", text: `${def.name} を使用しました（${logs.join(" / ")}）` }));
+        ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+        return;
+      }
+
+      if (msg.type === "claimMission") {
+        ensurePlayerMissions(player);
+        const missionId = String(msg.missionId || "");
+        const def = MISSION_DEFS.find((m) => m.id === missionId);
+        if (!def) {
+          sendError(ws, "E4004", "対象のミッションが見つかりません");
+          return;
+        }
         const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
-        if (prog < def.target || player.missions.claimed[def.id]) continue;
-        player.missions.claimed[def.id] = true;
-        claimedCount += 1;
-        if (def.rewards.exp) addPlayerExp(player, def.rewards.exp);
-        if (Array.isArray(def.rewards.items)) {
-          for (const it of def.rewards.items) addPlayerItem(player, it.itemId, it.amount);
+        if (player.missions.claimed[def.id]) {
+          sendError(ws, "E4004", "このミッション報酬はすでに受取済みです");
+          syncPlayerClients(player.id);
+          return;
         }
+        if (prog < def.target) {
+          sendError(ws, "E4004", `ミッション条件をまだ達成していません（${prog}/${def.target}）`);
+          syncPlayerClients(player.id);
+          return;
+        }
+        player.missions.claimed[def.id] = true;
+        const rewardTexts = [];
+        if (def.rewards.exp) {
+          addPlayerExp(player, def.rewards.exp);
+          rewardTexts.push(`${def.rewards.exp} EXP`);
+        }
+        if (Array.isArray(def.rewards.items)) {
+          for (const it of def.rewards.items) {
+            addPlayerItem(player, it.itemId, it.amount);
+            const idef = ITEM_DEFS[it.itemId];
+            rewardTexts.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
+          }
+        }
+        scheduleSaveAll(); syncPlayerClients(player.id);
+        ws.send(JSON.stringify({ type: "notice", text: `ミッション報酬を獲得：${rewardTexts.join(" ＆ ")}` }));
+        ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+        return;
       }
-      if (claimedCount > 0) {
+
+      if (msg.type === "claimAllMissions") {
+        ensurePlayerMissions(player);
+        const cat = String(msg.category || "");
+        let claimedCount = 0;
+        for (const def of MISSION_DEFS) {
+          if (cat && def.category !== cat) continue;
+          const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
+          if (prog < def.target || player.missions.claimed[def.id]) continue;
+          player.missions.claimed[def.id] = true;
+          claimedCount += 1;
+          if (def.rewards.exp) addPlayerExp(player, def.rewards.exp);
+          if (Array.isArray(def.rewards.items)) {
+            for (const it of def.rewards.items) addPlayerItem(player, it.itemId, it.amount);
+          }
+        }
+        if (claimedCount === 0) {
+          sendError(ws, "E4004", "一括受取できる達成済みミッションがありません");
+          return;
+        }
         scheduleSaveAll(); syncPlayerClients(player.id);
         ws.send(JSON.stringify({ type: "notice", text: `達成済みミッション ${claimedCount} 件の報酬をまとめて受け取りました！` }));
         ws.send(JSON.stringify({ type: "sfx", name: "special" }));
+        return;
       }
-      return;
+
+      sendError(ws, "E5004", `未対応の操作リクエストです（${String(msg.type || "unknown")}）`);
+    } catch (err) {
+      console.error("WS処理エラー:", err);
+      sendError(ws, "E5004", "サーバー内部で処理エラーが発生しました", err && err.message ? err.message : "");
     }
-      
   });
 });
-
 const TICK_DT = 1 / 60; let tickCount = 0;
 
 setInterval(() => {
