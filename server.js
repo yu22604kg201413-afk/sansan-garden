@@ -869,20 +869,19 @@ function pickSansanJpTier() { const r = Math.random(); let acc = 0; for (const t
 function rollSansanJpMedal(tierNum) { const t = SANSAN_JP_TIERS.find((x) => x.tier === tierNum) || SANSAN_JP_TIERS[0]; const r = Math.random(); let acc = 0; for (const item of t.probs) { acc += item.p; if (r < acc) return item.v; } return t.probs[t.probs.length - 1].v; }
 
 const BALLOON_JP_COL_RATE = 0.06, BALLOON_PAIR_COL_RATE = 0.14;
-const STEP_TARGETS = { balloonStockStage: 7, bingoStockCellsA: 19, bingoStockCellsB: 22, bingoLuckLinesA: 1, bingoLuckLinesB: 2, towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, shatterStockA: 45, shatterStockB: 1, shatterChainA: 10, shatterGrandRemB: 42 };
+const STEP_TARGETS = { balloonStockStage: 7, bingoStockCellsA: 19, bingoStockCellsB: 22, bingoLuckLinesA: 1, bingoLuckLinesB: 2, towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, shatterStockA: 110, shatterStockB: 2, shatterChainA: 18, shatterGrandRemB: 48 };
 const JP_STEP_CONDITIONS = {
   balloon:  "【方法1】St.7到達で+1 ／ 【方法2】A:SLOTでJP STEP / B:JPバルーン破壊で+1（各1回/R）",
   bingo:    "【方法1】19(A)/22(B)マス開放で+1 ／ 【方法2】STAR2個開放＆1(A)/2(B)LINEで+1（各1回/R）",
   tower:    "【方法1】8段(ペア合算13段)で+1 ／ 【方法2】外周3連続(ペア1段)で+1（各1回/R）",
-  baccarat: "【方法1】A:累計45枚粉砕 / B:大崩壊1回で+1 ／ 【方法2】A:1球10枚連鎖or全消し / B:残42枚以上大崩壊or2回達成で+1（各1回/R）",
+  baccarat: "【方法1】A:累計110枚粉砕 / B:大崩壊2回で+1 ／ 【方法2】A:1球18枚連鎖or全消し / B:残48枚以上大崩壊or3回達成で+1（各1回/R）",
 };
 const JP_STEP_DETAIL = {
   balloon:  { method1: "ステージ7到達で +1", method2: "A:SLOTでJP STEP / B:JPバルーン破壊で +1" },
   bingo:    { method1: "FREE含み19(A)/22(B)マス開放で +1", method2: "STAR2個両方開放＆1(A)/2(B)LINE以上で +1" },
   tower:    { method1: "1色:8段到達 / ペア:2色合計13段で +1", method2: "1色:外周単色3連続 / ペア:直撃1段で +1" },
-  baccarat: { method1: "A:累計45枚粉砕 / B:大崩壊1回で +1", method2: "A:1球10枚連鎖or全消し / B:残42枚以上大崩壊or2回達成で +1" },
+  baccarat: { method1: "A:累計110枚粉砕 / B:大崩壊2回で +1", method2: "A:1球18枚連鎖or全消し / B:残48枚以上大崩壊or3回達成で +1" },
 };
-
 const SUITS = ["sun", "drop", "leaf", "flower"];
 const SUIT_INFO = { sun: { name: "太陽", emoji: "sun" }, drop: { name: "しずく", emoji: "drop" }, leaf: { name: "わかば", emoji: "leaf" }, flower: { name: "はなびら", emoji: "flower" }, special: { name: "スペシャルタイム", emoji: "SP" }, out: { name: "枯れ葉OUT", emoji: "OUT" } };
 const TWO_SUIT_PAIRS = [
