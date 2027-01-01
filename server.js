@@ -1117,8 +1117,8 @@ const REVIVAL_RETURN_PATTERNS = [
   ["r20", "r05",  "r10",  "r20",  "r05",  "r10",  "r20"],  // Lv.7: ×2.0×3, ×1.0×2, ×0.5×2 (MISSなし)
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rr_${pIdx}_${i}`, ...RR_ITEM[k] })));
 
-function calcTowerSingleRate(steps) { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return steps < t.length ? t[steps] : round2(2.90 + (steps - 10) * 0.60); }
-function calcTowerPairRate(steps) { const t = [0,2.5,9.0,25.0,58.0]; return steps < t.length ? t[steps] : round2(58.0 + (steps - 4) * 38.0); }
+function calcTowerSingleRate(steps) { const t = [0,0.02,0.06,0.14,0.25,0.40,0.58,0.80,1.05,1.35,1.70]; return steps < t.length ? t[steps] : round2(1.70 + (steps - 10) * 0.35); }
+function calcTowerPairRate(steps) { const t = [0,1.2,4.5,12.0,28.0]; return steps < t.length ? t[steps] : round2(28.0 + (steps - 4) * 18.0); }
 const BINGO_MAX_NUM = 25;
 const BINGO_B_SLOT_MAX = 6;
 // ビンゴA/B：フリー3個時仕様・1LINE 0.5倍スタート（切りのいいODDS）
