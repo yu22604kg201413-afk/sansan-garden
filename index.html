@@ -4938,7 +4938,8 @@
     });
     document.getElementById("chatForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const inp = document.getElementById("chatInput"), text = inp.value.trim(); if (!text) return;
+      const inp = document.getElementById("chatInput"), text = inp.value.trim();
+      if (!text) { showAppError("E3002", "メッセージを入力してください"); return; }
       ensureAudio(); ws.send(JSON.stringify({ type: "chat", text })); inp.value = "";
     });
 
