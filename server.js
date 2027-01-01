@@ -1687,19 +1687,63 @@ function rollDynamicSpVariant() {
 }
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)], generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
+const SANSAN_INNER_POCKETS = [
+  { id: "ss_in_r0",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
+  { id: "ss_in_100", kind: "mult",  multAdd: 1.0, emoji: "+100%",  label: "配当 +100% 大UP！！", color: "#f1c40f" },
+  { id: "ss_in_r1",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
+  { id: "ss_in_50",  kind: "mult",  multAdd: 0.5, emoji: "+50%",   label: "配当 +50% UP！", color: "#e67e22" },
+  { id: "ss_in_r2",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
+  { id: "ss_in_10",  kind: "mult",  multAdd: 0.1, emoji: "+10%",   label: "配当 +10% UP！", color: "#3498db" },
+  { id: "ss_in_r3",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
+];
+
 function createSansanOuterPockets() {
-  const pairs12 = shuffleArray([...PAIR_IDS, ...PAIR_IDS]);
-  const pool16 = shuffleArray([
-    ...pairs12,
-    "ss_p10", "ss_p10", "ss_p10",
-    "ss_p50",
-  ]);
+  const pairs18 = shuffleArray([...PAIR_IDS, ...PAIR_IDS, ...PAIR_IDS]);
   const pockets = [];
   let pIdx = 0;
   for (let i = 0; i < 20; i++) {
-    pockets.push((i === 4 || i === 9 || i === 14 || i === 19) ? "special" : pool16[pIdx++]);
+    pockets.push((i === 4 || i === 14) ? "special" : pairs18[pIdx++]);
   }
   return pockets;
+}
+
+function resetSansanOutPockets() {
+  if (!Array.isArray(game.sansanOuterPockets) || game.sansanOuterPockets.length !== 20) {
+    game.sansanOuterPockets = createSansanOuterPockets();
+    return 0;
+  }
+  const counts = Object.fromEntries(PAIR_IDS.map((id) => [id, 0]));
+  for (const k of game.sansanOuterPockets) if (counts[k] !== undefined) counts[k] += 1;
+  const missing = [];
+  for (const id of PAIR_IDS) {
+    const need = Math.max(0, 3 - counts[id]);
+    for (let i = 0; i < need; i++) missing.push(id);
+  }
+  const pool = shuffleArray(missing);
+  let restored = 0;
+  for (let i = 0; i < 20; i++) {
+    if (game.sansanOuterPockets[i] === "out") {
+      game.sansanOuterPockets[i] = pool.pop() || PAIR_IDS[Math.floor(Math.random() * PAIR_IDS.length)];
+      restored += 1;
+    }
+  }
+  return restored;
+}
+
+function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
+  game.sansanActive = true;
+  game.sansanOuterPockets = createSansanOuterPockets();
+  game.sansanInnerSlots = [];
+  game.outerMode = "sansan";
+  game.innerMode = "sansan_continue";
+  game.spVariant = "hidden";
+  game.spRevealed = false;
+  game.spTeasing = false;
+  game.history.push("🌻SS");
+  sendSfx("special");
+  sendBanner("SANSAN TIME", subText, "sansan", 3800);
+  game.statusMessage = `🌻 SANSAN TIME 突入！！（${subText}）`;
+  scheduleSaveAll();
 }
 function evaluatePokerHand(cards) { const counts = {}; for (const c of cards) counts[c] = (counts[c] || 0) + 1; const f = Object.values(counts).sort((a, b) => b - a); return f[0] === 5 ? { rank: 6, name: "ファイブカード", add: 1.0 } : f[0] === 4 ? { rank: 5, name: "フォーカード", add: 0.5 } : f[0] === 3 && f[1] === 2 ? { rank: 4, name: "フルハウス", add: 0.4 } : f[0] === 3 ? { rank: 3, name: "スリーカード", add: 0.3 } : f[0] === 2 && f[1] === 2 ? { rank: 2, name: "ツーペア", add: 0.2 } : { rank: 1, name: "ワンペア", add: 0.1 }; }
 function calcBalloonSlotValues(role, initHp, stage, levelUps) {
