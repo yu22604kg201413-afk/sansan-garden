@@ -4725,7 +4725,10 @@
         setRollTarget("me_jp_value", msg.jpValue || 0, shouldDelayPayout() ? PAYOUT_DELAY_MS : 0);
         showJpGainToast(msg.addedSteps, msg.addedValue, msg.sourceLabel || "");
       　} else if (msg.type === "myJpWin") {
-        showCinemaBanner("JACKPOT WIN!!", `ST.${msg.station} +${msg.prize.toLocaleString()}`, "jpc", 5200); playSfx("special");
+        const multTxt = (msg.jpMult && msg.jpMult > 1) ? ` (×${msg.jpMult})` : "";
+        showCinemaBanner(`JACKPOT WIN${multTxt}!!`, `ST.${msg.station} +${msg.prize.toLocaleString()}`, "jpc", 5200); playSfx("special");
+      } else if (msg.type === "myWcPayout") {
+        showNotice(`🌟 WONDERFUL CHALLENGE 配当お持ち帰り（${msg.hits}HIT / JP×${msg.wcRate}）：+${Number(msg.prize || 0).toLocaleString()}枚`);
       } else if (msg.type === "miniJpResult") {
         if (msg.won) { showCinemaBanner("MINI JP WIN!!", `ST.${msg.winStation} +${msg.win.toLocaleString()}`, "jpc", 4800); playSfx("special"); }
         else showNotice(`ミニJP予想（ST.${msg.station}）ハズレ（当選：ST.${msg.winStation}）`);
