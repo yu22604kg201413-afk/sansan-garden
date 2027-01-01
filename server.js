@@ -1950,17 +1950,19 @@ function createBalloonLayer(stage) {
   if (Math.random() < BALLOON_JP_COL_RATE) { jpSlotIdx = 1 + Math.floor(Math.random() * 4); const sl = slots[jpSlotIdx], hp = Math.random() < 0.5 ? 2 : 3, vals = calcBalloonSlotValues("jp", hp, stage, 0); sl.role = "jp"; sl.hp = hp; sl.maxHp = hp; sl.initHp = hp; sl.jpMult = vals.jpMult; }
   if (Math.random() < BALLOON_PAIR_COL_RATE) { const cands = [1,2,3,4].filter((idx) => idx !== jpSlotIdx); const sl = slots[cands[Math.floor(Math.random() * cands.length)]], pickedPair = TWO_SUIT_PAIRS[Math.floor(Math.random() * TWO_SUIT_PAIRS.length)], vals = calcBalloonSlotValues("pair", 1, stage, 0); sl.role = "pair"; sl.suit = null; sl.pairId = pickedPair.id; sl.hp = 1; sl.maxHp = 1; sl.initHp = 1; sl.rateA = vals.rateA; sl.rateB = vals.rateB; }
   let tasks = 0; for (const sl of slots) { if ((sl.role === "prize" || sl.role === "jp") && sl.suit !== primarySuit) tasks += 1; if (sl.hp > 1) tasks += sl.hp - 1; }
-  const layer = { stage, levelUps: 0, nextSuit, primarySuit, taskProb: Math.min(0.95, Math.max(0.25, tasks / 12.0)), prizeColorCount: 3, isColorUnified: false, isHpUnified: false, slots };
+  const layer = { stage, levelUps: 0, oddsPower: 0, nextSuit, primarySuit, taskProb: Math.min(0.95, Math.max(0.25, tasks / 12.0)), prizeColorCount: 3, isColorUnified: false, isHpUnified: false, slots };
   recalcLayerMeta(layer); return layer;
 }
-function upgradeBalloonNextLayer(layer) {
-  layer.levelUps += 1; const tasks = [];
+function upgradeBalloonNextLayer(layer, poLevel = game.poLevel) {
+  const boost = rollBalloonBLevelUpBoost(poLevel);
+  layer.levelUps += 1;
+  layer.oddsPower = round2((Number(layer.oddsPower) || 0) + boost);
+  const tasks = [];
   for (const sl of layer.slots) { if ((sl.role === "prize" || sl.role === "jp") && sl.suit !== layer.primarySuit) tasks.push({ type: "color", sl }); if (sl.hp > 1) tasks.push({ type: "hp", sl }); }
   if (tasks.length > 0 && (Math.random() < (layer.taskProb || 0.67) || layer.levelUps >= 18)) { const p = tasks[Math.floor(Math.random() * tasks.length)]; if (p.type === "color") p.sl.suit = layer.primarySuit; else if (p.type === "hp" && p.sl.hp > 1) { p.sl.hp -= 1; p.sl.maxHp = p.sl.hp; } }
-  for (const sl of layer.slots) if (sl.role === "prize" || sl.role === "pair" || sl.role === "jp") { const vals = calcBalloonSlotValues(sl.role, sl.initHp, layer.stage, layer.levelUps); sl.rateA = vals.rateA; sl.rateB = vals.rateB; sl.jpMult = vals.jpMult; }
+  for (const sl of layer.slots) if (sl.role === "prize" || sl.role === "pair" || sl.role === "jp") { const vals = calcBalloonSlotValues(sl.role, sl.initHp, layer.stage, layer.oddsPower); sl.rateA = vals.rateA; sl.rateB = vals.rateB; sl.jpMult = vals.jpMult; }
   recalcLayerMeta(layer);
 }
-
 // ===== バルーン Type A 専用（4色全消し＋SP2色チャンスタイム＋St.7最大固定クリアボーナス＋SANSAN SLOT） =====
 const BALLOON_A_PARTIAL_RATE = { 1: 0.04, 2: 0.08, 3: 0.15, 4: 0.25 };
 const BALLOON_A_ODDS_UP_ADD = 0.05;
