@@ -3749,25 +3749,22 @@
 
         <div class="auto-card">
           <div class="auto-card-head">
-            <label class="auto-toggle"><input type="checkbox" id="autoEnBaccarat" checked /> バカラ</label>
+            <label class="auto-toggle"><input type="checkbox" id="autoEnBaccarat" checked /> シャッター</label>
             <span style="font-size:0.7rem;color:var(--muted);">10〜1,000（10単位）</span>
           </div>
           <div class="auto-fields">
             <label class="auto-field">ベット枚数
               <input class="auto-input num-3d" id="autoBetBaccarat" type="number" min="10" max="1000" step="10" value="50" />
             </label>
-            <label class="auto-field">サイド設定
+            <label class="auto-field">タイプ設定
               <select class="auto-select" id="autoChoiceBaccarat">
-                <option value="random">ランダム（P/B/D）</option>
-                <option value="random_pb">ランダム（P/Bのみ）</option>
-                <option value="player">PLAYER（固定）</option>
-                <option value="banker">BANKER（固定）</option>
-                <option value="draw">DRAW（固定）</option>
+                <option value="A">Type A（連鎖クラッシュ）</option>
+                <option value="B">Type B（封印解除・一撃大崩壊）</option>
+                <option value="random">ランダム（A/B）</option>
               </select>
             </label>
           </div>
         </div>
-
         <div class="auto-card">
           <div class="auto-card-head">
             <label class="auto-toggle"><input type="checkbox" id="autoEnJpc" /> JPC（ミニJP予想）</label>
