@@ -6449,6 +6449,11 @@
         const filesNote = (!bs.b1 || !bs.b2 || !bs.b3 || !bs.b4) && Array.isArray(bs.dirFiles) ? `<br>bgm内: ${escapeHtml(bs.dirFiles.join(", ") || "なし")}` : "";
         dbgEl.innerHTML = `現在パターン: <strong>${escapeHtml(st.bgmPattern || "A")}</strong>（次: ${escapeHtml(st.bgmNextPattern || "?")}） / 曲: <strong>${escapeHtml(st.bgmScene || "-")}</strong>（再生中: ${escapeHtml(currentBgmKey || "-")}）<br>B曲認識: ${bText}${filesNote}`;
       }
+      const offEl = document.getElementById("devSjpOffsetText");
+      if (offEl) {
+        const ov = getCurrentSjpOffsetSec();
+        offEl.textContent = `${ov >= 0 ? "+" : ""}${ov.toFixed(2)}秒`;
+      }
       updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
       if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
     }
