@@ -7532,23 +7532,80 @@
         renderInboxAndItems();
         return;
       }
+      const optTab = e.target.closest("[data-opt-tab]");
+      if (optTab) {
+        const isDev = optTab.dataset.optTab === "dev";
+        document.querySelectorAll("[data-opt-tab]").forEach((b) => b.classList.toggle("active", b === optTab));
+        document.getElementById("optPaneSound").style.display = isDev ? "none" : "block";
+        document.getElementById("optPaneDev").style.display = isDev ? "block" : "none";
+        return;
+      }
+      const devBtn = e.target.closest("[data-dev-action]");
+      if (devBtn) {
+        if (!devUnlocked || !devVerifiedPass) {
+          showAppError("E4099", "先に開発用パスワードを解除してください");
+          return;
+        }
+        ws.send(JSON.stringify({
+          type: "devAction",
+          password: devVerifiedPass,
+          action: devBtn.dataset.devAction,
+          amount: devBtn.dataset.devAmt ? Number(devBtn.dataset.devAmt) : undefined,
+        }));
+        return;
+      }
       const expBtn = e.target.closest("[data-open-expiry]");
       if (expBtn) {
         const targetItem = (Array.isArray(me.items) ? me.items : []).find((it) => it.id === expBtn.dataset.openExpiry);
-        if (targetItem) openItemExpiryModal(targetItem);
+        if (!targetItem) { showAppError("E4006", "有効期限を表示するアイテムが見つかりません"); return; }
+        openItemExpiryModal(targetItem);
         return;
       }
       const useBtn = e.target.closest("[data-use-item]");
-      if (useBtn) { ws.send(JSON.stringify({ type: "useItem", itemId: useBtn.dataset.useItem })); return; }
+      if (useBtn) {
+        const targetId = String(useBtn.dataset.useItem || "").trim();
+        if (!targetId) { showAppError("E4006", "使用するアイテムが選択されていません"); return; }
+        ws.send(JSON.stringify({ type: "useItem", itemId: targetId }));
+        return;
+      }
       const openBtn = e.target.closest("[data-menu-open]");
       if (openBtn) { setMenuView(openBtn.dataset.menuOpen); return; }
       const soonBtn = e.target.closest("[data-menu-soon]");
-      if (soonBtn) { showNotice(`${soonBtn.dataset.menuSoon} は現在準備中です`); return; }
+      if (soonBtn) { showAppError("E5006", `${soonBtn.dataset.menuSoon} は現在準備中です`); return; }
+    });
+    let devUnlocked = false, devVerifiedPass = "";
+    document.getElementById("devAuthForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("devPassInput");
+      const msgEl = document.getElementById("devAuthMsg");
+      const val = String((inp && inp.value) || "");
+      if (!val) {
+        msgEl.className = "uid-msg err"; msgEl.textContent = "[E4099] パスワードを入力してください";
+        showAppError("E4099", "開発用パスワードを入力してください");
+        return;
+      }
+      if (val === "sw32071442610") {
+        devUnlocked = true;
+        devVerifiedPass = val;
+        document.getElementById("devSecretPanel").style.display = "block";
+        msgEl.className = "uid-msg ok"; msgEl.textContent = "裏設定メニューを解除しました";
+      } else {
+        devUnlocked = false;
+        devVerifiedPass = "";
+        document.getElementById("devSecretPanel").style.display = "none";
+        msgEl.className = "uid-msg err"; msgEl.textContent = "[E4099] パスワードが違います";
+        showAppError("E4099", "開発用パスワードが一致しません");
+      }
     });
     document.getElementById("claimAllInboxBtn").addEventListener("click", () => {
+      const inbox = Array.isArray(me.inbox) ? me.inbox : [];
+      if (inbox.length === 0) { showAppError("E4001", "受け取れるアイテムがありません"); return; }
       ws.send(JSON.stringify({ type: "claimAllInbox" }));
     });
     document.getElementById("claimAllMissionsBtn").addEventListener("click", () => {
+      const missions = Array.isArray(me.missions) ? me.missions : [];
+      const hasClaimable = missions.some((m) => m.category === activeMissionCat && m.completed && !m.claimed);
+      if (!hasClaimable) { showAppError("E4010", "受け取れる達成済みミッションがありません"); return; }
       ws.send(JSON.stringify({ type: "claimAllMissions", category: activeMissionCat }));
     });
 
