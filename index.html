@@ -6394,13 +6394,13 @@
         }
         ws.send(JSON.stringify({ type: "setGameType", game: el.dataset.game, variant: el.dataset.val }));
         lastPaneHtml = ""; updateGamePane();
-      } else if (act === "selectTower") {
-        if (serverState && serverState.phase !== "BETTING") return;
+     } else if (act === "selectTower") {
+        if (serverState && serverState.phase !== "BETTING") { showAppError("E2001", "ベット受付時間外のためタワー選択を変更できません"); return; }
         selectedTowerChoice = el.dataset.val;
         if (mySummary.tower.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "tower", choice: selectedTowerChoice }));
         lastPaneHtml = ""; updateGamePane();
       } else if (act === "selectBac") {
-        if (serverState && serverState.phase !== "BETTING") return;
+        if (serverState && serverState.phase !== "BETTING") { showAppError("E2001", "ベット受付時間外のためバカラ選択を変更できません"); return; }
         selectedBaccaratChoice = el.dataset.val;
         if (mySummary.baccarat.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "baccarat", choice: selectedBaccaratChoice }));
         lastPaneHtml = ""; updateGamePane();
