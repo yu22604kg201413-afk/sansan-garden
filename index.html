@@ -6816,7 +6816,8 @@
       ws.send(JSON.stringify({ type: "getPlayerStats", publicId: publicId || "" }));
       statsTimeoutTimer = setTimeout(() => {
         if (body.textContent.includes("読み込み中")) {
-          body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">サーバー応答なし（server.js の更新・再起動を確認してください）</div>`;
+          body.innerHTML = `<div style="color:#ff8e88;text-align:center;padding:18px;font-weight:800;">[E3006] サーバー応答なし（再起動を確認してください）</div>`;
+          showAppError("E3006", "プレイヤー統計の取得がタイムアウトしました");
         }
       }, 4000);
     }
