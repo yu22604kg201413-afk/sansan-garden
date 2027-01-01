@@ -2897,7 +2897,7 @@ function buildSnapshot() {
       isLastBall: Boolean(game.jpc.isLastBall),
       jpMult: Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1)),
       wcLaunchedCount: Math.max(0, Math.floor(Number(game.jpc.wcLaunchedCount) || 0)),
-      wcBurstTotal: WC_BURST_COUNT,
+      wcBurstTotal: Math.max(1, Math.floor(Number(game.jpc.wcBurstTarget) || WC_BURST_COUNT)),
       wcMultiActive: Boolean(game.jpc.wcMultiActive),
       stations: game.jpc.stations.map((s) => ({
         num: s.num, ownerId: s.ownerId, ownerName: s.ownerName, count: s.count,
