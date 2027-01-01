@@ -6878,13 +6878,19 @@
           `;
         } else {
           const fx = (shatterFxState && shatterFxState.mode === sType) ? shatterFxState : null;
+          const curStep = (fx && fx.step && typeof fx.step === "object") ? fx.step : null;
+          const stepBrokenArr = (curStep && Array.isArray(curStep.broken)) ? curStep.broken : [];
+          const stepCrackedArr = (curStep && Array.isArray(curStep.cracked)) ? curStep.cracked : [];
           const fxMap = new Map();
-          if (fx && Array.isArray(fx.events)) {
-            for (const ev of fx.events) if (!fxMap.has(ev.idx)) fxMap.set(ev.idx, ev);
-          }
-          const isGrandFx = Boolean(fx && (fx.allShatter || fx.grandShatter || fx.chainCount >= 6));
-          const boardShakeCls = fx ? (isGrandFx ? "is-grand-shaking" : fx.events.length > 0 ? "is-shaking" : "") : "";
-          const calloutText = !fx ? "" : fx.grandShatter ? `GRAND SHATTER!! (+${fx.grandRemCount}枚)` : fx.allShatter ? "ALL SHATTER!!" : fx.chainCount >= 3 ? `${fx.chainCount} CHAIN SHATTER!!` : "";
+          for (const ev of stepBrokenArr) if (!fxMap.has(ev.idx)) fxMap.set(ev.idx, ev);
+
+          const isGrandFx = Boolean(curStep && (curStep.kind === "grand" || curStep.kind === "reset" || (fx && fx.chainCount >= 12)));
+          const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
+          const calloutText = !curStep ? ""
+            : curStep.kind === "grand" ? (curStep.label || `GRAND SHATTER!! (+${fx.grandRemCount || 0}枚)`)
+            : curStep.kind === "nohit" ? (curStep.label || "NO HIT BONUS!")
+            : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER!!")
+            : (fx && fx.chainCount >= 6 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
           const crackSvg = `<svg class="shatter-crack-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 L18 12 M50 50 L84 16 M50 50 L92 64 M50 50 L62 94 M50 50 L14 82 M50 50 L6 46 M34 31 L42 14 M68 33 L88 38 M32 66 L26 92" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
           const shardVectors = [
             ["-26px", "-28px", "-42px", "105px", "-85deg", "-320deg"],
@@ -6896,7 +6902,7 @@
           ];
           const buildShardsHtml = (ev) => {
             const col = ev.kind === "gold" ? "#ffe066" : ev.kind === "bomb" ? "#e879f9" : (SUIT_COLOR[ev.suit] || "#ffe066");
-            const wDelay = ((Number(ev.wave) || 0) * 0.14).toFixed(2) + "s";
+            const wDelay = "0.00s";
             const pieces = shardVectors.map(([x1, y1, x2, y2, r1, r2]) =>
               `<span class="shatter-shard" style="background:${col};--wdelay:${wDelay};--sx1:${x1};--sy1:${y1};--sx2:${x2};--sy2:${y2};--sr1:${r1};--sr2:${r2};"></span>`
             ).join("");
@@ -6904,35 +6910,34 @@
           };
 
           const shDetail = sType === "B"
-            ? { method1: "封印解除・大崩壊を2回達成で +1", method2: "残り8枚以上を巻き込む一斉大崩壊で +1" }
-            : { method1: "累計24枚のガラス粉砕で +1", method2: "1球で6枚以上連鎖粉砕 or 全消しで +1" };
-          const m1Prog = sType === "B" ? `${modeObj.grandShatterCount || 0}/${targets.shatterStockB || 2}` : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 24}`;
+            ? { method1: "封印解除・大崩壊を1回達成で +1", method2: "残り30枚以上を巻き込む一斉大崩壊で +1" }
+            : { method1: "累計60枚のガラス粉砕で +1", method2: "1球で12枚以上連鎖粉砕 or 全消しで +1" };
+          const m1Prog = sType === "B" ? `${modeObj.grandShatterCount || 0}/${targets.shatterStockB || 1}` : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 60}`;
           const m2Prog = sType === "B" ? `MAX ${modeObj.maxGrandRemaining || 0}枚` : `MAX ${modeObj.maxChain || 0}連鎖`;
+
+          const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
+            ? curStep.cells
+            : (Array.isArray(modeObj.cells) ? modeObj.cells : []);
 
           let hudHtml = "";
           if (sType === "A") {
-            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 0.35) * st.bonusMult);
+            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 0.60) * st.bonusMult);
             setRollTarget("shatter_sub_val", clrMedals, 0);
-            hudHtml = `<div class="shatter-hud-strip"><span>💥 周囲8マス破壊 ／ 👑 配当3倍</span><span class="shatter-hud-pill num-3d">全消し +<span data-roll="shatter_sub_val"></span></span></div>`;
+            hudHtml = `<div class="shatter-hud-strip"><span>${shatterMarkSvg("bomb")} 周囲8マス破壊 ／ ${shatterMarkSvg("gold")} 配当3倍</span><span class="shatter-hud-pill num-3d">全消し +<span data-roll="shatter_sub_val"></span></span></div>`;
           } else {
-            const remCells = (modeObj.cells || []).filter((c) => !c.broken).length;
-            const remMult = Math.round((1.0 + remCells * (Number(modeObj.grandBonusPerRem) || 0.14)) * 100) / 100;
+            const remCells = displayCells.filter((c) => !c.broken).length;
+            const remMult = Math.round((1.0 + remCells * (Number(modeObj.grandBonusPerRem) || 0.04)) * 100) / 100;
             const grandMedals = Math.floor(refBet * (Number(modeObj.chargeRate) || 0.65) * remMult * st.bonusMult);
             setRollTarget("shatter_sub_val", grandMedals, 0);
-            hudHtml = `<div class="shatter-hud-strip ${(modeObj.keysBroken || 0) >= 3 ? "is-hot" : ""}"><span>🔑 封印 ${modeObj.keysBroken || 0}/4（残${remCells}枚 ×${remMult}）</span><span class="shatter-hud-pill num-3d">大崩壊 +<span data-roll="shatter_sub_val"></span></span></div>`;
+            hudHtml = `<div class="shatter-hud-strip ${(modeObj.keysBroken || 0) >= 3 ? "is-hot" : ""}"><span>${shatterMarkSvg("key")} 封印 ${modeObj.keysBroken || 0}/4（残${remCells}枚 ×${remMult}）</span><span class="shatter-hud-pill num-3d">大崩壊 +<span data-roll="shatter_sub_val"></span></span></div>`;
           }
 
-          const curStep = fx && fx.step ? fx.step : null;
-          const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
-            ? curStep.cells
-            : (modeObj.cells || []);
-          const stepBrokenSet = new Set((curStep && Array.isArray(curStep.broken)) ? curStep.broken.map((b) => b.idx) : []);
-          const stepCrackedSet = new Set((curStep && Array.isArray(curStep.cracked)) ? curStep.cracked : []);
+          const stepBrokenSet = new Set(stepBrokenArr.map((b) => b.idx));
+          const stepCrackedSet = new Set(stepCrackedArr);
           const dropMap = (fx && fx.dropMap) ? fx.dropMap : new Map();
           const stepLabel = curStep
             ? (curStep.label || (curStep.kind === "gravity" ? "GRAVITY DROP" : curStep.kind === "crack" ? "CRACK" : `WAVE ${(curStep.wave || 0) + 1}`))
             : "";
-
           const cellsHtml = displayCells.map((c) => {
             const ev = fxMap.get(c.idx) || (stepBrokenSet.has(c.idx) ? { wave: curStep.wave || 0, idx: c.idx, suit: c.suit, kind: c.kind } : null);
             const isCracking = stepCrackedSet.has(c.idx);
