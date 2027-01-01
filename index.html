@@ -7869,6 +7869,7 @@
       if (serverState) handleAutoPlayTick(serverState);
     });
     document.getElementById("autoStopBtn").addEventListener("click", () => {
+      if (!autoState.running) { showAppError("E2010", "オートプレイは稼働していません"); return; }
       stopAutoPlay("オートプレイを停止しました");
       autoPlayModal.classList.remove("show");
     });
