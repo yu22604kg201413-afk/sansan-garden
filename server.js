@@ -3700,7 +3700,7 @@ function stepWcBurstBalls(dt) {
     }
   }
 
-  if ((game.jpc.wcLaunchedCount || 0) >= burstLimit && wcBalls.length === 0) {
+  if ((reachedFiveSlots || (game.jpc.wcLaunchedCount || 0) >= burstLimit) && wcBalls.length === 0) {
     game.jpc.wcMultiActive = false;
     game.jpc.wcRound = (Number(game.jpc.wcRound) || 1) + 1;
     if ((game.jpc.innerEntries || []).length >= JPC_MAX_ENTRIES - 1) {
