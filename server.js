@@ -909,7 +909,7 @@ const OUTER_PATTERNS = [
 const REVIVAL_OUTER_POCKETS = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? "rev_ok" : "rev_ng"));
 const JPC_OUTER_POCKETS = [1,2,3,4,5,6,7,8,9,10,1,2,3,4,5,6,7,8,9,10].map((n) => `st_${n}`);
 const JPC_MAX_ENTRIES = 6;
-const WC_BURST_COUNT = 7, WC_BURST_INTERVAL_SEC = 5.0;
+const WC_BURST_COUNT = 7, WC_BURST_INTERVAL_SEC = 3.0;
 const JPC_STATION_COLORS = [
   "#e74c3c", "#e67e22", "#d4ac0d", "#27ae60", "#16a085",
   "#2980b9", "#6c5ce7", "#a55eea", "#e84393", "#00a8ff",
