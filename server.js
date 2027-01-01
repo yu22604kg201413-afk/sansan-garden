@@ -2053,15 +2053,17 @@ function createInitialShatterState() {
     },
   };
 }
-function getShatterNeighbors(idx, eightWay = false) {
+function getShatterNeighbors(idx, dirMode = "cross") {
   const r = Math.floor(idx / SHATTER_COLS), c = idx % SHATTER_COLS, out = [];
-  for (let dr = -1; dr <= 1; dr++) {
-    for (let dc = -1; dc <= 1; dc++) {
-      if (dr === 0 && dc === 0) continue;
-      if (!eightWay && Math.abs(dr) + Math.abs(dc) !== 1) continue;
-      const nr = r + dr, nc = c + dc;
-      if (nr >= 0 && nr < SHATTER_ROWS && nc >= 0 && nc < SHATTER_COLS) out.push(nr * SHATTER_COLS + nc);
-    }
+  const dirs =
+    dirMode === "bomb"  ? [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] :
+    dirMode === "h"     ? [[0,-1],[0,1]] :
+    dirMode === "v"     ? [[-1,0],[1,0]] :
+    dirMode === "cross" ? [[-1,0],[1,0],[0,-1],[0,1]] :
+    [];
+  for (const [dr, dc] of dirs) {
+    const nr = r + dr, nc = c + dc;
+    if (nr >= 0 && nr < SHATTER_ROWS && nc >= 0 && nc < SHATTER_COLS) out.push(nr * SHATTER_COLS + nc);
   }
   return out;
 }
