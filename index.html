@@ -5376,7 +5376,13 @@
         const iPockets = Array.isArray(st.innerPockets) ? st.innerPockets : [];
         const hitFlash = st.hitFlash;
 
-        // 外周20ポケット描画
+        // 外周20ポケット描画（WONDERFUL CHALLENGEで3HIT以上のSTは滑らかレインボー表示）
+        const rainbowStSet = new Set();
+        if (st.outerMode === "jpc" && st.jpc && Array.isArray(st.jpc.stations)) {
+          for (const s of st.jpc.stations) {
+            if ((Number(s.count) || 0) >= 3) rainbowStSet.add(Number(s.num));
+          }
+        }
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         for (let i = 0; i < oPockets.length; i++) {
@@ -5386,6 +5392,8 @@
           const isHit = Boolean(hitFlash && hitFlash.mode === "outer" && hitFlash.index === i);
           const isTarget = Boolean(towerChoice && key === towerChoice);
           const pR = 16.5;
+          let isRainbowSt = false;
+          let rainbowHue = 0;
 
           if (PAIR_MAP[key]) {
             drawSplitCircle2D(px, py, pR, PAIR_MAP[key].c1, PAIR_MAP[key].c2);
@@ -5409,21 +5417,44 @@
               fill = "#3b444b"; txt = "戻"; txtColor = "#cbd5e1"; font = "bold 10px sans-serif";
             } else if (String(key).startsWith("st_")) {
               const stNo = parseInt(String(key).slice(3), 10) || 1;
-              fill = WHEEL2D_ST_COLORS[(stNo - 1) % WHEEL2D_ST_COLORS.length];
-              txt = String(stNo); font = "bold 13px sans-serif";
+              txt = String(stNo); font = "900 13.5px sans-serif";
+              if (rainbowStSet.has(stNo)) {
+                isRainbowSt = true;
+                rainbowHue = (now * 0.12 + stNo * 32) % 360;
+                const gx = Math.cos(now * 0.002) * pR, gy = Math.sin(now * 0.002) * pR;
+                const rbGrad = ctx.createLinearGradient(px - gx, py - gy, px + gx, py + gy);
+                rbGrad.addColorStop(0, `hsl(${rainbowHue}, 95%, 56%)`);
+                rbGrad.addColorStop(0.5, `hsl(${(rainbowHue + 95) % 360}, 95%, 54%)`);
+                rbGrad.addColorStop(1, `hsl(${(rainbowHue + 190) % 360}, 95%, 56%)`);
+                fill = rbGrad;
+              } else {
+                fill = WHEEL2D_ST_COLORS[(stNo - 1) % WHEEL2D_ST_COLORS.length];
+              }
             } else if (key === "ss_p10" || key === "ss_p50") {
               fill = "#d97706"; txt = key === "ss_p50" ? "+50" : "+10"; font = "bold 9.5px sans-serif";
             }
             ctx.beginPath(); ctx.arc(px, py, pR, 0, Math.PI * 2);
             ctx.fillStyle = fill; ctx.fill();
-            if (txt) { ctx.font = font; ctx.fillStyle = txtColor; ctx.fillText(txt, px, py + 0.5); }
+            if (txt) {
+              ctx.font = font;
+              if (isRainbowSt) {
+                ctx.lineWidth = 3.2; ctx.strokeStyle = "rgba(0,0,0,0.85)";
+                ctx.strokeText(txt, px, py + 0.5);
+              }
+              ctx.fillStyle = txtColor;
+              ctx.fillText(txt, px, py + 0.5);
+            }
           }
 
-          // 枠線（入賞点滅／自ST／ターゲット強調）
+          // 枠線（入賞点滅／レインボー3HIT／自ST／ターゲット強調）
           const isMySt = st.outerMode === "jpc" && key === `st_${me.stationNo}`;
           ctx.beginPath(); ctx.arc(px, py, pR, 0, Math.PI * 2);
           if (isHit) {
             ctx.lineWidth = 3.5; ctx.strokeStyle = pulse > 0.5 ? "#fff" : "#ffe066"; ctx.stroke();
+          } else if (isRainbowSt) {
+            ctx.lineWidth = isMySt ? 3.2 : 2.6;
+            ctx.strokeStyle = `hsl(${(rainbowHue + 180) % 360}, 100%, 78%)`;
+            ctx.stroke();
           } else if (isMySt || isTarget) {
             ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff3b0"; ctx.stroke();
           } else {
