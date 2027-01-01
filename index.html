@@ -4438,7 +4438,7 @@
             `<div class="error-toast-body"><div class="error-msg-text">${esc(safeText)}</div>` +
             (safeDetail ? `<div class="error-detail-text">${esc(safeDetail)}</div>` : "") +
             `</div><button type="button" class="error-close-btn" aria-label="閉じる">×</button>`;
-          <button class="tab-btn" data-tab="baccarat">🪟 シャッター<span class="tab-bet-tag num-3d" id="tag-baccarat"></span></button>
+          toast.querySelector(".error-close-btn").addEventListener("click", () => toast.remove());
           stack.appendChild(toast);
           if (!persist) {
             setTimeout(() => { if (toast.isConnected) toast.remove(); }, 6000);
