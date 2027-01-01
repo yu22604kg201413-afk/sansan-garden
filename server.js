@@ -1055,28 +1055,28 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// 7. ステンドグラス・シャッター：9段階POテーブル（A:初期ひび割れ＆ボム / B:封印耐久＆チャージ率）
+// 7. ステンドグラス・シャッター（9×8＝72マス専用）：9段階POテーブル
 const SHATTER_A_PO_TABLE = [
-  { cracked: 3,  bombs: 0, golds: 1, rateScale: 0.78 }, // Lv.1
-  { cracked: 4,  bombs: 1, golds: 1, rateScale: 0.85 }, // Lv.2
-  { cracked: 5,  bombs: 1, golds: 1, rateScale: 0.92 }, // Lv.3
-  { cracked: 6,  bombs: 1, golds: 1, rateScale: 0.96 }, // Lv.4
-  { cracked: 7,  bombs: 1, golds: 2, rateScale: 1.00 }, // Lv.5（標準）
-  { cracked: 8,  bombs: 2, golds: 2, rateScale: 1.08 }, // Lv.6
-  { cracked: 9,  bombs: 2, golds: 2, rateScale: 1.16 }, // Lv.7
-  { cracked: 10, bombs: 2, golds: 3, rateScale: 1.26 }, // Lv.8
-  { cracked: 11, bombs: 3, golds: 3, rateScale: 1.38 }, // Lv.9
+  { cracked: 8,  bombs: 1, golds: 2, rateScale: 0.78 }, // Lv.1
+  { cracked: 10, bombs: 1, golds: 2, rateScale: 0.84 }, // Lv.2
+  { cracked: 11, bombs: 1, golds: 2, rateScale: 0.90 }, // Lv.3
+  { cracked: 12, bombs: 2, golds: 3, rateScale: 0.95 }, // Lv.4
+  { cracked: 14, bombs: 2, golds: 3, rateScale: 1.00 }, // Lv.5（標準）
+  { cracked: 16, bombs: 2, golds: 3, rateScale: 1.08 }, // Lv.6
+  { cracked: 18, bombs: 2, golds: 4, rateScale: 1.16 }, // Lv.7
+  { cracked: 20, bombs: 3, golds: 4, rateScale: 1.25 }, // Lv.8
+  { cracked: 22, bombs: 3, golds: 5, rateScale: 1.35 }, // Lv.9
 ];
 const SHATTER_B_PO_TABLE = [
-  { keyHp1: 0, keyHp3: 2, chargePerBreak: 0.11, grandBase: 0.42 }, // Lv.1
-  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.13, grandBase: 0.48 }, // Lv.2
-  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.14, grandBase: 0.54 }, // Lv.3
-  { keyHp1: 1, keyHp3: 1, chargePerBreak: 0.16, grandBase: 0.60 }, // Lv.4
-  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.18, grandBase: 0.65 }, // Lv.5（標準）
-  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.20, grandBase: 0.72 }, // Lv.6
-  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.22, grandBase: 0.80 }, // Lv.7
-  { keyHp1: 3, keyHp3: 0, chargePerBreak: 0.25, grandBase: 0.90 }, // Lv.8
-  { keyHp1: 3, keyHp3: 0, chargePerBreak: 0.28, grandBase: 1.02 }, // Lv.9
+  { keyHp1: 0, keyHp3: 2, chargePerBreak: 0.008, grandBase: 0.30 }, // Lv.1
+  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.009, grandBase: 0.34 }, // Lv.2
+  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.010, grandBase: 0.38 }, // Lv.3
+  { keyHp1: 0, keyHp3: 0, chargePerBreak: 0.011, grandBase: 0.42 }, // Lv.4
+  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.012, grandBase: 0.45 }, // Lv.5（標準）
+  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.014, grandBase: 0.50 }, // Lv.6
+  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.016, grandBase: 0.56 }, // Lv.7
+  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.018, grandBase: 0.62 }, // Lv.8
+  { keyHp1: 3, keyHp3: 0, chargePerBreak: 0.020, grandBase: 0.70 }, // Lv.9
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
