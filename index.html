@@ -6927,6 +6927,7 @@
           clearTimeout(bingoOddsSwapTimer);
           bingoOddsSwapTimer = setTimeout(() => { bingoOddsSwapping = false; lastPaneHtml = ""; updateGamePane(); }, 380);
         }
+        if (el.dataset.game === "baccarat") me.shatterType = el.dataset.val === "B" ? "B" : "A";
         ws.send(JSON.stringify({ type: "setGameType", game: el.dataset.game, variant: el.dataset.val }));
         lastPaneHtml = ""; updateGamePane();
       } else if (act === "selectTower") {
