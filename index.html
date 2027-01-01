@@ -8159,7 +8159,8 @@
       document.getElementById("autoChoiceTower").value = autoCfg.tower.choice;
       document.getElementById("autoEnBaccarat").checked = Boolean(autoCfg.baccarat.enabled);
       document.getElementById("autoBetBaccarat").value = autoCfg.baccarat.bet;
-      document.getElementById("autoChoiceBaccarat").value = autoCfg.baccarat.choice;
+      const savedShType = ["A", "B", "random"].includes(autoCfg.baccarat.type) ? autoCfg.baccarat.type : "A";
+      document.getElementById("autoChoiceBaccarat").value = savedShType;
       document.getElementById("autoEnJpc").checked = Boolean(autoCfg.jpc.enabled);
       document.getElementById("autoBetJpc").value = autoCfg.jpc.bet;
       document.getElementById("autoStationJpc").value = String(autoCfg.jpc.station);
