@@ -6922,28 +6922,43 @@
             hudHtml = `<div class="shatter-hud-strip ${(modeObj.keysBroken || 0) >= 3 ? "is-hot" : ""}"><span>🔑 封印 ${modeObj.keysBroken || 0}/4（残${remCells}枚 ×${remMult}）</span><span class="shatter-hud-pill num-3d">大崩壊 +<span data-roll="shatter_sub_val"></span></span></div>`;
           }
 
-          const cellsHtml = (modeObj.cells || []).map((c) => {
-            const ev = fxMap.get(c.idx);
-            const isCracking = Boolean(fx && fx.cracked && fx.cracked.has(c.idx));
-            const topTag = c.broken ? "" : c.kind === "bomb" ? `<span class="shatter-tag-top">💥8方向</span>` : c.kind === "gold" ? `<span class="shatter-tag-top">👑×3</span>` : c.kind === "key" ? `<span class="shatter-tag-top">🔑封印</span>` : "";
-            const hpTag = (!c.broken && c.hp >= 2) ? `<span class="shatter-tag-hp num-3d">HP${c.hp}</span>` : "";
+          const curStep = fx && fx.step ? fx.step : null;
+          const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
+            ? curStep.cells
+            : (modeObj.cells || []);
+          const stepBrokenSet = new Set((curStep && Array.isArray(curStep.broken)) ? curStep.broken.map((b) => b.idx) : []);
+          const stepCrackedSet = new Set((curStep && Array.isArray(curStep.cracked)) ? curStep.cracked : []);
+          const dropMap = (fx && fx.dropMap) ? fx.dropMap : new Map();
+          const stepLabel = curStep
+            ? (curStep.label || (curStep.kind === "gravity" ? "GRAVITY DROP" : curStep.kind === "crack" ? "CRACK" : `WAVE ${(curStep.wave || 0) + 1}`))
+            : "";
+
+          const cellsHtml = displayCells.map((c) => {
+            const ev = fxMap.get(c.idx) || (stepBrokenSet.has(c.idx) ? { wave: curStep.wave || 0, idx: c.idx, suit: c.suit, kind: c.kind } : null);
+            const isCracking = stepCrackedSet.has(c.idx);
+            const dropRows = dropMap.get(c.idx) || 0;
+            const topTag = c.broken ? "" : c.kind === "bomb" ? `<span class="shatter-tag-top">8X</span>` : c.kind === "gold" ? `<span class="shatter-tag-top">x3</span>` : c.kind === "key" ? `<span class="shatter-tag-top">KEY</span>` : "";
+            const markSvg = !c.broken ? shatterMarkSvg(c.kind) : "";
             const cls = [
               "shatter-cell",
               `suit-${c.suit}`,
               c.broken ? "broken" : `hp-${Math.min(3, Math.max(1, c.hp))}`,
               c.kind && c.kind !== "normal" ? `kind-${c.kind}` : "",
               isCracking ? "is-cracking" : "",
+              dropRows > 0 ? "is-dropping" : "",
             ].filter(Boolean).join(" ");
-            return `<div class="${cls}">${topTag}${!c.broken && c.hp === 1 ? crackSvg : ""}${!c.broken ? `<div class="shatter-cell-ico">${gemSvg(c.suit)}</div>` : ""}${hpTag}${ev ? buildShardsHtml(ev) : ""}</div>`;
+            const dropStyle = dropRows > 0 ? ` style="--drop-rows:${dropRows};"` : "";
+            return `<div class="${cls}"${dropStyle}>${topTag}${!c.broken && c.hp === 1 ? crackSvg : ""}${!c.broken ? `<div class="shatter-cell-ico">${markSvg || gemSvg(c.suit)}</div>` : ""}${ev ? buildShardsHtml(ev) : ""}</div>`;
           }).join("");
 
           html = `
-            <div class="pane-head"><span class="font-casino">STAGE ${modeObj.stage || 1}</span><span>Type ${sType}（${sType === "B" ? "大崩壊" : "連鎖"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
+            <div class="pane-head"><span class="font-casino">STAGE ${modeObj.stage || 1}</span><span>Type ${sType}（${sType === "B" ? "GRAND" : "CHAIN"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
             ${renderStepPathsHtml(shDetail, Boolean(spSh.method1Done), m1Prog, Boolean(spSh.method2Done), m2Prog)}
             ${hudHtml}
             <div class="shatter-stage">
-              <div class="shatter-board-wrap ${boardShakeCls}" data-fx-seq="${fx ? fx.seq : 0}">
-                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}">${calloutText}</div>` : ""}
+              <div class="shatter-board-wrap is-9x8 ${boardShakeCls}" data-fx-seq="${fx ? fx.seq : 0}">
+                ${stepLabel ? `<div class="shatter-step-badge num-3d">${escapeHtml(stepLabel)} (${fx.stepIndex}/${fx.stepTotal})</div>` : ""}
+                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}">${escapeHtml(calloutText)}</div>` : ""}
                 <div class="shatter-grid">${cellsHtml}</div>
               </div>
             </div>
