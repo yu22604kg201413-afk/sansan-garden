@@ -1446,9 +1446,13 @@ function restoreActiveRound(saved) {
   game.jpc = {
     active: Boolean(savedJpc.active),
     stations: Array.isArray(savedJpc.stations) ? savedJpc.stations : [],
+    innerEntries: Array.isArray(savedJpc.innerEntries) ? savedJpc.innerEntries.slice(0, JPC_MAX_ENTRIES) : [],
+    isLastBall: Boolean(savedJpc.isLastBall),
+    jpMult: Math.max(1, Math.floor(Number(savedJpc.jpMult) || 1)),
     challengerNum: savedJpc.challengerNum ?? null,
     miniBets: miniBetsMap,
     miniWinners: Array.isArray(savedJpc.miniWinners) ? savedJpc.miniWinners : [],
+    stationPayouts: (savedJpc.stationPayouts && typeof savedJpc.stationPayouts === "object") ? savedJpc.stationPayouts : {},
     winnerStation: savedJpc.winnerStation ?? null,
     winnerName: savedJpc.winnerName || "",
     winnerJpMult: Number(savedJpc.winnerJpMult) || 1,
