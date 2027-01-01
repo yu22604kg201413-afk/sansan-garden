@@ -1433,7 +1433,7 @@ function serializeActiveRound() {
     bingoNextNumsA: game.bingoNextNumsA,
     bingoNextNumsB: game.bingoNextNumsB,
     isPerfectRound: Boolean(game.isPerfectRound),
-    baccarat: game.baccarat,
+    shatter: game.shatter,
     history: game.history,
     roundJpcLogs: game.roundJpcLogs,
     pendingHit: game.pendingHit ? { ...game.pendingHit } : null,
