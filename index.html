@@ -5060,9 +5060,9 @@
 
     // 状態変数
     let myId = "", discordAuthToken = null, authDone = !isDiscordActivity, wsOpened = false, hasJoined = false;
-    let me = { id: "", publicId: "", userId: "", nameChangedAt: 0, nextNameChangeAt: 0, name: "", medals: 1000, tickets: 0, isDiscord: false, jpSteps: 0, jpValue: 0, stationNo: 1, bingoType: "A", balloonType: "A", hasLastBets: false };
+    let me = { id: "", publicId: "", userId: "", nameChangedAt: 0, nextNameChangeAt: 0, name: "", medals: 1000, tickets: 0, isDiscord: false, jpSteps: 0, jpValue: 0, stationNo: 1, bingoType: "A", balloonType: "A", shatterType: "A", hasLastBets: false };
     let activeTab = "balloon", selectedTowerChoice = "sun", selectedBaccaratChoice = "player", selectedMiniStation = 1;
-    let serverState = null, myBingoCard = null, myBalloonA = null;
+      let serverState = null, myBingoCard = null, myBalloonA = null;
     let mySummary = {
       totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: 0, hasLastBets: false,
       balloon: { bet: 0, type: "A", payout: 0 }, bingo: { bet: 0, type: "A", payout: 0, lines: 0 },
