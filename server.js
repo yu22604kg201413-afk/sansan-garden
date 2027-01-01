@@ -2576,15 +2576,16 @@ function calcPlayerBetsSummary(pid) {
   const card = game.bingoCards.get(pid), myModeA = getDisplayedBalloonAState(getOrCreateBalloonA(pid)), openedCount = card ? card.cells.filter((c) => c.opened).length : 0, starOpenedCount = card ? card.cells.filter((c) => c.star && c.opened).length : 0;
   const towerCh = rec && rec.tower ? rec.tower.choice : null, towerIsPair = towerCh ? PAIR_IDS.includes(towerCh) : false;
   const towerPairSum = towerIsPair && PAIR_BY_ID[towerCh] ? (game.suitHits[PAIR_BY_ID[towerCh].suits[0]] || 0) + (game.suitHits[PAIR_BY_ID[towerCh].suits[1]] || 0) : 0;
-  const bacCh = rec && rec.baccarat ? rec.baccarat.choice : null;
+  const sh = ensureShatterState();
+  const shType = (rec && rec.baccarat && rec.baccarat.type === "B") ? "B" : (rec && rec.baccarat ? "A" : ((pl && pl.shatterType) || "A"));
   const stepProgress = {
     balloon: { method1Done: track.balloon.method1, method2Done: track.balloon.method2, method1Cur: (rec && rec.balloon && rec.balloon.type === "B") ? game.balloon.stage : (myModeA.stage || 1), method1Target: STEP_TARGETS.balloonStockStage },
     bingo: { method1Done: track.bingo.method1, method2Done: track.bingo.method2, method1Cur: openedCount, method1Target: card && card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA, method2Stars: starOpenedCount, method2LineTarget: card && card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA },
     tower: { method1Done: track.tower.method1, method2Done: track.tower.method2, method1Cur: towerCh ? (towerIsPair ? towerPairSum : (game.suitHits[towerCh] || 0)) : 0, method1Target: towerIsPair ? STEP_TARGETS.towerPairStockSum : STEP_TARGETS.towerSingleStock, method2Cur: towerCh ? (towerIsPair ? (game.pairHits[towerCh] || 0) : (game.suitCombos[towerCh] || 0)) : 0, method2Target: towerIsPair ? 1 : STEP_TARGETS.towerSingleLuckCombo },
-    baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: bacCh === "player" ? game.baccarat.playerUpdates : bacCh === "banker" ? game.baccarat.bankerUpdates : bacCh === "draw" ? game.ballCount : 0, method1Target: bacCh === "draw" ? STEP_TARGETS.baccaratDrawStockBall : STEP_TARGETS.baccaratStockUpdates },
+    baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: shType === "B" ? (sh.modeB.grandShatterCount || 0) : (sh.modeA.brokenTotal || 0), method1Target: shType === "B" ? STEP_TARGETS.shatterStockB : STEP_TARGETS.shatterStockA },
   };
   const myJpcPayoutInfo = (game.jpc.stationPayouts && game.jpc.stationPayouts[pid]) ? game.jpc.stationPayouts[pid] : null;
-  const res = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0, hasLastBets: Boolean(pl && pl.lastRoundBets), balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 }, bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 }, tower: { bet: 0, choice: null, steps: 0, payout: 0 }, baccarat: { bet: 0, choice: null, payout: 0, won: false }, myMiniBet: mb, myMiniResult, myJpcPayoutInfo, stepProgress };
+  const res = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0, hasLastBets: Boolean(pl && pl.lastRoundBets), balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 }, bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 }, tower: { bet: 0, choice: null, steps: 0, payout: 0 }, baccarat: { bet: 0, type: (pl && pl.shatterType) || "A", stage: 1, broken: 0, payout: 0 }, myMiniBet: mb, myMiniResult, myJpcPayoutInfo, stepProgress };
   if (card) { res.bingo.lines = card.lines; res.bingo.type = card.type; }
   for (const l of game.roundJpcLogs) {
     if (l.stationPayouts && l.stationPayouts[pid]) res.jpcPayout += Math.max(0, Math.floor(Number(l.stationPayouts[pid].prize) || 0));
