@@ -2600,67 +2600,66 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
   }
   if (popEvents.length > 0) { game.balloon.popSeq += 1; game.balloon.lastPopEvents = popEvents; broadcast({ type: "balloonPop", popSeq: game.balloon.popSeq, events: popEvents, stage: game.balloon.stage }); }
 
-  // バルーン Type A（4色全消し＋SP2色チャンスタイム＋NO HIT時 SANSAN SLOT）
-  if (!game.balloon.modeA) game.balloon.modeA = createInitialBalloonAState();
-  const modeA = game.balloon.modeA;
-  const prevStageA = modeA.stage;
-  const wasChanceA = (modeA.chanceTimeLeft || 0) > 0;
-  const hitRepeatA = wasChanceA ? 2 : 1;
-  if (wasChanceA) modeA.chanceTimeLeft = Math.max(0, modeA.chanceTimeLeft - 1);
+  // バルーン Type A（プレイヤー個別管理＋NOHIT時さんさんスロット9段階割合）
+  const balloonAPids = new Set([...game.balloonACards.keys(), ...game.bets.keys()]);
+  for (const c of wss.clients) if (c.readyState === 1 && c.playerId) balloonAPids.add(c.playerId);
 
-  const popColsA = [], clearEventsA = [], slotEventsA = [];
-  for (const s of suits) {
-    for (let rep = 0; rep < hitRepeatA; rep++) {
-      const slA = modeA.slots.find((sl) => sl.suit === s);
-      if (slA && !slA.popped && slA.hp > 0) {
-        applyBalloonAHitSlot(modeA, slA, popColsA, clearEventsA);
-      } else {
-        const slotRes = spinBalloonASansanSlot(modeA, popColsA, clearEventsA);
-        slotEventsA.push(slotRes);
-        if (slotRes.kind === "chance_time") {
-          modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
-          modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
-          modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
-          modeA.lastChanceSource = "slot";
-          broadcast({ type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "slot" });
-        } else if (slotRes.kind === "jp_step") {
-        for (const rec of game.bets.values()) {
-          if (rec.balloon && (rec.balloon.type || "A") === "A") {
-            const bBet = Math.max(0, Math.floor(Number(rec.balloon.bet) || 0));
-            if (bBet > 0) grantGameJpStep(rec.id, "balloon", "method2", bBet, 1.0, "🎰SANSAN SLOT");
+  const sendToPlayer = (targetPid, payload) => {
+    const str = JSON.stringify(payload);
+    for (const c of wss.clients) if (c.readyState === 1 && c.playerId === targetPid) c.send(str);
+  };
+
+  for (const pid of balloonAPids) {
+    const modeA = getOrCreateBalloonA(pid);
+    const rec = game.bets.get(pid);
+    const myBalloonABet = (rec && rec.balloon && (rec.balloon.type || "A") === "A") ? Math.max(0, Math.floor(Number(rec.balloon.bet) || 0)) : 0;
+    const wasChanceA = (modeA.chanceTimeLeft || 0) > 0;
+    const hitRepeatA = wasChanceA ? 2 : 1;
+    if (wasChanceA) modeA.chanceTimeLeft = Math.max(0, modeA.chanceTimeLeft - 1);
+
+    const popColsA = [], clearEventsA = [], slotEventsA = [];
+    for (const s of suits) {
+      for (let rep = 0; rep < hitRepeatA; rep++) {
+        const slA = modeA.slots.find((sl) => sl.suit === s);
+        if (slA && !slA.popped && slA.hp > 0) {
+          applyBalloonAHitSlot(modeA, slA, popColsA, clearEventsA);
+        } else {
+          const slotRes = spinBalloonASansanSlot(modeA, popColsA, clearEventsA, game.poLevel);
+          slotEventsA.push(slotRes);
+          if (slotRes.kind === "chance_time") {
+            modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
+            modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
+            modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
+            modeA.lastChanceSource = "slot";
+            sendToPlayer(pid, { type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "slot" });
+          } else if (slotRes.kind === "jp_step" && myBalloonABet > 0) {
+            grantGameJpStep(pid, "balloon", "method2", myBalloonABet, 1.0, "🎰SANSAN SLOT");
           }
         }
       }
-      }
+    }
+    if (pairId && pairId === modeA.spPairId) {
+      modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
+      modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
+      modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
+      modeA.lastChanceSource = "sp_pair";
+      sendToPlayer(pid, { type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "sp_pair", pairId });
+    }
+    if (slotEventsA.length > 0) {
+      modeA.lastSlotEvents = slotEventsA;
+      sendToPlayer(pid, { type: "balloonASlotBatch", seq: modeA.slotSeq, events: slotEventsA });
+    }
+    if (modeA.stage >= STEP_TARGETS.balloonStockStage && myBalloonABet > 0) {
+      grantGameJpStep(pid, "balloon", "method1", myBalloonABet, 1.0, "🎈St.7到達");
+    }
+    if (popColsA.length > 0) {
+      modeA.popSeq += 1;
+      modeA.lastPopCols = popColsA;
+      sendToPlayer(pid, { type: "balloonAPop", popSeq: modeA.popSeq, cols: popColsA, stage: modeA.stage });
     }
   }
-  // 指定2色スートがHITしたら、通常の2色ヒット後にチャンスタイム +3回（期間中も+3回追加）
-  if (pairId && pairId === modeA.spPairId) {
-    modeA.chanceTimeLeft = (modeA.chanceTimeLeft || 0) + BALLOON_A_CHANCE_ADD;
-    modeA.chanceTimeSeq = (modeA.chanceTimeSeq || 0) + 1;
-    modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
-    modeA.lastChanceSource = "sp_pair";
-    broadcast({ type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "sp_pair", pairId });
-  }
-  if (slotEventsA.length > 0) {
-    modeA.lastSlotEvents = slotEventsA;
-    broadcast({ type: "balloonASlotBatch", seq: modeA.slotSeq, events: slotEventsA });
-  }
-  if (modeA.stage >= STEP_TARGETS.balloonStockStage) {
-    for (const rec of game.bets.values()) {
-      if (rec.balloon && (rec.balloon.type || "A") === "A") {
-        const bBet = Math.max(0, Math.floor(Number(rec.balloon.bet) || 0));
-        if (bBet > 0) grantGameJpStep(rec.id, "balloon", "method1", bBet, 1.0, "🎈St.7到達");
-      }
-    }
-  }
-  if (popColsA.length > 0) {
-    modeA.popSeq += 1;
-    modeA.lastPopCols = popColsA;
-    broadcast({ type: "balloonAPop", popSeq: modeA.popSeq, cols: popColsA, stage: modeA.stage });
-  }
-  game.balloon.totalRateA = modeA.totalRate;
-    const drawnNumsA = [], drawnNumsB = [];
+
+  const drawnNumsA = [], drawnNumsB = [];
   for (const s of suits) {
     const nA = consumeBingoNumberForSuit(s, "A"); if (nA !== null) drawnNumsA.push(nA);
     const nB = consumeBingoNumberForSuit(s, "B"); if (nB !== null) drawnNumsB.push(nB);
@@ -2680,9 +2679,27 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
       if (nl > prevLines) for (const c of wss.clients) if (c.readyState === 1 && c.playerId === pid) c.send(JSON.stringify({ type: "bingoEvent", lines: nl, winningLines: winLines }));
     }
   }
-  game.baccarat.drawMult = Math.min(9.9, round1(game.baccarat.drawMult + 0.2));
-  if (suits.includes("sun") || suits.includes("drop")) { const newCard = randomSuit(), outCard = game.baccarat.playerCards.shift(); game.baccarat.playerCards.push(newCard); game.baccarat.playerInCard = newCard; game.baccarat.playerOutCard = outCard; game.baccarat.playerSlideSeq += 1; const h = evaluatePokerHand(game.baccarat.playerCards); game.baccarat.playerHand = h; game.baccarat.playerMult = Math.min(9.9, round1(game.baccarat.playerMult + h.add)); game.baccarat.playerUpdates += 1; if (game.baccarat.playerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "player") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新"); if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "player" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード"); }
-  if (suits.includes("leaf") || suits.includes("flower")) { const newCard = randomSuit(), outCard = game.baccarat.bankerCards.shift(); game.baccarat.bankerCards.push(newCard); game.baccarat.bankerInCard = newCard; game.baccarat.bankerOutCard = outCard; game.baccarat.bankerSlideSeq += 1; const h = evaluatePokerHand(game.baccarat.bankerCards); game.baccarat.bankerHand = h; game.baccarat.bankerMult = Math.min(9.9, round1(game.baccarat.bankerMult + h.add)); game.baccarat.bankerUpdates += 1; if (game.baccarat.bankerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "banker") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新"); if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "banker" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード"); }
+  // バカラ：9段階に応じたランダム倍率でオッズ上昇
+  const drawAdd = Math.max(0.05, round2(0.2 * rollBaccaratOddsFactor(game.poLevel)));
+  game.baccarat.drawMult = Math.min(9.9, round2(game.baccarat.drawMult + drawAdd));
+  if (suits.includes("sun") || suits.includes("drop")) {
+    const newCard = randomSuit(), outCard = game.baccarat.playerCards.shift();
+    game.baccarat.playerCards.push(newCard); game.baccarat.playerInCard = newCard; game.baccarat.playerOutCard = outCard; game.baccarat.playerSlideSeq += 1;
+    const h = evaluatePokerHand(game.baccarat.playerCards); game.baccarat.playerHand = h;
+    const pAdd = Math.max(0.05, round2(h.add * rollBaccaratOddsFactor(game.poLevel)));
+    game.baccarat.playerMult = Math.min(9.9, round2(game.baccarat.playerMult + pAdd)); game.baccarat.playerUpdates += 1;
+    if (game.baccarat.playerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "player") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新");
+    if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "player" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード");
+  }
+  if (suits.includes("leaf") || suits.includes("flower")) {
+    const newCard = randomSuit(), outCard = game.baccarat.bankerCards.shift();
+    game.baccarat.bankerCards.push(newCard); game.baccarat.bankerInCard = newCard; game.baccarat.bankerOutCard = outCard; game.baccarat.bankerSlideSeq += 1;
+    const h = evaluatePokerHand(game.baccarat.bankerCards); game.baccarat.bankerHand = h;
+    const bAdd = Math.max(0.05, round2(h.add * rollBaccaratOddsFactor(game.poLevel)));
+    game.baccarat.bankerMult = Math.min(9.9, round2(game.baccarat.bankerMult + bAdd)); game.baccarat.bankerUpdates += 1;
+    if (game.baccarat.bankerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "banker") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新");
+    if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "banker" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード");
+  }
   updateBaccaratWinner(); syncAllPlayers(); scheduleSaveAll(); return logs.join(" / ");
 }
 function resolveOuterHit(idx) {
