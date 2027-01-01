@@ -5556,7 +5556,7 @@
       setHistoryBanner(st.history);
       document.getElementById("bonusTag").style.display = st.bonusMult > 1.0 ? "inline-block" : "none";
       const ssTag = document.getElementById("sansanTag");
-      if (st.sansanActive) { ssTag.textContent = `SANSAN ${st.sansanEndCount || 0}/6`; ssTag.style.display = "inline-block"; }
+      if (st.sansanActive) { ssTag.textContent = `SANSAN OUT ${st.sansanOutCount || 0}/18`; ssTag.style.display = "inline-block"; }
       else ssTag.style.display = "none";
       const dbgEl = document.getElementById("bgmDebugInfo");
       if (dbgEl && document.getElementById("mixerPanel")?.classList.contains("open")) {
