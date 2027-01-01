@@ -3196,11 +3196,24 @@ function launchOuterBall(mode = "normal") {
   } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
   else if (mode === "jpc") {
     game.outerMode = "jpc"; game.phase = "ROLLING_JPC_OUTER";
-    if (!game.jpc.isLastBall && (game.jpc.wcLaunchedCount || 0) === 0) {
-      // 最初の7球は5秒ごとにまとめて発射（マルチボール）
+    const wcRound = Number(game.jpc.wcRound) || 1;
+    if (!game.jpc.isLastBall && (wcRound === 1 || wcRound === 2)) {
+      let targetCount = WC_BURST_COUNT;
+      if (wcRound === 2) {
+        const filled = (game.jpc.innerEntries || []).length;
+        const needSlots = Math.max(0, (JPC_MAX_ENTRIES - 1) - filled);
+        const hasQualified = (game.jpc.stations || []).some((s) => (Number(s.count) || 0) >= 3);
+        if (hasQualified) {
+          targetCount = Math.max(1, needSlots);
+        } else {
+          const minToQualify = Math.min(...(game.jpc.stations || []).map((s) => Math.max(1, 3 - (Number(s.count) || 0))));
+          targetCount = Math.max(1, minToQualify + Math.max(0, needSlots - 1));
+        }
+      }
       ball.active = false; ball.lockedIndex = null;
       wcBalls = [];
       game.jpc.wcMultiActive = true;
+      game.jpc.wcBurstTarget = targetCount;
       game.jpc.wcLaunchedCount = 0;
       game.jpc.wcBurstTimer = WC_BURST_INTERVAL_SEC;
       spawnWcBurstBall();
@@ -3208,9 +3221,8 @@ function launchOuterBall(mode = "normal") {
     }
     const curFilled = (game.jpc.innerEntries || []).length;
     game.statusMessage = game.jpc.isLastBall
-      ? "🔥 WONDERFUL CHALLENGE ラスト1球！（3球入賞扱い・進出確定の大チャンス！）"
-      : `🌟 WONDERFUL CHALLENGE 第${(game.jpc.wcLaunchedCount || WC_BURST_COUNT) + 1}球 抽選中…（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
-    game.jpc.wcLaunchedCount = (game.jpc.wcLaunchedCount || WC_BURST_COUNT) + 1;
+      ? "WONDERFUL CHALLENGE ラスト1球"
+      : `WONDERFUL CHALLENGE 抽選中（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
   }
   ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null; ball.stickScale = 1.0; ball.stickDuration = pickBallStickDuration();
   const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.7 ? -1 : 1, speed = 11.4 + Math.random() * 2.6;
