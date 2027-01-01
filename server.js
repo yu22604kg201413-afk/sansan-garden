@@ -1055,21 +1055,34 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// 7. バカラ：オッズ上昇量倍率（ランダム倍率）
-const BACCARAT_ODDS_FACTORS = [0.50, 0.75, 1.00, 1.25, 1.50, 2.00];
-const BACCARAT_ODDS_WEIGHTS = [
-  [0.48, 0.32, 0.14, 0.04, 0.015, 0.005], // Lv.1
-  [0.34, 0.34, 0.20, 0.08, 0.030, 0.010], // Lv.2
-  [0.22, 0.32, 0.26, 0.13, 0.052, 0.018], // Lv.3
-  [0.14, 0.26, 0.32, 0.18, 0.075, 0.025], // Lv.4
-  [0.08, 0.20, 0.38, 0.20, 0.100, 0.040], // Lv.5（標準）
-  [0.04, 0.13, 0.30, 0.28, 0.170, 0.080], // Lv.6
-  [0.02, 0.08, 0.22, 0.29, 0.250, 0.140], // Lv.7
-  [0.01, 0.04, 0.14, 0.26, 0.310, 0.240], // Lv.8
-  [0.005, 0.02, 0.085, 0.20, 0.320, 0.370], // Lv.9
+// 7. ステンドグラス・シャッター：9段階POテーブル（A:初期ひび割れ＆ボム / B:封印耐久＆チャージ率）
+const SHATTER_A_PO_TABLE = [
+  { cracked: 3,  bombs: 0, golds: 1, rateScale: 0.78 }, // Lv.1
+  { cracked: 4,  bombs: 1, golds: 1, rateScale: 0.85 }, // Lv.2
+  { cracked: 5,  bombs: 1, golds: 1, rateScale: 0.92 }, // Lv.3
+  { cracked: 6,  bombs: 1, golds: 1, rateScale: 0.96 }, // Lv.4
+  { cracked: 7,  bombs: 1, golds: 2, rateScale: 1.00 }, // Lv.5（標準）
+  { cracked: 8,  bombs: 2, golds: 2, rateScale: 1.08 }, // Lv.6
+  { cracked: 9,  bombs: 2, golds: 2, rateScale: 1.16 }, // Lv.7
+  { cracked: 10, bombs: 2, golds: 3, rateScale: 1.26 }, // Lv.8
+  { cracked: 11, bombs: 3, golds: 3, rateScale: 1.38 }, // Lv.9
 ];
-function rollBaccaratOddsFactor(poLevel = rollPoLevel()) {
-  return BACCARAT_ODDS_FACTORS[pickWeightedIndex(BACCARAT_ODDS_WEIGHTS[clampPoLevel(poLevel) - 1])];
+const SHATTER_B_PO_TABLE = [
+  { keyHp1: 0, keyHp3: 2, chargePerBreak: 0.11, grandBase: 0.42 }, // Lv.1
+  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.13, grandBase: 0.48 }, // Lv.2
+  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.14, grandBase: 0.54 }, // Lv.3
+  { keyHp1: 1, keyHp3: 1, chargePerBreak: 0.16, grandBase: 0.60 }, // Lv.4
+  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.18, grandBase: 0.65 }, // Lv.5（標準）
+  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.20, grandBase: 0.72 }, // Lv.6
+  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.22, grandBase: 0.80 }, // Lv.7
+  { keyHp1: 3, keyHp3: 0, chargePerBreak: 0.25, grandBase: 0.90 }, // Lv.8
+  { keyHp1: 3, keyHp3: 0, chargePerBreak: 0.28, grandBase: 1.02 }, // Lv.9
+];
+function getShatterAPoCfg(poLevel = rollPoLevel()) {
+  return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
+}
+function getShatterBPoCfg(poLevel = rollPoLevel()) {
+  return SHATTER_B_PO_TABLE[clampPoLevel(poLevel) - 1];
 }
 
 // 8. スペシャルタイム（非JPC時の内訳）[+10%, +50%, SANSAN TIME]
