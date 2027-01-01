@@ -3787,6 +3787,7 @@ wss.on("connection", (ws, req) => {
         const t = msg.variant === "B" ? "B" : "A";
         if (msg.game === "bingo") { player.bingoType = t; getOrCreateBingoCard(player.id, t); const rec = game.bets.get(player.id); if (rec && rec.bingo) rec.bingo.type = t; }
         else if (msg.game === "balloon") { player.balloonType = t; const rec = game.bets.get(player.id); if (rec && rec.balloon) rec.balloon.type = t; }
+        else if (msg.game === "baccarat") { player.shatterType = t; const rec = game.bets.get(player.id); if (rec && rec.baccarat) rec.baccarat.type = t; }
         else { sendError(ws, "E2004", "タイプ変更に対応していないゲームです"); return; }
         scheduleSaveAll(); syncPlayerClients(player.id); return;
       }
