@@ -7720,8 +7720,8 @@
     document.getElementById("autoStartBtn").addEventListener("click", () => {
       readAutoCfgFromForm();
       const anyEnabled = autoCfg.balloon.enabled || autoCfg.bingo.enabled || autoCfg.tower.enabled || autoCfg.baccarat.enabled || autoCfg.jpc.enabled;
-      if (!anyEnabled) { showNotice("少なくとも1つのゲームをONにしてください"); return; }
-      if ((Number(me.medals) || 0) < 10) { showNotice("メダルが不足しているためオートプレイを開始できません"); return; }
+      if (!anyEnabled) { showAppError("E2009", "少なくとも1つのゲームをONにしてください"); return; }
+      if ((Number(me.medals) || 0) < 10) { showAppError("E2002", `メダルが不足しているためオートプレイを開始できません（所持: ${Number(me.medals || 0).toLocaleString()}枚）`); return; }
       ensureAudio();
       if (!autoState.running) {
         autoState.running = true;
