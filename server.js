@@ -2234,9 +2234,9 @@ function applyShatterHits(suits) {
       brokenB.push({ idx: c.idx, suit: c.suit, kind: c.kind });
       if (c.kind === "key") {
         mB.keysBroken = (mB.keysBroken || 0) + 1;
-        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.06);
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.04);
       } else {
-        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.012));
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.008));
       }
     } else {
       crackedB.push(c.idx);
