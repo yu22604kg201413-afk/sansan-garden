@@ -3278,6 +3278,308 @@
       font-weight: 900;
       letter-spacing: 0.08em;
     }
+
+    /* ===== ステンドグラス・シャッター（4×4 粉砕・連鎖シェイク・破片飛散） ===== */
+    @keyframes shatterBoardShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      18% { transform: translate(-5px, 3px) rotate(-0.8deg); }
+      38% { transform: translate(5px, -4px) rotate(0.8deg); }
+      58% { transform: translate(-4px, -2px) rotate(-0.5deg); }
+      78% { transform: translate(3px, 2px) rotate(0.4deg); }
+    }
+    @keyframes shatterGrandShake {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      12% { transform: translate(-9px, 5px) scale(1.03); }
+      25% { transform: translate(9px, -6px) scale(1.04); }
+      38% { transform: translate(-7px, -4px) scale(1.02); }
+      52% { transform: translate(7px, 5px) scale(1.02); }
+      68% { transform: translate(-4px, 2px) scale(1.01); }
+      84% { transform: translate(3px, -2px) scale(1); }
+    }
+    @keyframes shatterCrackJolt {
+      0% { transform: scale(1); filter: brightness(1); }
+      30% { transform: scale(0.92) rotate(-2deg); filter: brightness(1.85); }
+      65% { transform: scale(1.04) rotate(1.5deg); filter: brightness(1.3); }
+      100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+    }
+    @keyframes shatterShardFly {
+      0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1.1); filter: brightness(1.9); }
+      22% { opacity: 1; transform: translate(var(--sx1, 14px), var(--sy1, -18px)) rotate(var(--sr1, 75deg)) scale(1.18); filter: brightness(1.4); }
+      100% { opacity: 0; transform: translate(var(--sx2, 28px), var(--sy2, 115px)) rotate(var(--sr2, 290deg)) scale(0.45); filter: brightness(0.9); }
+    }
+    @keyframes shatterWaveFlash {
+      0% { opacity: 0.95; transform: scale(0.55); }
+      45% { opacity: 0.7; transform: scale(1.12); }
+      100% { opacity: 0; transform: scale(1.38); }
+    }
+    @keyframes shatterCalloutPop {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.55); }
+      20% { opacity: 1; transform: translate(-50%, -4px) scale(1.14); }
+      78% { opacity: 1; transform: translate(-50%, -14px) scale(1.02); }
+      100% { opacity: 0; transform: translate(-50%, -32px) scale(0.92); }
+    }
+    @keyframes htGlassBreak {
+      0%, 40% { transform: scale(1); opacity: 1; filter: brightness(1); }
+      55% { transform: scale(1.08); opacity: 1; filter: brightness(1.9); }
+      75%, 92% { transform: scale(0.45) rotate(18deg); opacity: 0.12; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .shatter-hud-strip {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 9px;
+      background: rgba(10, 20, 28, 0.92);
+      border: 1.5px solid rgba(216, 178, 94, 0.42);
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: #e6f4f1;
+      flex-wrap: wrap;
+    }
+    .shatter-hud-strip.is-hot {
+      border-color: #ffe066;
+      background: linear-gradient(90deg, rgba(64, 34, 8, 0.94), rgba(112, 58, 12, 0.92), rgba(64, 34, 8, 0.94));
+      box-shadow: 0 0 16px rgba(255, 224, 102, 0.45);
+    }
+    .shatter-hud-pill {
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(216, 178, 94, 0.45);
+      color: #ffe07d;
+      white-space: nowrap;
+    }
+    .shatter-stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      container-type: size;
+      container-name: shatterstage;
+    }
+    .shatter-board-wrap {
+      position: relative;
+      width: min(100cqw, 100cqh);
+      height: min(100cqw, 100cqh);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      padding: clamp(4px, 1.4cqmin, 8px);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 232, 140, 0.36) 0%, rgba(57, 217, 163, 0.22) 38%, rgba(16, 28, 42, 0.94) 84%),
+        conic-gradient(from 0deg at 50% 50%, rgba(243,156,18,0.22), rgba(52,152,219,0.22), rgba(46,204,113,0.22), rgba(232,67,147,0.22), rgba(243,156,18,0.22));
+      border: 2.5px solid #d8b25e;
+      box-shadow: inset 0 0 28px rgba(255, 224, 102, 0.25), 0 10px 26px rgba(0, 0, 0, 0.65);
+      overflow: visible;
+    }
+    .shatter-board-wrap.is-shaking { animation: shatterBoardShake 0.42s ease-out; }
+    .shatter-board-wrap.is-grand-shaking { animation: shatterGrandShake 0.68s ease-out; }
+    .shatter-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: clamp(3px, 1.1cqmin, 6px);
+      width: 100%;
+      height: 100%;
+      position: relative;
+      z-index: 2;
+    }
+    .shatter-cell {
+      position: relative;
+      border-radius: clamp(6px, 2cqmin, 10px);
+      border: 2px solid rgba(15, 22, 28, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.42),
+        inset 0 10px 16px rgba(255, 255, 255, 0.22),
+        inset 0 -10px 16px rgba(0, 0, 0, 0.45),
+        0 3px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.16s ease, opacity 0.2s ease;
+    }
+    .shatter-cell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 44%, transparent 52%);
+    }
+    .shatter-cell.suit-sun { background: linear-gradient(145deg, #fbbf24, #d97706 62%, #78350f); }
+    .shatter-cell.suit-drop { background: linear-gradient(145deg, #38bdf8, #0284c7 62%, #0c4a6e); }
+    .shatter-cell.suit-leaf { background: linear-gradient(145deg, #34d399, #059669 62%, #064e3b); }
+    .shatter-cell.suit-flower { background: linear-gradient(145deg, #f472b6, #db2777 62%, #831843); }
+    .shatter-cell.hp-3 {
+      box-shadow:
+        inset 0 0 0 3px rgba(255, 255, 255, 0.72),
+        inset 0 -12px 18px rgba(0, 0, 0, 0.55),
+        0 4px 10px rgba(0, 0, 0, 0.65);
+    }
+    .shatter-cell.hp-1 {
+      filter: brightness(1.12);
+      box-shadow:
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.75),
+        inset 0 0 14px rgba(255, 255, 255, 0.45),
+        0 0 10px rgba(255, 240, 160, 0.42);
+    }
+    .shatter-cell.is-cracking { animation: shatterCrackJolt 0.38s ease; }
+    .shatter-cell.kind-gold {
+      border-color: #ffe066;
+      box-shadow: inset 0 0 0 2px #fff9db, 0 0 14px rgba(255, 224, 102, 0.78);
+    }
+    .shatter-cell.kind-bomb {
+      border-color: #e879f9;
+      box-shadow: inset 0 0 0 2px #f5d0fe, 0 0 14px rgba(232, 121, 249, 0.78);
+    }
+    .shatter-cell.kind-key {
+      border-color: #ffe066;
+      box-shadow: inset 0 0 0 2.5px #fff3b0, 0 0 16px rgba(255, 224, 102, 0.85);
+      animation: breatheGlow 1.5s ease-in-out infinite alternate;
+    }
+    .shatter-cell.broken {
+      background: rgba(5, 10, 14, 0.24) !important;
+      border: 1.5px dashed rgba(255, 243, 176, 0.28);
+      box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.62);
+      animation: none;
+    }
+    .shatter-cell.broken::before { display: none; }
+    .shatter-crack-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+      filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
+    }
+    .shatter-cell-ico {
+      position: relative;
+      z-index: 3;
+      line-height: 1;
+      font-size: clamp(0.85rem, 6.2cqmin, 1.55rem);
+    }
+    .shatter-tag-top {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      z-index: 5;
+      padding: 0 4px;
+      border-radius: 5px;
+      font-size: clamp(0.42rem, 2.5cqmin, 0.62rem);
+      font-weight: 900;
+      line-height: 1.25;
+      background: rgba(12, 16, 24, 0.82);
+      color: #fff3b0;
+      border: 1px solid rgba(255, 224, 102, 0.65);
+    }
+    .shatter-tag-hp {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      z-index: 5;
+      padding: 0 4px;
+      border-radius: 5px;
+      font-size: clamp(0.42rem, 2.4cqmin, 0.6rem);
+      font-weight: 900;
+      line-height: 1.2;
+      background: rgba(6, 10, 14, 0.78);
+      color: #e2e8f0;
+    }
+    .shatter-shard-wrap {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 18;
+      overflow: visible;
+    }
+    .shatter-flash-ring {
+      position: absolute;
+      inset: -12%;
+      border-radius: 12px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 224, 102, 0.6) 48%, transparent 72%);
+      opacity: 0;
+      animation: shatterWaveFlash 0.36s ease-out var(--wdelay, 0s) forwards;
+    }
+    .shatter-shard {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: clamp(10px, 4.4cqmin, 20px);
+      height: clamp(10px, 4.4cqmin, 20px);
+      margin-left: -8px;
+      margin-top: -8px;
+      opacity: 0;
+      clip-path: polygon(50% 0%, 100% 78%, 12% 100%);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
+      animation: shatterShardFly 0.88s cubic-bezier(0.18, 0.72, 0.36, 1) var(--wdelay, 0s) forwards;
+    }
+    .shatter-callout {
+      position: absolute;
+      top: 44%;
+      left: 50%;
+      z-index: 25;
+      pointer-events: none;
+      padding: 6px 18px;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-size: clamp(0.88rem, 4.5cqmin, 1.32rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #b45309, #ffe066, #b45309);
+      border: 2px solid #fffbe6;
+      color: #191103;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.75), 0 0 22px rgba(255, 224, 102, 0.9);
+      animation: shatterCalloutPop 1.25s ease-out forwards;
+    }
+    .shatter-callout.is-grand {
+      background: linear-gradient(90deg, #7e22ce, #f59e0b, #ec4899);
+      color: #fffbe6;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+    .shatter-rule-strip {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .shatter-rule-card {
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(12, 24, 30, 0.9);
+      border: 1.5px solid rgba(216, 178, 94, 0.28);
+      cursor: pointer;
+      text-align: left;
+    }
+    .shatter-rule-card.active {
+      border-color: var(--brass-hi);
+      background: rgba(24, 48, 44, 0.94);
+      animation: breatheGlow 1.9s ease-in-out infinite alternate;
+    }
+    .shatter-rule-title { font-size: 0.78rem; font-weight: 900; color: #ffe07d; margin-bottom: 2px; }
+    .shatter-rule-desc { font-size: 0.66rem; font-weight: 700; color: #d6ebe6; line-height: 1.3; }
+    .ht-glass-mini { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
+    .ht-gpane { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,0.65); background: linear-gradient(135deg,#38bdf8,#0284c7); }
+    .ht-gpane.c2 { background: linear-gradient(135deg,#fbbf24,#d97706); animation: htGlassBreak 2.2s ease-in-out infinite; }
+    .ht-gpane.c3 { background: linear-gradient(135deg,#f472b6,#db2777); animation: htGlassBreak 2.2s ease-in-out 0.28s infinite; }
+    .ht-gpane.c4 { background: linear-gradient(135deg,#34d399,#059669); animation: htGlassBreak 2.2s ease-in-out 0.56s infinite; }
+    @media (orientation: portrait), (orientation: landscape) and (max-height: 520px) {
+      .shatter-hud-strip { padding: 2px 6px; font-size: 0.6rem; gap: 3px; }
+      .shatter-rule-card { padding: 4px 6px; border-radius: 8px; }
+      .shatter-rule-title { font-size: 0.66rem; }
+      .shatter-rule-desc { font-size: 0.56rem; line-height: 1.22; }
+    }
   </style>
 </head>
 
