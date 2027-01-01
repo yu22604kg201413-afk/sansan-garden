@@ -963,24 +963,42 @@ function pickRevivalPatternIdx() {
   }
   return 0;
 }
+const REVIVAL_WEIGHT_TABLES = {
+  highPo: [0.36, 0.30, 0.18, 0.10, 0.04, 0.015, 0.005], // PO > 97%：出すぎ抑制
+  normal: [0.14, 0.20, 0.24, 0.20, 0.12, 0.070, 0.030], // 95%〜97%：96%維持
+  lowPo:  [0.03, 0.07, 0.14, 0.20, 0.24, 0.200, 0.120], // PO < 95%：還元ブースト
+};
+function pickRevivalPatternIdx() {
+  const po = getServerActualPo();
+  const weights = po > 0.97 ? REVIVAL_WEIGHT_TABLES.highPo
+    : po < 0.95 ? REVIVAL_WEIGHT_TABLES.lowPo
+    : REVIVAL_WEIGHT_TABLES.normal;
+  const r = Math.random();
+  let acc = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i];
+    if (r < acc) return i;
+  }
+  return 0;
+}
 const REVIVAL_CONTINUE_PATTERNS = [
-  ["p10",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.1(10%): +10%×2, MISS×5
-  ["p50",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.2(20%): +50%×1, +10%×1, MISS×5
-  ["p50",  "miss", "p10",  "miss", "p10",  "miss", "miss"], // Lv.3(26%): +50%×1, +10%×2, MISS×4
-  ["p50",  "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.4(21%): +50%×2, +10%×2, MISS×3
-  ["p100", "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.5(13%): +100%×1, +50%×1, +10%×2, MISS×3
-  ["p100", "p10",  "miss", "p100", "p50",  "miss", "p10"],  // Lv.6(7%):  +100%×2, +50%×1, +10%×2, MISS×2
-  ["p100", "p10",  "p50",  "p100", "p10",  "p50",  "p100"], // Lv.7(3%):  +100%×3, +50%×2, +10%×2 (MISSなし)
+  ["p10",  "miss", "miss", "miss", "miss", "miss", "miss"], // Lv.1: +10%×1, MISS×6
+  ["p10",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.2: +10%×2, MISS×5
+  ["p50",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.3: +50%×1, +10%×1, MISS×5
+  ["p50",  "miss", "p10",  "miss", "p10",  "miss", "miss"], // Lv.4: +50%×1, +10%×2, MISS×4
+  ["p50",  "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.5: +50%×2, +10%×2, MISS×3
+  ["p100", "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.6: +100%×1, +50%×1, +10%×2, MISS×3
+  ["p100", "p10",  "p50",  "p100", "p10",  "p50",  "p100"], // Lv.7: +100%×3, +50%×2, +10%×2 (MISSなし)
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rc_${pIdx}_${i}`, ...RC_ITEM[k] })));
 const RR_ITEM = { r20: { retMult: 2.0, emoji: "×2.0", label: "BETの2.0倍 返還！！", color: "#f1c40f" }, r10: { retMult: 1.0, emoji: "×1.0", label: "BETの1.0倍 返還！", color: "#2ecc71" }, r05: { retMult: 0.5, emoji: "×0.5", label: "BETの0.5倍 返還！", color: "#3498db" }, miss: { retMult: 0.0, emoji: "MISS", label: "返還なし（MISS）", color: "#576574" } };
 const REVIVAL_RETURN_PATTERNS = [
-  ["r05", "miss", "miss", "r05", "miss", "miss", "miss"], // Lv.1(10%): ×0.5×2, MISS×5
-  ["r10", "miss", "miss", "r05", "miss", "miss", "miss"], // Lv.2(20%): ×1.0×1, ×0.5×1, MISS×5
-  ["r10", "miss", "r05",  "miss", "r05", "miss", "miss"], // Lv.3(26%): ×1.0×1, ×0.5×2, MISS×4
-  ["r10", "miss", "r05",  "r10", "miss", "r05",  "miss"], // Lv.4(21%): ×1.0×2, ×0.5×2, MISS×3
-  ["r20", "miss", "r05",  "r10", "miss", "r05",  "miss"], // Lv.5(13%): ×2.0×1, ×1.0×1, ×0.5×2, MISS×3
-  ["r20", "r05",  "miss", "r20", "r10",  "miss", "r05"],  // Lv.6(7%):  ×2.0×2, ×1.0×1, ×0.5×2, MISS×2
-  ["r20", "r05",  "r10",  "r20", "r05",  "r10",  "r20"],  // Lv.7(3%):  ×2.0×3, ×1.0×2, ×0.5×2 (MISSなし)
+  ["r05", "miss", "miss", "miss", "miss", "miss", "miss"], // Lv.1: ×0.5×1, MISS×6
+  ["r05", "miss", "miss", "r05",  "miss", "miss", "miss"], // Lv.2: ×0.5×2, MISS×5
+  ["r10", "miss", "miss", "r05",  "miss", "miss", "miss"], // Lv.3: ×1.0×1, ×0.5×1, MISS×5
+  ["r10", "miss", "r05",  "miss", "r05",  "miss", "miss"], // Lv.4: ×1.0×1, ×0.5×2, MISS×4
+  ["r10", "miss", "r05",  "r10",  "miss", "r05",  "miss"], // Lv.5: ×1.0×2, ×0.5×2, MISS×3
+  ["r20", "miss", "r05",  "r10",  "miss", "r05",  "miss"], // Lv.6: ×2.0×1, ×1.0×1, ×0.5×2, MISS×3
+  ["r20", "r05",  "r10",  "r20",  "r05",  "r10",  "r20"],  // Lv.7: ×2.0×3, ×1.0×2, ×0.5×2 (MISSなし)
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rr_${pIdx}_${i}`, ...RR_ITEM[k] })));
 
 function rollTowerOddsUp() { const r = Math.random(); return r < 0.45 ? 0.10 : r < 0.75 ? 0.20 : r < 0.90 ? 0.30 : r < 0.98 ? 0.50 : 1.00; }
