@@ -884,22 +884,22 @@ const JP_STEP_DETAIL = {
 };
 
 const SUITS = ["sun", "drop", "leaf", "flower"];
-const SUIT_INFO = { sun: { name: "太陽", emoji: "☀️" }, drop: { name: "しずく", emoji: "💧" }, leaf: { name: "わかば", emoji: "🌿" }, flower: { name: "はなびら", emoji: "🌸" }, special: { name: "スペシャルタイム", emoji: "🌈" }, out: { name: "枯れ葉OUT", emoji: "🍂" } };
+const SUIT_INFO = { sun: { name: "太陽", emoji: "sun" }, drop: { name: "しずく", emoji: "drop" }, leaf: { name: "わかば", emoji: "leaf" }, flower: { name: "はなびら", emoji: "flower" }, special: { name: "スペシャルタイム", emoji: "SP" }, out: { name: "枯れ葉OUT", emoji: "OUT" } };
 const TWO_SUIT_PAIRS = [
-  { id: "sun_drop", suits: ["sun", "drop"], emoji: "☀️💧", label: "太陽＆しずく 同時HIT！", color: "#2980b9" },
-  { id: "sun_leaf", suits: ["sun", "leaf"], emoji: "☀️🌿", label: "太陽＆わかば 同時HIT！", color: "#27ae60" },
-  { id: "sun_flower", suits: ["sun", "flower"], emoji: "☀️🌸", label: "太陽＆はなびら 同時HIT！", color: "#c0392b" },
-  { id: "drop_leaf", suits: ["drop", "leaf"], emoji: "💧🌿", label: "しずく＆わかば 同時HIT！", color: "#16a085" },
-  { id: "drop_flower", suits: ["drop", "flower"], emoji: "💧🌸", label: "しずく＆はなびら 同時HIT！", color: "#8e44ad" },
-  { id: "leaf_flower", suits: ["leaf", "flower"], emoji: "🌿🌸", label: "わかば＆はなびら 同時HIT！", color: "#e84393" },
+  { id: "sun_drop", suits: ["sun", "drop"], emoji: "sun_drop", label: "太陽＆しずく 同時HIT！", color: "#2980b9" },
+  { id: "sun_leaf", suits: ["sun", "leaf"], emoji: "sun_leaf", label: "太陽＆わかば 同時HIT！", color: "#27ae60" },
+  { id: "sun_flower", suits: ["sun", "flower"], emoji: "sun_flower", label: "太陽＆はなびら 同時HIT！", color: "#c0392b" },
+  { id: "drop_leaf", suits: ["drop", "leaf"], emoji: "drop_leaf", label: "しずく＆わかば 同時HIT！", color: "#16a085" },
+  { id: "drop_flower", suits: ["drop", "flower"], emoji: "drop_flower", label: "しずく＆はなびら 同時HIT！", color: "#8e44ad" },
+  { id: "leaf_flower", suits: ["leaf", "flower"], emoji: "leaf_flower", label: "わかば＆はなびら 同時HIT！", color: "#e84393" },
 ];
 const PAIR_IDS = TWO_SUIT_PAIRS.map((p) => p.id), PAIR_BY_ID = Object.fromEntries(TWO_SUIT_PAIRS.map((p) => [p.id, p]));
 const SP_VARIANTS = {
-  hidden: { id: "sp_hidden", emoji: "❓SP", label: "SP枠", color: "#d4a64a" },
+  hidden: { id: "sp_hidden", emoji: "SP", label: "SP枠", color: "#d4a64a" },
   mult10: { id: "sp_m10", multAdd: 0.1, emoji: "+10%", label: "配当 +10% UP！", color: "#d35400" },
   mult50: { id: "sp_m50", multAdd: 0.5, emoji: "+50%", label: "配当 +50% 大UP！", color: "#f39c12" },
-  jpc: { id: "sp_jpc", isJpc: true, emoji: "🌟JPC", label: "🌟 JP Chance 突入！！", color: "#ff5e57" },
-  sansan: { id: "sp_sansan", isSansan: true, emoji: "🌻SS", label: "🌻 SANSAN TIME 突入！！", color: "#f7b731" },
+  jpc: { id: "sp_jpc", isJpc: true, emoji: "JPC", label: "JP Chance 突入！", color: "#ff5e57" },
+  sansan: { id: "sp_sansan", isSansan: true, emoji: "SANSAN", label: "SANSAN TIME 突入！", color: "#f7b731" },
 };
 const OUTER_PATTERNS = [
   { name: "配列A", pockets: ["sun","drop","leaf","flower","special","sun","drop","leaf","flower","out","sun","drop","leaf","flower","special","sun","drop","leaf","flower","out"] },
