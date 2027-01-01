@@ -1976,7 +1976,7 @@ function getOrCreateStepTrack(pid) { if (!game.roundStepTrack.has(pid)) game.rou
 function grantGameJpStep(pid, gKey, category, betAmount, jpBonusMult = 1.0, sourceLabel = "") { if (!pid || betAmount <= 0) return 0; const pl = players.get(pid); if (!pl) return 0; const track = getOrCreateStepTrack(pid); if (!track[gKey] || track[gKey][category]) return 0; track[gKey][category] = true; return addJpStep(pl, 1, betAmount, jpBonusMult, `${sourceLabel}（${category === "method1" ? "方法1" : "方法2"}）`); }
 
 let outerAngle = 0, innerAngle = 0; const rimFlashes = []; let collectFlash = 0;
-const ball = { active: false, mode: "outer", x: CX, y: CY, vx: 0, vy: 0, age: 0, stickDuration: 13.0, lockedIndex: null, lockAge: 0, lastRimSound: 0 };
+const ball = { active: false, mode: "outer", x: CX, y: CY, vx: 0, vy: 0, age: 0, stickDuration: 13.0, stickScale: 1.0, lockedIndex: null, lockAge: 0, lastRimSound: 0 };
 
 function pickRandomPattern(exclude = -1) { const c = OUTER_PATTERNS.map((_, i) => i).filter((i) => i !== exclude); return c[Math.floor(Math.random() * c.length)]; }
 function getCurrentOuterPockets() { if (game.outerMode === "revival") return REVIVAL_OUTER_POCKETS; if (game.outerMode === "jpc") return JPC_OUTER_POCKETS; if (game.outerMode === "sansan" && game.sansanOuterPockets.length === 20) return game.sansanOuterPockets; return OUTER_PATTERNS[game.patternIndex].pockets; }
