@@ -3810,7 +3810,11 @@ wss.on("connection", (ws, req) => {
 
       if (msg.type === "claimInboxItem") {
         prunePlayerInbox(player);
-        const targetId = String(msg.inboxId || "");
+        const targetId = String(msg.inboxId || "").trim();
+        if (!targetId) {
+          sendError(ws, "E4005", "受取対象の受信箱IDが指定されていません");
+          return;
+        }
         const idx = (player.inbox || []).findIndex((it) => it.id === targetId);
         if (idx < 0) {
           sendError(ws, "E4001", "受取期限切れか、すでに受取済みです");
@@ -3828,26 +3832,34 @@ wss.on("connection", (ws, req) => {
       if (msg.type === "claimAllInbox") {
         prunePlayerInbox(player);
         if (!player.inbox || player.inbox.length === 0) {
-          sendError(ws, "E4001", "受信箱に受け取れるアイテムがありません");
+          sendError(ws, "E4001", "受け取れるアイテムがありません");
           return;
         }
         const list = player.inbox.splice(0, player.inbox.length);
         for (const entry of list) applyInboxRewardToPlayer(player, entry);
         scheduleSaveAll(); syncPlayerClients(player.id);
-        ws.send(JSON.stringify({ type: "notice", text: `受信箱の ${list.length} 件をまとめて受け取りました！` }));
+        ws.send(JSON.stringify({ type: "notice", text: `受信箱の ${list.length} 件をまとめて受け取りました` }));
         ws.send(JSON.stringify({ type: "sfx", name: "special" }));
         return;
       }
 
       if (msg.type === "useItem") {
-        const itemId = String(msg.itemId || "");
+        const itemId = String(msg.itemId || "").trim();
+        if (!itemId) {
+          sendError(ws, "E4006", "使用するアイテムが選択されていません");
+          return;
+        }
         const def = ITEM_DEFS[itemId];
-        if (!def || !def.usable) {
-          sendError(ws, "E4002", "このアイテムは現在使用できません");
+        if (!def) {
+          sendError(ws, "E4006", "存在しないアイテムです");
+          return;
+        }
+        if (!def.usable) {
+          sendError(ws, "E4002", "このアイテムは使用できません");
           return;
         }
         if (def.effect && def.effect.cloverBuff && player.activeCloverBuff) {
-          sendError(ws, "E4002", "すでに幸せのクローバーの効果が発動中です");
+          sendError(ws, "E4007", "幸せのクローバーはすでに発動中です");
           return;
         }
         if (!consumePlayerItem(player, itemId, 1)) {
@@ -3875,7 +3887,11 @@ wss.on("connection", (ws, req) => {
 
       if (msg.type === "claimMission") {
         ensurePlayerMissions(player);
-        const missionId = String(msg.missionId || "");
+        const missionId = String(msg.missionId || "").trim();
+        if (!missionId) {
+          sendError(ws, "E4008", "ミッションIDが指定されていません");
+          return;
+        }
         const def = MISSION_DEFS.find((m) => m.id === missionId);
         if (!def) {
           sendError(ws, "E4004", "対象のミッションが見つかりません");
@@ -3883,7 +3899,7 @@ wss.on("connection", (ws, req) => {
         }
         const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
         if (player.missions.claimed[def.id]) {
-          sendError(ws, "E4004", "このミッション報酬はすでに受取済みです");
+          sendError(ws, "E4009", "このミッション報酬は受取済みです");
           syncPlayerClients(player.id);
           return;
         }
@@ -3914,6 +3930,10 @@ wss.on("connection", (ws, req) => {
       if (msg.type === "claimAllMissions") {
         ensurePlayerMissions(player);
         const cat = String(msg.category || "");
+        if (cat && !["daily", "main", "event"].includes(cat)) {
+          sendError(ws, "E4008", "無効なミッション種別です");
+          return;
+        }
         let claimedCount = 0;
         for (const def of MISSION_DEFS) {
           if (cat && def.category !== cat) continue;
@@ -3927,15 +3947,55 @@ wss.on("connection", (ws, req) => {
           }
         }
         if (claimedCount === 0) {
-          sendError(ws, "E4004", "一括受取できる達成済みミッションがありません");
+          sendError(ws, "E4010", "受け取れる達成済みミッションがありません");
           return;
         }
         scheduleSaveAll(); syncPlayerClients(player.id);
-        ws.send(JSON.stringify({ type: "notice", text: `達成済みミッション ${claimedCount} 件の報酬をまとめて受け取りました！` }));
+        ws.send(JSON.stringify({ type: "notice", text: `達成済みミッション ${claimedCount} 件の報酬をまとめて受け取りました` }));
         ws.send(JSON.stringify({ type: "sfx", name: "special" }));
         return;
       }
 
+      if (msg.type === "devAction") {
+        const pass = String(msg.password || "");
+        if (pass !== "sw32071442610") {
+          sendError(ws, "E4099", "開発用パスワードが一致しません");
+          return;
+        }
+        const act = String(msg.action || "");
+        if (act === "forceSansanJp") {
+          const ok = startSansanJackpotGame(Date.now());
+          if (!ok) { sendError(ws, "E4098", "SANSAN JACKPOT を発動できませんでした"); return; }
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】SANSAN JACKPOT を強制発動しました" }));
+          return;
+        }
+        if (act === "forceJpc") {
+          serverStats.ballsSinceLastJpc = 0;
+          startJpcPrep();
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】WONDERFUL CHALLENGE に強制突入しました" }));
+          return;
+        }
+        if (act === "addMedals") {
+          const add = Math.max(0, Math.min(10000000, Math.floor(Number(msg.amount) || 10000)));
+          player.medals += add;
+          scheduleSaveAll(); syncPlayerClients(player.id);
+          ws.send(JSON.stringify({ type: "notice", text: `【裏設定】メダル +${add.toLocaleString()} 付与` }));
+          return;
+        }
+        if (act === "addJpStep") {
+          addJpStep(player, 1, 1000, 1.0, "裏設定");
+          scheduleSaveAll(); syncPlayerClients(player.id);
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】JP STEP +1 付与" }));
+          return;
+        }
+        if (act === "skipToBetting") {
+          resetForNextRound();
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】ベットタイムへ移行しました" }));
+          return;
+        }
+        sendError(ws, "E4097", "未対応の裏設定アクションです");
+        return;
+      }
       sendError(ws, "E5004", `未対応の操作リクエストです（${String(msg.type || "unknown")}）`);
     } catch (err) {
       console.error("WS処理エラー:", err);
