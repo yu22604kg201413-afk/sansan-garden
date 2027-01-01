@@ -2231,7 +2231,7 @@ function resetForNextRound() {
   game.bingoCalledA = []; game.bingoCalledB = []; game.bingoQueueB = []; initBingoNextNums(true); game.bingoCards.clear(); for (const c of wss.clients) if (c.playerId) getOrCreateBingoCard(c.playerId);
   const pC = generatePokerHand(), bC = generatePokerHand();
   game.baccarat = { playerCards: pC, bankerCards: bC, playerHand: evaluatePokerHand(pC), bankerHand: evaluatePokerHand(bC), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" };
-  updateBaccaratWinner(); game.jpc = { active: false, stations: [], challengerNum: null, miniBets: new Map(), miniWinners: [], winnerStation: null, winnerName: "", winnerJpMult: 1 };
+  updateBaccaratWinner(); game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
   game.history = []; game.bets.clear(); game.roundStepTrack.clear(); game.roundMiniTotalBets.clear(); game.roundJpcLogs = []; game.lastReturnMult = 0; game.lastResults = []; game.pendingHit = null; game.nextAction = null; ball.active = false; ball.lockedIndex = null;
   const onlineSet = getOnlinePlayerIdSet();
   for (const [stNo, pid] of Array.from(stationSeats.entries())) {
