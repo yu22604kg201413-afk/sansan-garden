@@ -4084,6 +4084,83 @@
   </main>
 
   <script>
+    // 独立エラー監視（メインスクリプト構文エラー・接続停滞を必ず画面にエラーコード表示）
+    (function () {
+      const boot = { scriptStarted: false, connected: false, joined: false, step: "スクリプト初期化中" };
+      window.__sansanBootState = boot;
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+
+      window.showAppError = function (code, text, detail = "", persist = false) {
+        const safeCode = String(code || "E5004");
+        const safeText = String(text || "処理に失敗しました");
+        const safeDetail = detail ? String(detail) : "";
+        const stack = document.getElementById("errorStack");
+        if (stack) {
+          // 同一コード＋文言の連続重複は最新1件にまとめる
+          const dup = Array.from(stack.children).find((n) => n.dataset.errKey === `${safeCode}:${safeText}`);
+          if (dup) dup.remove();
+          while (stack.children.length >= 4) stack.firstElementChild.remove();
+
+          const toast = document.createElement("div");
+          toast.className = "error-toast";
+          toast.dataset.errKey = `${safeCode}:${safeText}`;
+          toast.innerHTML =
+            `<span class="error-code-badge num-3d">${esc(safeCode)}</span>` +
+            `<div class="error-toast-body"><div class="error-msg-text">${esc(safeText)}</div>` +
+            (safeDetail ? `<div class="error-detail-text">${esc(safeDetail)}</div>` : "") +
+            `</div><button type="button" class="error-close-btn" aria-label="閉じる">×</button>`;
+          toast.querySelector(".error-close-btn").addEventListener("click", () => toast.remove());
+          stack.appendChild(toast);
+          if (!persist) {
+            setTimeout(() => { if (toast.isConnected) toast.remove(); }, 6000);
+          }
+        }
+        // 未接続のまま止まっている場合はステータスバーにもエラーコードを反映
+        if (!boot.joined) {
+          const stEl = document.getElementById("statusText");
+          if (stEl) stEl.textContent = `[${safeCode}] ${safeText}`;
+        }
+      };
+
+      window.addEventListener("error", (ev) => {
+        const msg = (ev && ev.message) || "スクリプトエラーが発生しました";
+        const loc = ev && ev.lineno ? `line:${ev.lineno}${ev.colno ? ":" + ev.colno : ""}` : "";
+        window.showAppError("E1001", "画面スクリプトでエラーが発生しました", `${msg}${loc ? " (" + loc + ")" : ""}`, true);
+      });
+
+      window.addEventListener("unhandledrejection", (ev) => {
+        const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "不明な非同期エラー";
+        window.showAppError("E1002", "非同期処理でエラーが発生しました", reason);
+      });
+
+      // 「サーバーに接続中…」のまま8秒進まない場合に原因コードを表示
+      setTimeout(() => {
+        if (!boot.scriptStarted) {
+          window.showAppError("E1001", "メインスクリプトが開始できませんでした（構文エラーの可能性）", `状態: ${boot.step}`, true);
+          return;
+        }
+        if (!boot.connected) {
+          window.showAppError("E1003", "サーバー接続がタイムアウトしました", `状態: ${boot.step}`, true);
+          const m = document.getElementById("serverDownModal");
+          const c = document.getElementById("serverDownCode");
+          const msgEl = document.getElementById("serverDownMsg");
+          if (c) { c.textContent = "ERROR CODE: E1003"; c.style.display = "inline-block"; }
+          if (msgEl) msgEl.innerHTML = "サーバーへの接続がタイムアウトしました。<br>サーバー停止・再起動中または通信障害の可能性があります。";
+          if (m) m.classList.add("show");
+        } else if (!boot.joined) {
+          window.showAppError("E1009", "サーバー参加処理（join）の応答がありません", `状態: ${boot.step}`, true);
+        }
+      }, 8000);
+    })();
+  </script>
+  <script>
+    if (window.__sansanBootState) {
+      window.__sansanBootState.scriptStarted = true;
+      window.__sansanBootState.step = "WebSocket初期化中";
+    }
     const _initIsDiscord = new URLSearchParams(location.search).has("frame_id") && location.hostname.endsWith(".discordsays.com");
     const BGM_BASE = _initIsDiscord ? "/.proxy/bgm/" : "/bgm/";
     const BGM_LIST = [
