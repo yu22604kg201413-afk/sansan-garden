@@ -835,6 +835,7 @@ const ALLOWED_REACTIONS = ["👍", "🔥", "😂", "👑"];
 
 const SANSAN_JP_START = 1000, SANSAN_JP_MAX = 99999, SANSAN_JP_REELS = 5, SANSAN_JP_WINNER_HOLD_SEC = 12.0;
 let sansanJpAudioOffset = 0.80;
+let devOutDisabled = false;
 const SANSAN_JP_TIMELINE = [
   { spin: 1,  start: 6.20,  stops: [7.68,  8.42,  9.08,  9.51,  9.88] },
   { spin: 2,  start: 12.13, stops: [13.61, 14.35, 15.01, 15.44, 15.81] },
