@@ -2488,7 +2488,121 @@ function resolveOuterHit(idx) {
 function resolveInnerHit(idx) {
   const res = getCurrentInnerPockets()[idx];
   if (game.innerMode === "sansan_continue") { if (res.kind === "keep") { game.sansanInnerSlots[idx] = "end"; game.history.push("🌻継続"); sendSfx("special"); game.outerMode = "sansan"; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.kind === "end") { game.history.push("🔚終了"); sendSfx("out"); finishRound("🌻 SANSAN TIME 終了ポケットに入賞！", 0); } else { game.sansanInnerSlots = game.sansanInnerSlots.map((k) => (k === "end" ? "keep" : k)); serverStats.ballsSinceLastJpc = 0; game.history.push("🌟JPC"); sendSfx("special"); sendBanner("JACKPOT CHANCE", "終了枠全復活＆JPC突入！", "jpc", 3800); scheduleSaveAll(); startJpcPrep(); } return; }
-  if (game.innerMode === "jpc") { const winStation = Number(game.jpc.challengerNum), stObj = game.jpc.stations.find((s) => s.num === winStation); if (res.isJp) { const jpMult = res.jpMult || 1, ownerPlayer = stObj && stObj.ownerId ? players.get(stObj.ownerId) : null, prize = (ownerPlayer ? Math.max(0, Math.floor(ownerPlayer.jpValue || 0)) : 0) * jpMult, miniWins = {}, miniWinners = []; if (ownerPlayer) { ownerPlayer.medals += prize; if (prize > 0) addMissionProgress(ownerPlayer, "payout", prize); const ost = ensurePlayerStats(ownerPlayer); ost.jpcWins += 1; ost.jpcTotalWin += prize; ost.totalWin += prize; ost.lastActiveAt = Date.now(); for (const c of wss.clients) if (c.readyState === 1 && c.playerId === ownerPlayer.id) c.send(JSON.stringify({ type: "myJpWin", station: winStation, prize, jpMult })); } for (const [pid, mb] of game.jpc.miniBets.entries()) { const pl = players.get(pid); if (!pl) continue; const won = Number(mb.station) === winStation, win = won ? mb.bet * 10 : 0; if (won) { pl.medals += win; if (win > 0) addMissionProgress(pl, "payout", win); recordPoStat(0, win); miniWins[pid] = win; miniWinners.push({ id: pid, name: pl.name, station: mb.station, bet: mb.bet, win }); const mst = ensurePlayerStats(pl); mst.totalWin += win; mst.lastActiveAt = Date.now(); } for (const c of wss.clients) if (c.readyState === 1 && c.playerId === pid) c.send(JSON.stringify({ type: "miniJpResult", won, station: mb.station, winStation, bet: mb.bet, win })); } game.jpc.winnerStation = winStation; game.jpc.winnerName = stObj ? stObj.ownerName : `ST.${winStation}`; game.jpc.winnerJpMult = jpMult; game.jpc.miniWinners = miniWinners; game.roundJpcLogs.push({ ballCount: game.ballCount, jpMult, winnerStation: winStation, winnerName: game.jpc.winnerName, winnerId: stObj ? stObj.ownerId : null, jpPrize: prize, miniWins }); sendSfx("special"); sendBanner(jpMult === 2 ? "SUPER JACKPOT ×2!!" : "JACKPOT!!", `ST.${winStation} ${game.jpc.winnerName} 当選！`, "jpc", 4500); syncAllPlayers(); scheduleSaveAll(); game.phase = "JPC_RESULT"; game.countdown = JPC_RESULT_SEC; } else { if (stObj) stObj.count = 2; game.jpc.challengerNum = null; sendSfx("out"); game.outerMode = "jpc"; game.nextAction = "jpc_outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } return; }
+  if (game.innerMode === "jpc") {
+    if (res && res.isJpUp) {
+      game.jpc.jpMult = Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1)) + 1;
+      const bonusPct = (game.jpc.jpMult - 1) * 100;
+      sendSfx("special");
+      sendBanner("JACKPOT UP!!", `JP配当 +100%（現在 ×${game.jpc.jpMult} / +${bonusPct}%）再抽選！`, "jpc", 3200);
+      game.statusMessage = `🔥 JACKPOT UP！！当選時JP配当 ×${game.jpc.jpMult}（+${bonusPct}%）で再抽選！`;
+      game.nextAction = "jpc_inner";
+      game.phase = "INNER_DELAY";
+      game.countdown = 3.6;
+      scheduleSaveAll();
+      return;
+    }
+
+    const winStation = Number((res && res.stationNum) || (game.jpc.innerEntries && game.jpc.innerEntries[0]) || 1);
+    const stObj = game.jpc.stations.find((s) => s.num === winStation);
+    const jpMult = Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1));
+    const stationPayouts = {};
+    let winnerPrize = 0;
+
+    // 全ステーションの最終精算（JP当選者はJP×倍率に上書き、未当選者はWONDERFUL CHALLENGE配当を持ち帰り）
+    for (const stItem of game.jpc.stations) {
+      if (!stItem.eligible || !stItem.ownerId) continue;
+      const pl = players.get(stItem.ownerId);
+      if (!pl) continue;
+      const baseJp = Math.max(0, Math.floor(Number(pl.jpValue) || 0));
+      const isWinner = stItem.num === winStation;
+      const wcRate = calcWonderfulChallengeRate(stItem.count);
+      const prize = isWinner ? Math.floor(baseJp * jpMult) : Math.floor(baseJp * wcRate);
+      if (isWinner) winnerPrize = prize;
+      stationPayouts[pl.id] = {
+        station: stItem.num,
+        count: stItem.count,
+        wcRate,
+        jpMult: isWinner ? jpMult : 0,
+        prize,
+        isWinner,
+      };
+      if (prize > 0) {
+        pl.medals += prize;
+        addMissionProgress(pl, "payout", prize);
+        const pst = ensurePlayerStats(pl);
+        pst.jpcTotalWin += prize;
+        pst.totalWin += prize;
+        if (isWinner) pst.jpcWins += 1;
+        pst.lastActiveAt = Date.now();
+      } else if (isWinner) {
+        const pst = ensurePlayerStats(pl);
+        pst.jpcWins += 1;
+        pst.lastActiveAt = Date.now();
+      }
+      for (const c of wss.clients) {
+        if (c.readyState !== 1 || c.playerId !== pl.id) continue;
+        if (isWinner) {
+          c.send(JSON.stringify({ type: "myJpWin", station: winStation, prize, jpMult }));
+        } else if (prize > 0) {
+          c.send(JSON.stringify({ type: "myWcPayout", station: stItem.num, hits: stItem.count, wcRate, prize }));
+        }
+      }
+    }
+
+    // ミニJP予想の精算
+    const miniWins = {}, miniWinners = [];
+    for (const [pid, mb] of game.jpc.miniBets.entries()) {
+      const pl = players.get(pid);
+      if (!pl) continue;
+      const won = Number(mb.station) === winStation;
+      const win = won ? mb.bet * 10 : 0;
+      if (won) {
+        pl.medals += win;
+        if (win > 0) addMissionProgress(pl, "payout", win);
+        recordPoStat(0, win);
+        miniWins[pid] = win;
+        miniWinners.push({ id: pid, name: pl.name, station: mb.station, bet: mb.bet, win });
+        const mst = ensurePlayerStats(pl);
+        mst.totalWin += win;
+        mst.lastActiveAt = Date.now();
+      }
+      for (const c of wss.clients) {
+        if (c.readyState === 1 && c.playerId === pid) {
+          c.send(JSON.stringify({ type: "miniJpResult", won, station: mb.station, winStation, bet: mb.bet, win }));
+        }
+      }
+    }
+
+    game.jpc.winnerStation = winStation;
+    game.jpc.winnerName = stObj ? stObj.ownerName : `ST.${winStation}`;
+    game.jpc.winnerJpMult = jpMult;
+    game.jpc.miniWinners = miniWinners;
+    game.jpc.stationPayouts = stationPayouts;
+    game.roundJpcLogs.push({
+      ballCount: game.ballCount,
+      jpMult,
+      winnerStation: winStation,
+      winnerName: game.jpc.winnerName,
+      winnerId: stObj ? stObj.ownerId : null,
+      jpPrize: winnerPrize,
+      stationPayouts,
+      miniWins,
+    });
+
+    sendSfx("special");
+    sendBanner(
+      jpMult > 1 ? `JACKPOT ×${jpMult}!!` : "JACKPOT!!",
+      `ST.${winStation} ${game.jpc.winnerName} 当選！`,
+      "jpc",
+      4500
+    );
+    game.statusMessage = `👑 JACKPOT CHANCE 決着！ST.${winStation} ${game.jpc.winnerName} が当選（×${jpMult}）！`;
+    syncAllPlayers();
+    scheduleSaveAll();
+    game.phase = "JPC_RESULT";
+    game.countdown = JPC_RESULT_SEC;
+    return;
+  }
   if (game.innerMode === "special") { sendSfx("special"); if (res.suits) { applySuitHits(res.suits, res.id, null); game.history.push(res.emoji); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.multAdd) { game.bonusMult = round2(game.bonusMult + res.multAdd); game.history.push(`✨${res.emoji}`); syncAllPlayers(); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.isJpc) { serverStats.ballsSinceLastJpc = 0; game.history.push("🌟JPC"); sendBanner("JACKPOT CHANCE", "即割り込みJPC開催！", "jpc", 3500); scheduleSaveAll(); startJpcPrep(); } else if (res.isSansan) { game.sansanActive = true; game.sansanOuterPockets = createSansanOuterPockets(); game.sansanInnerSlots = ["jpc","keep","keep","keep","keep","keep","keep"]; game.outerMode = "sansan"; game.innerMode = "sansan_continue"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.history.push("🌻SS"); sendBanner("SANSAN TIME", "全枠2色スート突入！", "sansan", 4200); game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } return; }
   if (game.innerMode === "revival_continue") { sendSfx("special"); if (res.multAdd > 0) game.bonusMult = round2(game.bonusMult + res.multAdd); game.patternIndex = pickRandomPattern(game.patternIndex); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; syncAllPlayers(); game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; return; }
   if (game.innerMode === "revival_return") { sendSfx(res.retMult > 0 ? "special" : "out"); finishRound(`🔥 リターン抽選結果：${res.label}`, res.retMult || 0); }
