@@ -1975,9 +1975,9 @@ const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER
 function createShatterBoardA(stage = 1, poLevel = null) {
   const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
   const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
-  const crackedCount = Math.min(54, Math.round(cfg.cracked * 4.5));
-  const bombCount = Math.min(10, Math.max(2, cfg.bombs * 3));
-  const goldCount = Math.min(12, Math.max(3, cfg.golds * 3));
+  const crackedCount = Math.min(28, Math.max(6, Math.floor(cfg.cracked)));
+  const bombCount = Math.min(4, Math.max(1, Math.floor(cfg.bombs)));
+  const goldCount = Math.min(6, Math.max(2, Math.floor(cfg.golds)));
   const indices = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
   const crackedSet = new Set(indices.slice(0, crackedCount));
   const spOrder = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
@@ -1985,7 +1985,7 @@ function createShatterBoardA(stage = 1, poLevel = null) {
   const goldSet = new Set(spOrder.slice(bombCount, bombCount + goldCount));
   const cells = suits72.map((suit, idx) => {
     const kind = bombSet.has(idx) ? "bomb" : goldSet.has(idx) ? "gold" : "normal";
-    const hp = (kind === "bomb" || crackedSet.has(idx)) ? 1 : 2;
+    const hp = (kind === "normal" && crackedSet.has(idx)) ? 1 : 2;
     return { idx, suit, hp, maxHp: 2, kind, broken: false };
   });
   return {
@@ -1993,7 +1993,7 @@ function createShatterBoardA(stage = 1, poLevel = null) {
     rows: SHATTER_ROWS,
     cols: SHATTER_COLS,
     rateScale: cfg.rateScale,
-    clearBonusRate: round2((0.60 + (stage - 1) * 0.25) * cfg.rateScale),
+    clearBonusRate: round2((0.45 + (stage - 1) * 0.15) * cfg.rateScale),
     cells,
   };
 }
@@ -2024,9 +2024,9 @@ function createShatterBoardB(stage = 1, poLevel = null) {
     stage,
     rows: SHATTER_ROWS,
     cols: SHATTER_COLS,
-    chargePerBreak: round2(cfg.chargePerBreak * 0.35),
-    grandBase: round2(cfg.grandBase + (stage - 1) * 0.25),
-    grandBonusPerRem: 0.04,
+    chargePerBreak: cfg.chargePerBreak,
+    grandBase: round2(cfg.grandBase + (stage - 1) * 0.15),
+    grandBonusPerRem: 0.015,
     cells,
   };
 }
