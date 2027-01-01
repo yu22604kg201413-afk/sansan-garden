@@ -5133,23 +5133,67 @@
     }
 
     function buildJpcPaneHtml(st) {
-      const jp = st.jpc, isPrep = st.phase === "JPC_PREP", isResult = st.phase === "JPC_RESULT", mb = mySummary.myMiniBet, mr = mySummary.myMiniResult;
+      const jp = st.jpc, isPrep = st.phase === "JPC_PREP", isResult = st.phase === "JPC_RESULT";
+      const isInnerStage = st.phase === "ROLLING_JPC_INNER" || (st.phase === "INNER_DELAY" && st.bgmScene === "jpc_inner") || (st.phase === "COLLECTING" && st.ball && st.ball.mode === "inner") || isResult;
+      const mb = mySummary.myMiniBet, mr = mySummary.myMiniResult, myPayoutInfo = mySummary.myJpcPayoutInfo;
       const isMyJpWin = isResult && jp.winnerStation === me.stationNo, curMiniBet = mb ? mb.bet : 0, atMiniMax = curMiniBet >= 1000;
       const isMeEligible = (me.jpSteps || 0) >= 5, jpcDisplayJp = isMeEligible ? (me.jpValue || 0) : 0;
+      const entries = Array.isArray(jp.innerEntries) ? jp.innerEntries : [];
+      const jpMult = Math.max(1, Math.floor(Number(jp.jpMult) || 1));
       setRollTarget("jpc_disp_jp", jpcDisplayJp, 0);
       if (mr && mr.won) setRollTarget("jpc_mini_win", mr.win, 0);
+
+      const stageTitle = isInnerStage ? "JACKPOT CHANCE" : "WONDERFUL CHALLENGE";
+      const rightTag = isResult
+        ? (isMyJpWin ? `WIN ×${jp.winnerJpMult || jpMult}!` : `決着 ×${jp.winnerJpMult || jpMult}`)
+        : jp.isLastBall ? "🔥 LAST BALL (3HIT)"
+        : isInnerStage ? `1球勝負 · ×${jpMult}`
+        : `進出 ${entries.length}/6`;
+
+      const slotsBarHtml = `<div class="jpc-slots-bar">${Array.from({ length: 6 }, (_, i) => {
+        const stNo = Number(entries[i]) || 0;
+        if (stNo > 0) return `<div class="jpc-slot-pill filled num-3d">ST.${stNo}</div>`;
+        if (i === 5 && jp.isLastBall) return `<div class="jpc-slot-pill last-ready">🔥LAST</div>`;
+        return `<div class="jpc-slot-pill">${i === 5 ? "LAST" : `枠${i + 1}`}</div>`;
+      }).join("")}<div class="jpc-slot-pill jpup ${jpMult > 1 ? "boosted" : ""} num-3d">UP ×${jpMult}</div></div>`;
+
+      const ruleText = isInnerStage
+        ? `内周1球勝負！当選STがJP×${jpMult}獲得（JP UP入賞で+100%＆再抽選）／未当選はWC配当お持ち帰り`
+        : jp.isLastBall
+          ? `🔥 ラスト1球は3HIT扱い！どのステーションに入っても進出確定（6枠完成でJACKPOT CHANCEへ）`
+          : `3HITで進出（以降1HITごとに枠追加）｜0HIT:0倍 / 1HIT:0.1倍 / 2HIT:0.2倍 / 3HIT~:0.4倍`;
+
+      const myResultNote = isResult && myPayoutInfo
+        ? (myPayoutInfo.isWinner
+            ? `👑 JP当選 +${Number(myPayoutInfo.prize || 0).toLocaleString()}（×${myPayoutInfo.jpMult || jpMult}）`
+            : myPayoutInfo.prize > 0
+              ? `WCお持ち帰り +${Number(myPayoutInfo.prize || 0).toLocaleString()}（${myPayoutInfo.count}HIT）`
+              : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選`)
+        : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選（×${jp.winnerJpMult || jpMult}）`;
+
       const bottomHtml = isPrep ? `
-        ${mb ? `<div class="mini-status-box" style="margin-bottom:5px;">ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
+        ${mb ? `<div class="mini-status-box" style="margin-bottom:5px;">ミニJP予想 ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
         <div class="bet-bar-new"><div class="bet-cur-badge num-3d">ST.${selectedMiniStation} <span>${curMiniBet.toLocaleString()}</span></div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="10" ${atMiniMax ? "disabled" : ""}>+10</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="100" ${atMiniMax ? "disabled" : ""}>+100</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="1000" ${atMiniMax ? "disabled" : ""}>+1000</button><button class="cancel-btn" data-action="cancelMiniBet" ${mb ? "" : "disabled"}>取消</button></div></div>
-      ` : isResult ? `<div class="mini-status-box">${mr && mr.won ? `WIN +<span class="num-3d" data-roll="jpc_mini_win"></span>` : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)}`}</div>` : `<div class="mini-status-box">DRAWING…</div>`;
+      ` : isResult ? `<div class="mini-status-box">${myResultNote}${mr && mr.won ? ` ／ MINI +<span class="num-3d" data-roll="jpc_mini_win"></span>` : ""}</div>`
+        : `<div class="mini-status-box">${isInnerStage ? `👑 JACKPOT CHANCE 抽選中（JP ×${jpMult}）` : jp.isLastBall ? "🔥 ラスト1球（3HIT扱い・進出確定！）" : `🌟 WONDERFUL CHALLENGE 抽選中（${entries.length}/6枠）`}</div>`;
+
       return `
-        <div class="pane-head"><span class="font-casino">JACKPOT CHANCE · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${isResult && isMyJpWin ? "WIN!" : "STEP 5+"}</span></div>
-        <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:4px 10px;margin-bottom:6px;text-align:center;font-size:0.76rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">JPステップを5つ集めているプレイヤーが参加できます（5つ未満は0表示）</span></div>
+        <div class="pane-head"><span class="font-casino">${stageTitle} · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${rightTag}</span></div>
+        ${slotsBarHtml}
+        <div class="marquee-wrap" style="background:rgba(246,196,83,0.12);border:1px solid rgba(246,196,83,0.4);border-radius:8px;padding:3px 10px;margin-bottom:5px;text-align:center;font-size:0.72rem;font-weight:900;color:#ffe9a8;"><span class="marquee-inner">${ruleText}</span></div>
         <div class="jpc-grid">${jp.stations.map((s) => {
-          const cls = s.num === jp.winnerStation ? "winner" : s.num === jp.challengerNum ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "";
+          const entryCnt = Number(s.entryCount) || 0;
+          const cls = s.num === jp.winnerStation ? "winner" : entryCnt > 0 ? "challenger" : s.count === 2 ? "reach" : (isPrep && selectedMiniStation === s.num) ? "selected" : "";
           const isMine = s.num === me.stationNo && s.seated, isMyMini = mb && Number(mb.station) === s.num;
-          const statusLine = !s.seated ? `<div style="font-size:0.7rem;color:var(--muted);">未着席</div>` : isMine ? `<div style="font-size:0.74rem;color:${s.eligible ? "var(--neon)" : "#ffb8a8"};font-weight:900;">JP <span class="num-3d" data-roll="jpc_disp_jp"></span></div>` : `<div style="font-size:0.7rem;color:${s.eligible ? "var(--neon)" : "var(--muted)"};">${s.eligible ? "ENTRY" : "STEP<5"}</div>`;
-          return `<div class="jpc-st ${cls}" data-action="selectMiniSt" data-val="${s.num}"><div class="num-3d" style="font-size:0.96rem;font-weight:900;color:var(--accent);">ST.${s.num}${isMyMini ? " ◆" : ""}</div><div style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.ownerName)}</div>${statusLine}<div style="font-size:0.96rem;color:#ffe066;">${"★".repeat(s.count)}${"☆".repeat(3 - s.count)}</div></div>`;
+          const wcRate = Number(s.wcRate || 0);
+          const statusLine = !s.seated
+            ? `<div style="font-size:0.68rem;color:var(--muted);">未着席</div>`
+            : isMine
+              ? `<div style="font-size:0.72rem;color:${s.eligible ? "var(--neon)" : "#ffb8a8"};font-weight:900;">${s.eligible ? (wcRate > 0 ? `保証 ${Math.floor(jpcDisplayJp * wcRate).toLocaleString()}` : `JP ${jpcDisplayJp.toLocaleString()}`) : "STEP<5"}</div>`
+              : `<div style="font-size:0.68rem;color:${s.eligible ? "var(--neon)" : "var(--muted)"};">${s.eligible ? (wcRate > 0 ? `×${wcRate.toFixed(1)}` : "ENTRY") : "STEP<5"}</div>`;
+          const hitStars = s.count >= 3 ? `🔥${s.count}HIT` : `${"★".repeat(s.count)}${"☆".repeat(3 - s.count)}`;
+          const slotBadge = entryCnt > 0 ? ` <span style="color:#fff3b0;font-size:0.68rem;">[${entryCnt}枠]</span>` : "";
+          return `<div class="jpc-st ${cls}" data-action="selectMiniSt" data-val="${s.num}"><div class="num-3d" style="font-size:0.92rem;font-weight:900;color:var(--accent);">ST.${s.num}${isMyMini ? " ◆" : ""}${slotBadge}</div><div style="font-size:0.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.ownerName)}</div>${statusLine}<div style="font-size:0.84rem;color:#ffe066;font-weight:900;">${hitStars}</div></div>`;
         }).join("")}</div>
         ${bottomHtml}
       `;
