@@ -4476,6 +4476,8 @@
           if (m) m.classList.add("show");
         } else if (!boot.joined) {
           window.showAppError("E1009", "サーバー参加処理（join）の応答がありません", `状態: ${boot.step}`, true);
+        } else if (!boot.stateReceived) {
+          window.showAppError("E1010", "サーバーからゲーム状態（state）を受信できませんでした", `状態: ${boot.step}`, true);
         }
       }, 8000);
     })();
