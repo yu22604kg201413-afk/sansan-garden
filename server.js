@@ -1464,6 +1464,8 @@ function serializeActiveRound() {
       innerEntries: Array.isArray(game.jpc.innerEntries) ? game.jpc.innerEntries.slice(0, JPC_MAX_ENTRIES) : [],
       isLastBall: Boolean(game.jpc.isLastBall),
       jpMult: Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1)),
+      wcRound: Math.max(1, Math.floor(Number(game.jpc.wcRound) || 1)),
+      wcBurstTarget: Math.max(1, Math.floor(Number(game.jpc.wcBurstTarget) || WC_BURST_COUNT)),
       wcLaunchedCount: Math.max(0, Math.floor(Number(game.jpc.wcLaunchedCount) || 0)),
       wcBurstTimer: Math.max(0, Number(game.jpc.wcBurstTimer) || 0),
       wcMultiActive: Boolean(game.jpc.wcMultiActive),
