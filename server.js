@@ -869,18 +869,18 @@ function pickSansanJpTier() { const r = Math.random(); let acc = 0; for (const t
 function rollSansanJpMedal(tierNum) { const t = SANSAN_JP_TIERS.find((x) => x.tier === tierNum) || SANSAN_JP_TIERS[0]; const r = Math.random(); let acc = 0; for (const item of t.probs) { acc += item.p; if (r < acc) return item.v; } return t.probs[t.probs.length - 1].v; }
 
 const BALLOON_JP_COL_RATE = 0.06, BALLOON_PAIR_COL_RATE = 0.14;
-const STEP_TARGETS = { balloonStockStage: 7, bingoStockCellsA: 16, bingoStockCellsB: 19, bingoLuckLinesA: 1, bingoLuckLinesB: 2, towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, baccaratStockUpdates: 13, baccaratDrawStockBall: 31 };
+const STEP_TARGETS = { balloonStockStage: 7, bingoStockCellsA: 19, bingoStockCellsB: 22, bingoLuckLinesA: 1, bingoLuckLinesB: 2, towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, shatterStockA: 24, shatterStockB: 2, shatterChainA: 6, shatterGrandRemB: 8 };
 const JP_STEP_CONDITIONS = {
   balloon:  "⭐【方法1】St.7到達で+1 ／ 【方法2】A:SLOTでJP STEP / B:JPバルーン破壊で+1（各1回/R）",
-  bingo:    "⭐【方法1】16(A)/19(B)マス開放で+1 ／ 【方法2】⭐2個開放＆1(A)/2(B)LINEで+1（各1回/R）",
+  bingo:    "⭐【方法1】19(A)/22(B)マス開放で+1 ／ 【方法2】⭐2個開放＆1(A)/2(B)LINEで+1（各1回/R）",
   tower:    "⭐【方法1】8段(ペア合算13段)で+1 ／ 【方法2】外周3連続(ペア1段)で+1（各1回/R）",
-  baccarat: "⭐【方法1】13回更新(D:31球)で+1 ／ 【方法2】ファイブ成立orフォー以上勝利(D:両フル以上引分)で+1（各1回/R）",
+  baccarat: "⭐【方法1】A:累計24枚粉砕 / B:大崩壊2回で+1 ／ 【方法2】A:1球6枚連鎖or全消し / B:残り8枚以上同時大崩壊で+1（各1回/R）",
 };
 const JP_STEP_DETAIL = {
   balloon:  { method1: "ステージ7到達で +1", method2: "A:SLOTでJP STEP / B:JPバルーン破壊で +1" },
-  bingo:    { method1: "FREE含み16(A)/19(B)マス開放で +1", method2: "⭐2個両方開放＆1(A)/2(B)LINE以上で +1" },
+  bingo:    { method1: "FREE含み19(A)/22(B)マス開放で +1", method2: "⭐2個両方開放＆1(A)/2(B)LINE以上で +1" },
   tower:    { method1: "1色:8段到達 / ペア:2色合計13段で +1", method2: "1色:外周単色3連続 / ペア:直撃1段で +1" },
-  baccarat: { method1: "P/B:13回更新 / D:31球到達で +1", method2: "P/B:ファイブ成立 or フォー以上勝利 / D:ファイブ or 両フル以上DRAWで +1" },
+  baccarat: { method1: "A:累計24枚粉砕 / B:大崩壊2回で +1", method2: "A:1球6枚連鎖or全消し / B:残り8枚以上同時大崩壊で +1" },
 };
 
 const SUITS = ["sun", "drop", "leaf", "flower"];
