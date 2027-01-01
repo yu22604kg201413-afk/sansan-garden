@@ -1530,6 +1530,7 @@ function restoreActiveRound(saved) {
     ball.vy = Number.isFinite(Number(saved.ball.vy)) ? Number(saved.ball.vy) : 0;
     ball.age = Math.max(0, Number(saved.ball.age) || 0);
     ball.stickDuration = Math.max(0.5, Number(saved.ball.stickDuration) || 13.0);
+    ball.stickScale = Math.max(1.0, Number(saved.ball.stickScale) || 1.0);
     ball.lockedIndex = Number.isInteger(saved.ball.lockedIndex) ? saved.ball.lockedIndex : null;
     ball.lockAge = Math.max(0, Number(saved.ball.lockAge) || 0);
     ball.lastRimSound = 0;
