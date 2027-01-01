@@ -6049,12 +6049,13 @@
               : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選`)
         : `ST.${jp.winnerStation} ${escapeHtml(jp.winnerName)} 当選（×${winMult}）`;
 
+      const miniMaxSt = atMiniMax ? 'style="opacity:0.45;"' : "";
+      const miniCanSt = mb ? "" : 'style="opacity:0.45;"';
       const bottomHtml = isPrep ? `
         ${mb ? `<div class="mini-status-box" style="margin-bottom:4px;padding:4px 8px;font-size:0.78rem;">ミニJP予想 ST.${mb.station} <strong>${mb.bet.toLocaleString()}</strong></div>` : ""}
-        <div class="bet-bar-new"><div class="bet-cur-badge num-3d">ST.${selectedMiniStation} <span>${curMiniBet.toLocaleString()}</span></div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="10" ${atMiniMax ? "disabled" : ""}>+10</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="100" ${atMiniMax ? "disabled" : ""}>+100</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="1000" ${atMiniMax ? "disabled" : ""}>+1000</button><button class="cancel-btn" data-action="cancelMiniBet" ${mb ? "" : "disabled"}>取消</button></div></div>
+        <div class="bet-bar-new"><div class="bet-cur-badge num-3d">ST.${selectedMiniStation} <span>${curMiniBet.toLocaleString()}</span></div><div class="add-bet-group"><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="10" ${miniMaxSt}>+10</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="100" ${miniMaxSt}>+100</button><button class="add-bet-btn num-3d" data-action="addMiniBet" data-amt="1000" ${miniMaxSt}>+1000</button><button class="cancel-btn" data-action="cancelMiniBet" ${miniCanSt}>取消</button></div></div>
       ` : isResult ? `<div class="mini-status-box">${myResultNote}${mr && mr.won ? ` ／ MINI +<span class="num-3d" data-roll="jpc_mini_win"></span>` : ""}</div>`
-        : `<div class="mini-status-box">${isInnerStage ? `👑 JACKPOT CHANCE 抽選中（JP ×${jpMult}）` : jp.isLastBall ? "🔥 ラスト1球（3HIT扱い・進出確定！）" : jp.wcMultiActive ? `🌟 7球連続発射中（${jp.wcLaunchedCount || 0}/${jp.wcBurstTotal || 7}球 · 進出 ${entries.length}/6枠）` : `🌟 WONDERFUL CHALLENGE 抽選中（${entries.length}/6枠）`}</div>`;
-
+        : `<div class="mini-status-box">${isInnerStage ? "JACKPOT CHANCE 抽選中" : jp.isLastBall ? "ラスト1球" : jp.wcMultiActive ? "WONDERFUL CHALLENGE 連続発射中" : "WONDERFUL CHALLENGE 抽選中"}</div>`;
       return `
         <div class="pane-head"><span class="font-casino">${stageTitle} · JP <span class="num-3d" data-roll="jpc_disp_jp"></span></span><span>${rightTag}</span></div>
         ${slotsBarHtml}
