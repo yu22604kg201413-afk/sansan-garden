@@ -2611,7 +2611,7 @@ function finishRound(reasonText, returnMult = 0) {
   game.lastReturnMult = returnMult; game.sansanActive = false; game.sansanOuterPockets = []; game.sansanInnerSlots = []; game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false;
   for (const p of players.values()) if (p.jpcEnteredThisRound) { p.jpSteps = 0; p.jpValue = 0; p.jpcEnteredThisRound = false; }
   const participantIds = new Set([...game.bets.keys(), ...game.roundMiniTotalBets.keys()]);
-  for (const l of game.roundJpcLogs) { if (l.winnerId) participantIds.add(l.winnerId); if (l.miniWins) for (const pid of Object.keys(l.miniWins)) participantIds.add(pid); }
+  for (const l of game.roundJpcLogs) { if (l.winnerId) participantIds.add(l.winnerId); if (l.stationPayouts) for (const pid of Object.keys(l.stationPayouts)) participantIds.add(pid); if (l.miniWins) for (const pid of Object.keys(l.miniWins)) participantIds.add(pid); }
   const results = []; let roundOut = 0;
   for (const pid of participantIds) {
     const rec = game.bets.get(pid), sum = calcPlayerBetsSummary(pid), grandBet = sum.totalBet + sum.miniJpTotalBet, jpcAndMiniWin = sum.jpcPayout + sum.miniJpPayout;
