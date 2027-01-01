@@ -963,24 +963,134 @@ function pickRevivalPatternIdx() {
   }
   return 0;
 }
-const REVIVAL_WEIGHT_TABLES = {
-  highPo: [0.36, 0.30, 0.18, 0.10, 0.04, 0.015, 0.005], // PO > 97%：出すぎ抑制
-  normal: [0.14, 0.20, 0.24, 0.20, 0.12, 0.070, 0.030], // 95%〜97%：96%維持
-  lowPo:  [0.03, 0.07, 0.14, 0.20, 0.24, 0.200, 0.120], // PO < 95%：還元ブースト
-};
-function pickRevivalPatternIdx() {
-  const po = getServerActualPo();
-  const weights = po > 0.97 ? REVIVAL_WEIGHT_TABLES.highPo
-    : po < 0.95 ? REVIVAL_WEIGHT_TABLES.lowPo
-    : REVIVAL_WEIGHT_TABLES.normal;
-  const r = Math.random();
-  let acc = 0;
+function pickWeightedIndex(weights) {
+  let total = 0;
+  for (let i = 0; i < weights.length; i++) total += Math.max(0, Number(weights[i]) || 0);
+  if (total <= 0) return 0;
+  let r = Math.random() * total;
   for (let i = 0; i < weights.length; i++) {
-    acc += weights[i];
-    if (r < acc) return i;
+    r -= Math.max(0, Number(weights[i]) || 0);
+    if (r <= 0) return i;
   }
-  return 0;
+  return weights.length - 1;
 }
+function clampPoLevel(lv) {
+  return Math.max(1, Math.min(9, Math.floor(Number(lv) || 5)));
+}
+
+// 9段階（Lv.1〜Lv.9）各ゲームのペイアウト調整テーブル
+// 1. リバイバル発生率（最低1% 〜 最高100%）
+const REVIVAL_TRIGGER_RATES = [0.01, 0.05, 0.10, 0.16, 0.24, 0.38, 0.56, 0.78, 1.00];
+
+// 2. リバイバル内周7枠パターン（Lv.1〜7）の9段階別出現重み
+const REVIVAL_INNER_WEIGHTS_BY_PO = [
+  [0.44, 0.30, 0.15, 0.07, 0.028, 0.010, 0.002], // PO Lv.1
+  [0.34, 0.28, 0.19, 0.11, 0.052, 0.022, 0.006], // PO Lv.2
+  [0.24, 0.26, 0.22, 0.15, 0.080, 0.038, 0.012], // PO Lv.3
+  [0.18, 0.22, 0.24, 0.18, 0.105, 0.055, 0.020], // PO Lv.4
+  [0.12, 0.19, 0.24, 0.21, 0.130, 0.075, 0.035], // PO Lv.5（標準）
+  [0.07, 0.13, 0.20, 0.23, 0.190, 0.120, 0.060], // PO Lv.6
+  [0.04, 0.08, 0.14, 0.22, 0.240, 0.180, 0.100], // PO Lv.7
+  [0.02, 0.04, 0.08, 0.16, 0.250, 0.260, 0.190], // PO Lv.8
+  [0.01, 0.02, 0.05, 0.10, 0.200, 0.300, 0.320], // PO Lv.9
+];
+function pickRevivalPatternIdx(poLevel = game.poLevel) {
+  return pickWeightedIndex(REVIVAL_INNER_WEIGHTS_BY_PO[clampPoLevel(poLevel) - 1]);
+}
+
+// 3. バルーンA：NOHIT時さんさんスロット割合 [miss, hit, odds_up, chance_time, jp_step]
+const BALLOON_A_SLOT_WEIGHTS = [
+  [0.76, 0.11, 0.09, 0.025, 0.015], // Lv.1
+  [0.71, 0.13, 0.11, 0.030, 0.020], // Lv.2
+  [0.66, 0.15, 0.13, 0.035, 0.025], // Lv.3
+  [0.61, 0.18, 0.14, 0.045, 0.025], // Lv.4
+  [0.56, 0.20, 0.16, 0.050, 0.030], // Lv.5（標準）
+  [0.49, 0.23, 0.18, 0.065, 0.035], // Lv.6
+  [0.42, 0.26, 0.20, 0.080, 0.040], // Lv.7
+  [0.34, 0.29, 0.22, 0.100, 0.050], // Lv.8
+  [0.25, 0.33, 0.24, 0.120, 0.060], // Lv.9
+];
+
+// 4. バルーンB：NOHIT時オッズ上昇量（ランダム倍率）
+const BALLOON_B_BOOST_VALUES = [0.35, 0.55, 0.75, 1.00, 1.35, 1.80, 2.40];
+const BALLOON_B_BOOST_WEIGHTS = [
+  [0.44, 0.32, 0.15, 0.06, 0.02, 0.008, 0.002], // Lv.1 (avg ~0.52)
+  [0.32, 0.32, 0.20, 0.10, 0.04, 0.015, 0.005], // Lv.2
+  [0.20, 0.28, 0.26, 0.16, 0.07, 0.022, 0.008], // Lv.3
+  [0.12, 0.22, 0.27, 0.23, 0.11, 0.038, 0.012], // Lv.4
+  [0.06, 0.14, 0.24, 0.30, 0.17, 0.065, 0.025], // Lv.5（標準 avg ~1.00）
+  [0.03, 0.09, 0.17, 0.28, 0.24, 0.130, 0.060], // Lv.6
+  [0.015, 0.05, 0.11, 0.22, 0.27, 0.215, 0.120], // Lv.7
+  [0.008, 0.025, 0.065, 0.15, 0.25, 0.282, 0.220], // Lv.8
+  [0.003, 0.012, 0.035, 0.09, 0.20, 0.310, 0.350], // Lv.9 (avg ~1.73)
+];
+function rollBalloonBLevelUpBoost(poLevel = game.poLevel) {
+  return BALLOON_B_BOOST_VALUES[pickWeightedIndex(BALLOON_B_BOOST_WEIGHTS[clampPoLevel(poLevel) - 1])];
+}
+
+// 5. ビンゴA・B：初期FREEマス数（0〜9個 ランダム出現）
+const BINGO_FREE_WEIGHTS = [
+  [0.440, 0.340, 0.140, 0.050, 0.020, 0.007, 0.002, 0.0007, 0.0002, 0.0001], // Lv.1 (avg ~0.9)
+  [0.260, 0.340, 0.230, 0.100, 0.045, 0.015, 0.006, 0.0025, 0.0010, 0.0005], // Lv.2 (avg ~1.4)
+  [0.140, 0.250, 0.280, 0.180, 0.090, 0.038, 0.014, 0.0050, 0.0020, 0.0010], // Lv.3 (avg ~2.0)
+  [0.080, 0.180, 0.260, 0.240, 0.130, 0.065, 0.028, 0.0110, 0.0040, 0.0020], // Lv.4 (avg ~2.5)
+  [0.040, 0.120, 0.220, 0.280, 0.180, 0.090, 0.040, 0.0200, 0.0070, 0.0030], // Lv.5 (avg ~3.0)
+  [0.020, 0.060, 0.140, 0.230, 0.240, 0.150, 0.090, 0.0450, 0.0180, 0.0070], // Lv.6 (avg ~3.8)
+  [0.008, 0.025, 0.070, 0.140, 0.210, 0.230, 0.160, 0.0950, 0.0420, 0.0200], // Lv.7 (avg ~4.7)
+  [0.003, 0.010, 0.030, 0.070, 0.120, 0.180, 0.220, 0.1800, 0.1170, 0.0700], // Lv.8 (avg ~5.8)
+  [0.001, 0.004, 0.012, 0.030, 0.060, 0.100, 0.160, 0.2200, 0.2330, 0.1800], // Lv.9 (avg ~6.9)
+];
+function rollBingoFreeCount(poLevel = game.poLevel) {
+  return pickWeightedIndex(BINGO_FREE_WEIGHTS[clampPoLevel(poLevel) - 1]);
+}
+
+// 6. タワー：3連ODDSアップ時の上昇量（ランダム倍率）
+const TOWER_ODDS_UP_VALUES = [0.05, 0.10, 0.15, 0.20, 0.30, 0.50, 1.00];
+const TOWER_ODDS_UP_WEIGHTS = [
+  [0.45, 0.33, 0.13, 0.06, 0.022, 0.006, 0.002], // Lv.1 (avg ~+10%)
+  [0.32, 0.35, 0.18, 0.09, 0.042, 0.014, 0.004], // Lv.2
+  [0.20, 0.33, 0.22, 0.14, 0.075, 0.028, 0.007], // Lv.3
+  [0.12, 0.28, 0.24, 0.19, 0.110, 0.048, 0.012], // Lv.4
+  [0.06, 0.24, 0.22, 0.23, 0.150, 0.080, 0.020], // Lv.5（標準 avg ~+22%）
+  [0.03, 0.16, 0.18, 0.24, 0.220, 0.130, 0.040], // Lv.6
+  [0.015, 0.10, 0.13, 0.22, 0.265, 0.195, 0.075], // Lv.7
+  [0.008, 0.055, 0.09, 0.17, 0.267, 0.270, 0.140], // Lv.8
+  [0.003, 0.030, 0.057, 0.12, 0.230, 0.320, 0.240], // Lv.9 (avg ~+49%)
+];
+function rollTowerOddsUp(poLevel = game.poLevel) {
+  return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
+}
+
+// 7. バカラ：オッズ上昇量倍率（ランダム倍率）
+const BACCARAT_ODDS_FACTORS = [0.50, 0.75, 1.00, 1.25, 1.50, 2.00];
+const BACCARAT_ODDS_WEIGHTS = [
+  [0.48, 0.32, 0.14, 0.04, 0.015, 0.005], // Lv.1 (avg ~0.68x)
+  [0.34, 0.34, 0.20, 0.08, 0.030, 0.010], // Lv.2
+  [0.22, 0.32, 0.26, 0.13, 0.052, 0.018], // Lv.3
+  [0.14, 0.26, 0.32, 0.18, 0.075, 0.025], // Lv.4
+  [0.08, 0.20, 0.38, 0.20, 0.100, 0.040], // Lv.5（標準 avg ~1.04x）
+  [0.04, 0.13, 0.30, 0.28, 0.170, 0.080], // Lv.6
+  [0.02, 0.08, 0.22, 0.29, 0.250, 0.140], // Lv.7
+  [0.01, 0.04, 0.14, 0.26, 0.310, 0.240], // Lv.8
+  [0.005, 0.02, 0.085, 0.20, 0.320, 0.370], // Lv.9 (avg ~1.57x)
+];
+function rollBaccaratOddsFactor(poLevel = game.poLevel) {
+  return BACCARAT_ODDS_FACTORS[pickWeightedIndex(BACCARAT_ODDS_WEIGHTS[clampPoLevel(poLevel) - 1])];
+}
+
+// 8. スペシャルタイム（非JPC時の内訳）[+10%, +50%, SANSAN TIME]
+const SP_NON_JPC_WEIGHTS = [
+  [0.84, 0.13, 0.03], // Lv.1
+  [0.76, 0.19, 0.05], // Lv.2
+  [0.68, 0.24, 0.08], // Lv.3
+  [0.60, 0.29, 0.11], // Lv.4
+  [0.52, 0.34, 0.14], // Lv.5（標準）
+  [0.42, 0.39, 0.19], // Lv.6
+  [0.32, 0.43, 0.25], // Lv.7
+  [0.22, 0.46, 0.32], // Lv.8
+  [0.12, 0.48, 0.40], // Lv.9
+];
+
 const REVIVAL_CONTINUE_PATTERNS = [
   ["p10",  "miss", "miss", "miss", "miss", "miss", "miss"], // Lv.1: +10%×1, MISS×6
   ["p10",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.2: +10%×2, MISS×5
@@ -1001,13 +1111,13 @@ const REVIVAL_RETURN_PATTERNS = [
   ["r20", "r05",  "r10",  "r20",  "r05",  "r10",  "r20"],  // Lv.7: ×2.0×3, ×1.0×2, ×0.5×2 (MISSなし)
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rr_${pIdx}_${i}`, ...RR_ITEM[k] })));
 
-function rollTowerOddsUp() { const r = Math.random(); return r < 0.45 ? 0.10 : r < 0.75 ? 0.20 : r < 0.90 ? 0.30 : r < 0.98 ? 0.50 : 1.00; }
 function calcTowerSingleRate(steps) { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return steps < t.length ? t[steps] : round2(2.90 + (steps - 10) * 0.60); }
 function calcTowerPairRate(steps) { const t = [0,2.5,9.0,25.0,58.0]; return steps < t.length ? t[steps] : round2(58.0 + (steps - 4) * 38.0); }
 const BINGO_MAX_NUM = 25;
 const BINGO_B_SLOT_MAX = 6;
-const BINGO_RATE_TABLE_A = [0,0.5,1.0,2.0,3.5,5.5,9.0,14.0,20.0,30.0,45.0,65.0,100.0];
-const BINGO_RATE_TABLE_B = [0,0.3,0.6,1.2,2.0,3.0,4.5,6.5,9.0,12.0,16.0,22.0,30.0];
+// ビンゴA/B：フリー3個時仕様・1LINE 0.5倍スタート（切りのいいODDS）
+const BINGO_RATE_TABLE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
+const BINGO_RATE_TABLE_B = [0,0.5,0.8,1.2,1.8,2.5,3.5,5.0,7.0,10.0,14.0,20.0,30.0];
 const calcBingoLineRate = (lines, type = "A") => (type === "B" ? BINGO_RATE_TABLE_B : BINGO_RATE_TABLE_A)[Math.max(0, Math.min(12, lines))];
 const BINGO_SUIT_RANGES = { sun: { min: 1, max: 7 }, drop: { min: 8, max: 13 }, leaf: { min: 14, max: 19 }, flower: { min: 20, max: 25 } };
 const getBingoNumSuit = (n) => (n <= 7 ? "sun" : n <= 13 ? "drop" : n <= 19 ? "leaf" : "flower");const BINGO_LINES = [[0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],[0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],[0,6,12,18,24],[4,8,12,16,20]];
