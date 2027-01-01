@@ -2751,7 +2751,7 @@ function buildSnapshot() {
 
   const hitFlashing = Boolean(game.phase === "COLLECTING" && ball.lockedIndex !== null && ball.lockAge < HIT_FLASH_SEC);
   const hitFlashes = [];
-  if (hitFlashing) hitFlashes.push({ mode: ball.mode, index: ball.lockedIndex });
+  const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "")) : "";
   for (const wb of wcBalls) {
     if (wb.lockedIndex !== null && wb.lockAge < HIT_FLASH_SEC) hitFlashes.push({ mode: wb.mode, index: wb.lockedIndex });
   }
