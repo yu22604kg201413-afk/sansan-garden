@@ -1300,9 +1300,13 @@ function serializeActiveRound() {
     jpc: {
       active: game.jpc.active,
       stations: game.jpc.stations,
+      innerEntries: Array.isArray(game.jpc.innerEntries) ? game.jpc.innerEntries.slice(0, JPC_MAX_ENTRIES) : [],
+      isLastBall: Boolean(game.jpc.isLastBall),
+      jpMult: Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1)),
       challengerNum: game.jpc.challengerNum,
       miniBets: miniBetsObj,
       miniWinners: game.jpc.miniWinners,
+      stationPayouts: game.jpc.stationPayouts || {},
       winnerStation: game.jpc.winnerStation,
       winnerName: game.jpc.winnerName,
       winnerJpMult: game.jpc.winnerJpMult,
