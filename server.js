@@ -2144,11 +2144,14 @@ function applyShatterHits(suits) {
   while (justBroken.length > 0 && waveA < 10) {
     waveA += 1;
     const nextBroken = [], dmgMap = new Map();
-    const waveSources = justBroken.map((src) => ({ idx: src.idx, bomb: src.kind === "bomb" }));
+    const waveSources = justBroken.map((src) => ({
+      idx: src.idx,
+      dir: src.kind === "bomb" ? "bomb" : (src.dir || "cross"),
+    }));
     for (const src of justBroken) {
-      const isBomb = src.kind === "bomb";
-      const nbs = getShatterNeighbors(src.idx, isBomb);
-      const dmg = isBomb ? 2 : 1;
+      const dirMode = src.kind === "bomb" ? "bomb" : (src.dir || "cross");
+      const nbs = getShatterNeighbors(src.idx, dirMode);
+      const dmg = dirMode === "bomb" ? 2 : 1;
       for (const nIdx of nbs) dmgMap.set(nIdx, (dmgMap.get(nIdx) || 0) + dmg);
     }
     const wCracked = [], wBroken = [];
@@ -2166,8 +2169,8 @@ function applyShatterHits(suits) {
     }
     if (wBroken.length > 0 || wCracked.length > 0) {
       const wLabel = wBroken.length > 0
-        ? `衝撃波 ${waveA}連鎖：隣の${wBroken.length}枚が連鎖粉砕！`
-        : `衝撃波波及：隣の${wCracked.length}枚にヒビ！`;
+        ? `方向衝撃波 ${waveA}連鎖：${wBroken.length}枚が連鎖粉砕！`
+        : `方向衝撃波：${wCracked.length}枚にヒビ！`;
       stepsA.push({ kind: wBroken.length > 0 ? "break" : "crack", wave: waveA, label: wLabel, cracked: wCracked, broken: wBroken, sources: waveSources, cells: cloneShatterCells(mA.cells) });
       totalBrokenA += wBroken.length;
     }
@@ -2183,13 +2186,13 @@ function applyShatterHits(suits) {
 
   let allShatterA = false;
   if (totalBrokenA > 0) {
-    const unitBase = (0.0055 + (mA.stage - 1) * 0.0015) * (mA.rateScale || 1.0);
+    const unitBase = (0.0038 + (mA.stage - 1) * 0.0010) * (mA.rateScale || 1.0);
     let gainA = 0;
     for (const stp of stepsA) {
       if (!Array.isArray(stp.broken)) continue;
-      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.15 : stp.wave === 2 ? 1.30 : 1.50;
+      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.12 : stp.wave === 2 ? 1.25 : 1.40;
       for (const b of stp.broken) {
-        const kMult = b.kind === "gold" ? 2.5 : b.kind === "bomb" ? 1.4 : 1.0;
+        const kMult = b.kind === "gold" ? 2.5 : b.kind === "bomb" ? 1.35 : 1.0;
         gainA += unitBase * kMult * wMult;
       }
     }
@@ -2198,7 +2201,7 @@ function applyShatterHits(suits) {
     if (mA.cells.every((c) => c.broken)) {
       allShatterA = true;
       mA.allShatterCount = (mA.allShatterCount || 0) + 1;
-      gainA += (mA.clearBonusRate || 0.45);
+      gainA += (mA.clearBonusRate || 0.30);
       mA.stage += 1;
       const nextB = createShatterBoardA(mA.stage);
       mA.rateScale = nextB.rateScale;
@@ -2209,7 +2212,7 @@ function applyShatterHits(suits) {
     mA.totalRate = round2((mA.totalRate || 0) + gainA);
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || (rec.baccarat.type || "A") !== "A") continue;
-      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計45枚粉砕");
+      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計110枚粉砕");
       if (totalBrokenA >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "シャッター全画面ブレイク" : `シャッター${totalBrokenA}枚連鎖粉砕`);
     }
   }
