@@ -3382,15 +3382,53 @@
     }
     .shatter-board-wrap.is-shaking { animation: shatterBoardShake 0.42s ease-out; }
     .shatter-board-wrap.is-grand-shaking { animation: shatterGrandShake 0.68s ease-out; }
+    @keyframes shatterDropIn {
+      0% { transform: translateY(calc(-100% * var(--drop-rows, 1))); }
+      72% { transform: translateY(6%); }
+      100% { transform: translateY(0); }
+    }
+    @keyframes revivalGradPulse {
+      0% { background-position: 0% 50%; box-shadow: 0 0 12px rgba(16, 185, 129, 0.55); }
+      50% { background-position: 100% 50%; box-shadow: 0 0 24px rgba(52, 211, 153, 0.95); }
+      100% { background-position: 0% 50%; box-shadow: 0 0 12px rgba(16, 185, 129, 0.55); }
+    }
+    .shatter-board-wrap.is-9x8 {
+      width: min(100cqw, calc(100cqh * 0.92));
+      height: min(100cqh, calc(100cqw * 1.08));
+      aspect-ratio: 8 / 9;
+      padding: clamp(3px, 1.1cqmin, 6px);
+    }
     .shatter-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      grid-template-rows: repeat(4, minmax(0, 1fr));
-      gap: clamp(3px, 1.1cqmin, 6px);
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(9, minmax(0, 1fr));
+      gap: clamp(2px, 0.7cqmin, 4px);
       width: 100%;
       height: 100%;
       position: relative;
       z-index: 2;
+    }
+    .shatter-cell.is-dropping {
+      animation: shatterDropIn 0.34s cubic-bezier(0.22, 0.85, 0.36, 1) both;
+    }
+    .shatter-cell-ico svg {
+      width: clamp(10px, 3.8cqmin, 18px);
+      height: clamp(10px, 3.8cqmin, 18px);
+      display: block;
+    }
+    .shatter-step-badge {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      z-index: 26;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      background: rgba(8, 16, 22, 0.9);
+      border: 1.5px solid #ffe066;
+      color: #fff3b0;
+      pointer-events: none;
     }
     .shatter-cell {
       position: relative;
