@@ -2991,7 +2991,7 @@ function finishRound(reasonText, returnMult = 0) {
       const st = ensurePlayerStats(pl);
       st.totalWin += pay;
       st.maxRoundWin = Math.max(st.maxRoundWin, pay + jpcAndMiniWin);
-      if (sum.balloon.bet > 0) { const bStage = sum.balloon.type === "B" ? (game.balloon.stage || 1) : ((game.balloon.modeA && game.balloon.modeA.stage) || 1); st.gameWins.balloon += sum.balloon.payout; st.maxBalloonStage = Math.max(st.maxBalloonStage, bStage); }
+      if (sum.balloon.bet > 0) { const bStage = sum.balloon.type === "B" ? (game.balloon.stage || 1) : (getOrCreateBalloonA(pid).stage || 1); st.gameWins.balloon += sum.balloon.payout; st.maxBalloonStage = Math.max(st.maxBalloonStage, bStage); }
       if (sum.bingo.bet > 0) { st.gameWins.bingo += sum.bingo.payout; st.maxBingoLines = Math.max(st.maxBingoLines, sum.bingo.lines || 0); }
       if (sum.tower.bet > 0) { st.gameWins.tower += sum.tower.payout; st.maxTowerSteps = Math.max(st.maxTowerSteps, sum.tower.steps || 0); }
       if (sum.baccarat.bet > 0) st.gameWins.baccarat += sum.baccarat.payout;
