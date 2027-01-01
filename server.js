@@ -3068,28 +3068,8 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     }
   }
 
-  // バカラ：共有POから各サイド独立して9段階抽選し、ランダム倍率でオッズ上昇
-  const drawAdd = Math.max(0.05, round2(0.2 * rollBaccaratOddsFactor(rollPoLevelFor("baccarat_draw"))));
-  game.baccarat.drawMult = Math.min(9.9, round2(game.baccarat.drawMult + drawAdd));
-  if (suits.includes("sun") || suits.includes("drop")) {
-    const newCard = randomSuit(), outCard = game.baccarat.playerCards.shift();
-    game.baccarat.playerCards.push(newCard); game.baccarat.playerInCard = newCard; game.baccarat.playerOutCard = outCard; game.baccarat.playerSlideSeq += 1;
-    const h = evaluatePokerHand(game.baccarat.playerCards); game.baccarat.playerHand = h;
-    const pAdd = Math.max(0.05, round2(h.add * rollBaccaratOddsFactor(rollPoLevelFor("baccarat_player"))));
-    game.baccarat.playerMult = Math.min(9.9, round2(game.baccarat.playerMult + pAdd)); game.baccarat.playerUpdates += 1;
-    if (game.baccarat.playerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "player") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新");
-    if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "player" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード");
-  }
-  if (suits.includes("leaf") || suits.includes("flower")) {
-    const newCard = randomSuit(), outCard = game.baccarat.bankerCards.shift();
-    game.baccarat.bankerCards.push(newCard); game.baccarat.bankerInCard = newCard; game.baccarat.bankerOutCard = outCard; game.baccarat.bankerSlideSeq += 1;
-    const h = evaluatePokerHand(game.baccarat.bankerCards); game.baccarat.bankerHand = h;
-    const bAdd = Math.max(0.05, round2(h.add * rollBaccaratOddsFactor(rollPoLevelFor("baccarat_banker"))));
-    game.baccarat.bankerMult = Math.min(9.9, round2(game.baccarat.bankerMult + bAdd)); game.baccarat.bankerUpdates += 1;
-    if (game.baccarat.bankerUpdates >= STEP_TARGETS.baccaratStockUpdates) for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "banker") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏13回更新");
-    if (h.rank === 6) for (const rec of game.bets.values()) if (rec.baccarat && (rec.baccarat.choice === "banker" || rec.baccarat.choice === "draw")) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, "🃏ファイブカード");
-  }
-  updateBaccaratWinner(); syncAllPlayers(); scheduleSaveAll(); return logs.join(" / ");
+  applyShatterHits(suits);
+  syncAllPlayers(); scheduleSaveAll(); return logs.join(" / ");
 }
 
 function resolveOuterHit(idx) {
