@@ -2749,7 +2749,7 @@ function buildSnapshot() {
   const onlinePlayers = Array.from(onlinePlayersMap.values()).sort((a, b) => a.stationNo - b.stationNo);
   const hitFlashing = Boolean(game.phase === "COLLECTING" && ball.lockedIndex !== null && ball.lockAge < HIT_FLASH_SEC);
   const hitFlashes = [];
-  const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "")) : "";
+  if (hitFlashing) hitFlashes.push({ mode: ball.mode, index: ball.lockedIndex });
   for (const wb of wcBalls) {
     if (wb.lockedIndex !== null && wb.lockAge < HIT_FLASH_SEC) hitFlashes.push({ mode: wb.mode, index: wb.lockedIndex });
   }
