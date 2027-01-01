@@ -6008,8 +6008,41 @@
     try { if (localStorage.getItem(WHEEL_MODE_KEY) === "2d") wheelMode = "2d"; } catch (e) {}
 
     const WHEEL2D_ST_COLORS = ["#e74c3c","#e67e22","#d4ac0d","#27ae60","#16a085","#2980b9","#6c5ce7","#a55eea","#e84393","#00a8ff"];
-    const WHEEL2D_SUIT_GLYPH = { sun: "☀", drop: "💧", leaf: "🌿", flower: "🌸" };
     let wheel2dZoom = 1.0;
+    function drawSuitSymbol2D(x, y, r, suit) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (suit === "sun") {
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = -Math.PI / 2 + (k * Math.PI) / 5;
+          const rad = k % 2 === 0 ? r : r * 0.48;
+          if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath(); ctx.fillStyle = "#fff8d6"; ctx.fill();
+      } else if (suit === "drop") {
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.bezierCurveTo(r * 0.85, -r * 0.1, r * 0.85, r * 0.85, 0, r);
+        ctx.bezierCurveTo(-r * 0.85, r * 0.85, -r * 0.85, -r * 0.1, 0, -r);
+        ctx.closePath(); ctx.fillStyle = "#e0f2fe"; ctx.fill();
+      } else if (suit === "leaf") {
+        ctx.beginPath();
+        ctx.moveTo(r * 0.85, -r * 0.85);
+        ctx.quadraticCurveTo(-r * 0.9, -r * 0.7, -r * 0.8, r * 0.8);
+        ctx.quadraticCurveTo(r * 0.7, r * 0.9, r * 0.85, -r * 0.85);
+        ctx.closePath(); ctx.fillStyle = "#d1fae5"; ctx.fill();
+      } else if (suit === "flower") {
+        ctx.fillStyle = "#fce7f3";
+        for (let k = 0; k < 5; k++) {
+          const a = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+          ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.42, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fillStyle = "#fff3b0"; ctx.fill();
+      }
+      ctx.restore();
+    }
 
     function syncWheelModeDom() {
       const is2d = wheelMode === "2d";
