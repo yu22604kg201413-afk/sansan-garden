@@ -2443,7 +2443,7 @@ const game = {
   balloonACards: new Map(),
   bingoCards: new Map(),
   isPerfectRound: false,
-  baccarat: { playerCards: [], bankerCards: [], playerHand: { rank: 1, name: "ワンペア", add: 0.1 }, bankerHand: { rank: 1, name: "ワンペア", add: 0.1 }, playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" },
+  shatter: null,
   jpc: { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 },
   sansanJp: { active: false, subPhase: "INTRO", startedAt: 0, winnerReadyAt: 0, winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: SANSAN_JP_START, predeterminedWinnerId: null, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, pendingSpinDrops: null, playersState: {} },
   history: [], bets: new Map(), roundStepTrack: new Map(), roundMiniTotalBets: new Map(), roundJpcLogs: [],
