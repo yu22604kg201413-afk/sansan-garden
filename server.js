@@ -2350,7 +2350,7 @@ function lockBetsForRoundStart() {
 function onPocketLanded(isOuter, idx) {
   game.phase = "COLLECTING"; game.pendingHit = { isOuter, idx }; ball.lockAge = 0; sendSfx("pocket_lock");
   if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "🔥 リバイバル【成功】ポケットに入賞！" : "🍂 リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `🌟 WONDERFUL CHALLENGE【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！${game.jpc.isLastBall ? "（ラスト1球・3HIT扱い！）" : ""}` : game.outerMode === "sansan" ? (key === "special" ? "🌻 SANSAN TIME：🌈 スペシャル抽選ポケットに入賞！" : key === "out" ? "🌻 SANSAN TIME：🍂 OUTに入賞！通常ゲームへ戻ります！" : `🌻 SANSAN TIME：${(PAIR_BY_ID[key] && PAIR_BY_ID[key].emoji) || "🌻"} 2色スートに入賞！（OUTへ変化）`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).emoji}${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
-  else { const res = getCurrentInnerPockets()[idx]; game.statusMessage = `${game.innerMode === "jpc" ? "👑 JACKPOT CHANCE" : game.innerMode === "sansan_continue" ? "🌻 SANSANスペシャル" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${res.emoji}】に入賞！`; }
+  else { const res = getCurrentInnerPockets()[idx]; const label = res && res.stationNum ? `ST.${res.stationNum}` : (res ? res.emoji : ""); game.statusMessage = `${game.innerMode === "jpc" ? "👑 JACKPOT CHANCE" : game.innerMode === "sansan_continue" ? "🌻 SANSANスペシャル" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${label}】に入賞！`; }
 }
 
 function onBallCollected() { ball.active = false; ball.lockedIndex = null; collectFlash = 0.35; sendSfx("collect"); const hit = game.pendingHit; game.pendingHit = null; if (!hit) return; if (hit.isOuter) resolveOuterHit(hit.idx); else resolveInnerHit(hit.idx); }
