@@ -6721,7 +6721,7 @@
         bgmFailedScenes.add(playScene);
         if (!bgmNotifiedMissing.has(playScene)) {
           bgmNotifiedMissing.add(playScene);
-          if (typeof showNotice === "function") showNotice(`BGM読込エラー: ${playScene}.mp3（ミキサー内のB曲認識を確認してください）`);
+          showAppError("E5003", `BGM読込エラー: ${playScene}.mp3`, err && err.message ? err.message : "ファイル未配置または再生不可");
         }
         if (playScene.endsWith("_b")) {
           const fallbackA = playScene.slice(0, -2);
