@@ -7627,10 +7627,10 @@
     eventModal.addEventListener("click", (e) => { if (e.target === eventModal) eventModal.classList.remove("show"); });
 
     document.getElementById("teamBtn").addEventListener("click", () => {
-      showNotice("チーム機能は現在準備中です");
+      showAppError("E5006", "チーム機能は現在準備中です");
     });
     document.getElementById("leaveBtn").addEventListener("click", () => {
-      showNotice("ロビーに戻る機能は現在準備中です");
+      showAppError("E5006", "ロビーに戻る機能は現在準備中です");
     });
 
     // オートプレイ機能（全ゲーム＋JPC対応・上限回数・メダル切れ自動終了）
