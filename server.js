@@ -2729,7 +2729,7 @@ function buildSnapshot() {
   for (const rec of game.bets.values()) {
     const sum = calcPlayerBetsSummary(rec.id);
     if (sum.totalBet <= 0) continue;
-    const g = (rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🃏" : "");
+    const g = (rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "");
     betsList.push({ id: rec.id, name: rec.name, gamesText: g, totalBet: sum.totalBet, payout: sum.totalPayout });
   }
 
