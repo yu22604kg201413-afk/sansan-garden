@@ -5541,7 +5541,12 @@
     }
     syncWheelModeDom();
     document.getElementById("wheelModeBtn").addEventListener("click", () => {
-      wheelMode = wheelMode === "2d" ? "3d" : "2d";
+      const nextMode = wheelMode === "2d" ? "3d" : "2d";
+      if (nextMode === "3d" && !window.Sansan3D) {
+        showAppError("E5007", "3D描画エンジンが利用できないため2D軽量モードを維持します");
+        return;
+      }
+      wheelMode = nextMode;
       try { localStorage.setItem(WHEEL_MODE_KEY, wheelMode); } catch (e) {}
       syncWheelModeDom();
       showNotice(wheelMode === "2d" ? "抽選機を【2D軽量モード】に切り替えました" : "抽選機を【3Dモード】に切り替えました");
