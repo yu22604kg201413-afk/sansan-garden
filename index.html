@@ -4944,10 +4944,24 @@
 
     // WebSocket＆Discord認証
     const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${wsProto}//${location.host}${isDiscordActivity ? "/.proxy/ws" : "/ws"}`);
+    const wsUrl = `${wsProto}//${location.host}${isDiscordActivity ? "/.proxy/ws" : "/ws"}`;
+    const ws = new WebSocket(wsUrl);
+    const _rawWsSend = ws.send.bind(ws);
+    ws.send = (data) => {
+      if (ws.readyState !== WebSocket.OPEN) {
+        const stLabel = ws.readyState === 0 ? "接続中(CONNECTING)" : ws.readyState === 2 ? "切断中(CLOSING)" : "切断済み(CLOSED)";
+        showAppError("E1006", "サーバー未接続のため操作を実行できませんでした", `WS状態: ${stLabel}`);
+        return;
+      }
+      try { _rawWsSend(data); } catch (err) {
+        showAppError("E1006", "サーバーへの操作送信に失敗しました", err && err.message ? err.message : "");
+      }
+    };
+
     function tryJoin() {
       if (hasJoined || !wsOpened || !authDone) return;
       hasJoined = true;
+      if (window.__sansanBootState) window.__sansanBootState.step = "参加情報送信済み(join応答待ち)";
       let myClientId = "", myUserId = "";
       try {
         myClientId = localStorage.getItem("sansan_client_id") || "";
@@ -4965,6 +4979,7 @@
     async function initDiscordAuth() {
       const badge = document.getElementById("modeBadge");
       if (!isDiscordActivity) { badge.textContent = "LIVE"; return; }
+      if (window.__sansanBootState) window.__sansanBootState.step = "Discord認証中";
       badge.textContent = "AUTH…";
       try {
         const clientId = location.hostname.split(".")[0], { DiscordSDK } = window.DiscordAppSdk || {};
@@ -4973,18 +4988,26 @@
         const { code } = await sdk.commands.authorize({ client_id: clientId, response_type: "code", state: "", prompt: "none", scope: ["identify"] });
         const resp = await fetch("/.proxy/api/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
         const data = await resp.json();
-        if (!resp.ok || !data.access_token) throw new Error(data.error || "認証失敗");
+        if (!resp.ok || !data.access_token) throw new Error(data.error || `HTTP ${resp.status}`);
         await sdk.commands.authenticate({ access_token: data.access_token });
         discordAuthToken = data.authToken; badge.textContent = "DISCORD";
-      } catch (err) { badge.textContent = "LIVE"; }
+      } catch (err) {
+        badge.textContent = "LIVE";
+        showAppError("E1007", "Discord認証に失敗しました（通常モードで接続を続行します）", err && err.message ? err.message : "");
+      }
       finally { authDone = true; tryJoin(); }
     }
     initDiscordAuth();
 
     const serverDownModal = document.getElementById("serverDownModal");
     const reloadPageBtn = document.getElementById("reloadPageBtn");
-    function showServerDownModal(detailText = "") {
+    function showServerDownModal(detailText = "", errCode = "") {
       const msgEl = document.getElementById("serverDownMsg");
+      const codeEl = document.getElementById("serverDownCode");
+      if (codeEl) {
+        if (errCode) { codeEl.textContent = `ERROR CODE: ${errCode}`; codeEl.style.display = "inline-block"; }
+        else codeEl.style.display = "none";
+      }
       if (msgEl && detailText) msgEl.innerHTML = `${escapeHtml(detailText)}<br>再起動中またはメンテナンス中の可能性があります。`;
       if (serverDownModal) serverDownModal.classList.add("show");
     }
@@ -4998,10 +5021,24 @@
         location.reload();
       });
     }
-    ws.addEventListener("open", () => { wsOpened = true; hideServerDownModal(); tryJoin(); });
+    ws.addEventListener("open", () => {
+      wsOpened = true;
+      if (window.__sansanBootState) { window.__sansanBootState.connected = true; window.__sansanBootState.step = "接続完了・join待ち"; }
+      hideServerDownModal();
+      tryJoin();
+    });
     ws.addEventListener("message", (event) => {
-      const msg = JSON.parse(event.data);
+      let msg;
+      try { msg = JSON.parse(event.data); } catch (err) {
+        showAppError("E1008", "サーバーからの受信データ解析に失敗しました", err && err.message ? err.message : "");
+        return;
+      }
+      if (msg.type === "error") {
+        showAppError(msg.code || "E5004", msg.text || "処理に失敗しました", msg.detail || "");
+        return;
+      }
       if (msg.type === "me") {
+        if (window.__sansanBootState) { window.__sansanBootState.joined = true; window.__sansanBootState.step = "接続完了"; }
         me = msg.player; myId = me.id;
         const DISPLAY_MAX_MEDALS = 9999999, DISPLAY_MAX_TICKETS = 99999;
         setRollTarget("me_medals", Math.min(DISPLAY_MAX_MEDALS, Math.max(0, Math.floor(Number(me.medals) || 0))), 0);
