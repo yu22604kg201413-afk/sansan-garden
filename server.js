@@ -2459,7 +2459,7 @@ function finalizeSansanJpWinner(nowMs) {
   syncAllPlayers(); scheduleSaveAll();
 }
 function stepSansanJp() {
-  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - SANSAN_JP_AUDIO_OFFSET_SEC);
+  const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - sansanJpAudioOffset);
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
   if (sj.subPhase === "WINNER_DELAY") { game.statusMessage = "SANSAN JACKPOT 集計中"; if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
   if (sj.subPhase === "WINNER") {
