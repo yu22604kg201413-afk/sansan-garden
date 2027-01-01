@@ -8218,12 +8218,9 @@
         plan.push({ game: "tower", bet: autoCfg.tower.bet, choice });
       }
       if (autoCfg.baccarat.enabled) {
-        const bc = autoCfg.baccarat.choice;
-        const choice = bc === "random" ? pickRandom(["player", "banker", "draw"])
-          : bc === "random_pb" ? pickRandom(["player", "banker"]) : bc;
-        plan.push({ game: "baccarat", bet: autoCfg.baccarat.bet, choice });
+        const stp = ["A", "B", "random"].includes(autoCfg.baccarat.type) ? autoCfg.baccarat.type : "A";
+        plan.push({ game: "baccarat", bet: autoCfg.baccarat.bet, variant: stp === "random" ? pickRandom(["A", "B"]) : stp });
       }
-
       if (plan.length === 0) return;
 
       let avail = Math.floor(Number(me.medals) || 0);
