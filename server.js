@@ -2741,14 +2741,13 @@ function buildSnapshot() {
     if (!pl) continue;
     const sum = calcPlayerBetsSummary(pl.id);
     const rec = game.bets.get(pl.id);
-    const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🃏" : "")) : "";
+    const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "")) : "";
     onlinePlayersMap.set(pl.id, {
       id: pl.id, name: pl.name, stationNo: pl.stationNo || 1,
       totalBet: sum.totalBet, gamesText,
     });
   }
   const onlinePlayers = Array.from(onlinePlayersMap.values()).sort((a, b) => a.stationNo - b.stationNo);
-
   const hitFlashing = Boolean(game.phase === "COLLECTING" && ball.lockedIndex !== null && ball.lockAge < HIT_FLASH_SEC);
   const hitFlashes = [];
   const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "")) : "";
