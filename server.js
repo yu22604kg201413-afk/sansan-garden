@@ -2698,6 +2698,7 @@ function resolveInnerHit(idx) {
       };
       if (prize > 0) {
         pl.medals += prize;
+        recordPoStat(0, prize);
         addMissionProgress(pl, "payout", prize);
         const pst = ensurePlayerStats(pl);
         pst.jpcTotalWin += prize;
