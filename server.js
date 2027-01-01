@@ -1842,18 +1842,35 @@ setInterval(() => {
   if (recoveredAny) scheduleSaveAll();
 }, RECOVERY_INTERVAL_MS);
 
-const getServerActualPo = () => (11520 + serverStats.recentOut) / (12000 + serverStats.recentIn);
-const getDynamicRevivalTriggerRate = () => Math.min(0.42, Math.max(0.02, 0.14 + (0.96 - getServerActualPo()) * 3.0));
-function rollDynamicSpVariant() {
+const TARGET_PO = 0.96;
+const getServerActualPo = () => (7680 + serverStats.recentOut) / (8000 + serverStats.recentIn);
+
+// 実測ペイアウト率に応じて 9段階（Lv.1〜Lv.9）を確率抽選（96%へ強制収束）
+function rollPoLevel() {
+  const po = getServerActualPo();
+  const diff = TARGET_PO - po; // 正=出し不足(高Lv寄り) / 負=出し過ぎ(低Lv寄り)
+  const mu = Math.max(1.0, Math.min(9.0, 5.0 + diff * 68.0));
+  const absDiff = Math.abs(diff);
+  // 96%付近は広く揺れ、乖離が大きいほど分布を絞って強制的に96%へ引き戻す
+  const sigma = absDiff >= 0.06 ? 0.85 : absDiff >= 0.03 ? 1.25 : 1.65;
+  const weights = [];
+  for (let lv = 1; lv <= 9; lv++) {
+    const z = (lv - mu) / sigma;
+    weights.push(Math.exp(-0.5 * z * z));
+  }
+  return pickWeightedIndex(weights) + 1;
+}
+
+const getDynamicRevivalTriggerRate = (poLevel = game.poLevel) => REVIVAL_TRIGGER_RATES[clampPoLevel(poLevel) - 1];
+
+// SP枠：JPCのみ累計球数依存、残りは9段階POレベルで +10% / +50% / SS 比率を変動
+function rollDynamicSpVariant(poLevel = game.poLevel) {
   const b = serverStats.ballsSinceLastJpc;
   if (b >= 180) return "jpc";
-  const [ssP, jpcP, m50P] =
-    b < 30  ? [0.10, 0.05, 0.30] :
-    b < 70  ? [0.10, 0.24, 0.26] :
-    b < 120 ? [0.10, 0.46, 0.22] :
-              [0.10, 0.68, 0.12];
-  const r = Math.random();
-  return r < ssP ? "sansan" : r < ssP + jpcP ? "jpc" : r < ssP + jpcP + m50P ? "mult50" : "mult10";
+  const jpcP = b < 30 ? 0.05 : b < 70 ? 0.24 : b < 120 ? 0.46 : 0.68;
+  if (Math.random() < jpcP) return "jpc";
+  const idx = pickWeightedIndex(SP_NON_JPC_WEIGHTS[clampPoLevel(poLevel) - 1]);
+  return idx === 0 ? "mult10" : idx === 1 ? "mult50" : "sansan";
 }
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)], generatePokerHand = () => [randomSuit(), randomSuit(), randomSuit(), randomSuit(), randomSuit()];
