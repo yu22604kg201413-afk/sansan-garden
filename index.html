@@ -1482,12 +1482,19 @@
       overflow: hidden;
       z-index: 1;
     }
-    .wheel-wrap canvas#wheelCanvas,
+   .wheel-wrap canvas#wheelCanvas,
     .wheel-wrap canvas#wheelCanvas3D {
       width: 100% !important;
       height: 100% !important;
       display: block;
       border-radius: 14px;
+    }
+    .wheel-wrap canvas#wheelCanvas {
+      object-fit: contain;
+    }
+    body.mode-2d .game-pane::before {
+      animation: none !important;
+      opacity: 0.16;
     }
     .wheel-wrap canvas#wheelCanvas {
       object-fit: contain;
