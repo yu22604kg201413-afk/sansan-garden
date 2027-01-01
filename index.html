@@ -6466,8 +6466,8 @@
           <div class="res-card ${s.balloon.bet > 0 ? (s.balloon.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BALLOON (${s.balloon.type})</span><span>${s.balloon.bet}</span></div><div class="res-amount num-3d">+<span data-roll="res_balloon"></span></div></div>
           <div class="res-card ${s.bingo.bet > 0 ? (s.bingo.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BINGO 25 (${s.bingo.type})</span><span>${s.bingo.lines}L</span></div><div class="res-amount num-3d">+<span data-roll="res_bingo"></span></div></div>
           <div class="res-card ${s.tower.bet > 0 ? (s.tower.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>TOWER</span><span>${s.tower.steps}F</span></div><div class="res-amount num-3d">+<span data-roll="res_tower"></span></div></div>
-          <div class="res-card ${s.baccarat.bet > 0 ? (s.baccarat.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BACCARAT</span><span>${getBacLabel(st.baccarat.winner)}</span></div><div class="res-amount num-3d">+<span data-roll="res_baccarat"></span></div></div>
-        </div>
+          <div class="res-card ${s.baccarat.bet > 0 ? (s.baccarat.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>SHATTER (${s.baccarat.type || "A"})</span><span>St.${s.baccarat.stage || 1}</span></div><div class="res-amount num-3d">+<span data-roll="res_baccarat"></span></div></div>
+          </div>
         <div class="res-jpc-bar"><strong class="font-casino">JACKPOT & MINI</strong><div class="num-3d" style="font-size:1.35rem;font-weight:900;color:#ffe07d;">+<span data-roll="res_jpc"></span></div></div>
         <div class="res-grand-total"><span class="num-3d">BET ${grandBet.toLocaleString()}</span><div class="res-total-num num-3d"><span class="text-3d-neon">+</span><span class="text-3d-neon" data-roll="res_grand"></span></div></div>
       `;
