@@ -1282,13 +1282,13 @@ function syncServerBgmScene(scene, nowMs = Date.now()) {
     }
     activeBgmScene = scene;
     activeBgmStartedAt = (scene === "sansan_jp" && game.sansanJp && game.sansanJp.active)
-      ? (game.sansanJp.startedAt + 1200)
+      ? game.sansanJp.startedAt + Math.round(SANSAN_JP_AUDIO_OFFSET_SEC * 1000)
       : sceneStartedAtMap.get(scene);
     activeBgmEpoch += 1;
     bgmClockWasActive = Boolean(scene !== "silence" && Array.from(wss.clients).some((c) => c.readyState === 1 && c.playerId));
   } else {
     if (scene === "sansan_jp" && game.sansanJp && game.sansanJp.active) {
-      activeBgmStartedAt = game.sansanJp.startedAt + 1200;
+      activeBgmStartedAt = game.sansanJp.startedAt + Math.round(SANSAN_JP_AUDIO_OFFSET_SEC * 1000)
     } else {
       const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
       activeBgmStartedAt = nowMs - savedElapsed;
@@ -1751,7 +1751,7 @@ function restoreActiveRound(saved) {
   const restoredElapsed = sceneElapsedMsMap.get(activeBgmScene) || 0;
   sceneStartedAtMap.set(activeBgmScene, bgmNowMs - restoredElapsed);
   activeBgmStartedAt = (activeBgmScene === "sansan_jp" && game.sansanJp && game.sansanJp.active)
-    ? (game.sansanJp.startedAt + 1200)
+    ? game.sansanJp.startedAt + Math.round(SANSAN_JP_AUDIO_OFFSET_SEC * 1000)
     : (bgmNowMs - restoredElapsed);
   activeBgmEpoch += 1;
   lastBgmTickMs = bgmNowMs;
