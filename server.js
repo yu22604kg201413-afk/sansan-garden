@@ -970,8 +970,8 @@ function clampPoLevel(lv) {
 }
 
 // 9段階（Lv.1〜Lv.9）各ゲームのペイアウト調整テーブル
-// 1. リバイバル発生率（最低1% 〜 最高100%）
-const REVIVAL_TRIGGER_RATES = [0.01, 0.05, 0.10, 0.16, 0.24, 0.38, 0.56, 0.78, 1.00];
+// 1. リバイバル発生率（最低40% 〜 最高100%）
+const REVIVAL_TRIGGER_RATES = [0.40, 0.45, 0.51, 0.58, 0.66, 0.74, 0.83, 0.92, 1.00];
 
 // 2. リバイバル内周7枠パターン（Lv.1〜7）の9段階別出現重み
 const REVIVAL_INNER_WEIGHTS_BY_PO = [
