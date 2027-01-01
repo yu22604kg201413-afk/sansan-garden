@@ -3907,7 +3907,7 @@ wss.on("connection", (ws, req) => {
         }
         refundAllCurrentBets(player);
         player.medals -= needed;
-        game.bets.set(player.id, { id: player.id, name: player.name, balloon: last.balloon ? { ...last.balloon } : null, bingo: last.bingo ? { ...last.bingo } : null, tower: last.tower ? { ...last.tower } : null, baccarat: last.baccarat ? { ...last.baccarat } : null });
+        game.bets.set(player.id, { id: player.id, name: player.name, balloon: last.balloon ? { ...last.balloon } : null, bingo: last.bingo ? { ...last.bingo } : null, tower: last.tower ? { ...last.tower } : null, baccarat: last.baccarat ? { bet: last.baccarat.bet, type: last.baccarat.type === "B" ? "B" : "A" } : null });
         if (last.bingo) getOrCreateBingoCard(player.id, last.bingo.type || "A");
         scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
         return;
