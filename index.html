@@ -6161,10 +6161,10 @@
 
       let html = "";
       if (activeTab === "balloon") {
-        const b = st.balloon, ba = b.modeA || null, curLayer = b.current, nextLayer = displayedNextLayer || b.next;
+        const b = st.balloon, ba = myBalloonA || b.modeA || null, curLayer = b.current, nextLayer = displayedNextLayer || b.next;
         const bType = mySummary.balloon.bet > 0 ? mySummary.balloon.type : (me.balloonType || "A");
         const hasBet = mySummary.balloon.bet > 0, refBet = hasBet ? mySummary.balloon.bet : 100;
-        const curMedals = hasBet ? Math.floor(mySummary.balloon.bet * (bType === "B" ? b.totalRateB : b.totalRateA) * st.bonusMult) : 0;
+        const curMedals = hasBet ? Math.floor(mySummary.balloon.bet * (bType === "B" ? b.totalRateB : ((ba && ba.totalRate) || 0)) * st.bonusMult) : 0;
         setRollTarget("balloon_pay", curMedals, delayMs);
         const spBl = allProg.balloon || {};
         const headStage = (bType === "A" && ba) ? ba.stage : b.stage;
