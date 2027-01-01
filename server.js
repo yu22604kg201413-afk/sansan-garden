@@ -2106,10 +2106,10 @@ function applyShatterHits(suits) {
     }
   }
 
-  // NOHIT恩恵（Type A）：対象ガラスが0枚ならランダム2枚に共鳴ダメージ＋全消しボーナス+0.10
+  // NOHIT恩恵（Type A）：対象ガラスが0枚ならランダム3枚に共鳴ダメージ＋全消しボーナス+0.05
   if (broken0.length === 0 && cracked0.length === 0) {
     const alive = mA.cells.filter((c) => !c.broken);
-    const picked = shuffleArray(alive).slice(0, 2);
+    const picked = shuffleArray(alive).slice(0, 3);
     const nhCracked = [], nhBroken = [];
     for (const tc of picked) {
       tc.hp -= 1;
@@ -2121,14 +2121,14 @@ function applyShatterHits(suits) {
         nhCracked.push(tc.idx);
       }
     }
-    mA.clearBonusRate = round2((mA.clearBonusRate || 0.60) + 0.10);
-    stepsA.push({ kind: "nohit", label: "NO HIT BONUS: 共鳴ダメージ & 全消しUP!", cracked: nhCracked, broken: nhBroken, cells: cloneShatterCells(mA.cells) });
+    mA.clearBonusRate = round2((mA.clearBonusRate || 0.45) + 0.05);
+    stepsA.push({ kind: "nohit", label: "NO HIT恩恵：ランダム共鳴＆全消しUP", cracked: nhCracked, broken: nhBroken, sources: [], cells: cloneShatterCells(mA.cells) });
     totalBrokenA += nhBroken.length;
   } else {
     if (cracked0.length > 0 && broken0.length === 0) {
-      stepsA.push({ kind: "crack", wave: 0, cracked: cracked0, broken: [], cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "crack", wave: 0, label: `直接HIT：${cracked0.length}枚にヒビが入った！`, cracked: cracked0, broken: [], sources: [], cells: cloneShatterCells(mA.cells) });
     } else {
-      stepsA.push({ kind: "break", wave: 0, cracked: cracked0, broken: broken0, cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "break", wave: 0, label: `直接HIT：${broken0.length}枚粉砕！隣へ衝撃波！`, cracked: cracked0, broken: broken0, sources: [], cells: cloneShatterCells(mA.cells) });
       totalBrokenA += broken0.length;
     }
   }
@@ -2136,6 +2136,7 @@ function applyShatterHits(suits) {
   while (justBroken.length > 0 && waveA < 10) {
     waveA += 1;
     const nextBroken = [], dmgMap = new Map();
+    const waveSources = justBroken.map((src) => ({ idx: src.idx, bomb: src.kind === "bomb" }));
     for (const src of justBroken) {
       const isBomb = src.kind === "bomb";
       const nbs = getShatterNeighbors(src.idx, isBomb);
@@ -2156,7 +2157,10 @@ function applyShatterHits(suits) {
       }
     }
     if (wBroken.length > 0 || wCracked.length > 0) {
-      stepsA.push({ kind: wBroken.length > 0 ? "break" : "crack", wave: waveA, cracked: wCracked, broken: wBroken, cells: cloneShatterCells(mA.cells) });
+      const wLabel = wBroken.length > 0
+        ? `衝撃波 ${waveA}連鎖：隣の${wBroken.length}枚が連鎖粉砕！`
+        : `衝撃波波及：隣の${wCracked.length}枚にヒビ！`;
+      stepsA.push({ kind: wBroken.length > 0 ? "break" : "crack", wave: waveA, label: wLabel, cracked: wCracked, broken: wBroken, sources: waveSources, cells: cloneShatterCells(mA.cells) });
       totalBrokenA += wBroken.length;
     }
     justBroken = nextBroken;
@@ -2165,19 +2169,19 @@ function applyShatterHits(suits) {
   if (totalBrokenA > 0) {
     const dropsA = applyShatterGravity(mA.cells);
     if (dropsA.length > 0) {
-      stepsA.push({ kind: "gravity", drops: dropsA, cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "gravity", label: "重力落下：上のガラスが崩落！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
     }
   }
 
   let allShatterA = false;
   if (totalBrokenA > 0) {
-    const unitBase = (0.015 + (mA.stage - 1) * 0.004) * (mA.rateScale || 1.0);
+    const unitBase = (0.0055 + (mA.stage - 1) * 0.0015) * (mA.rateScale || 1.0);
     let gainA = 0;
     for (const stp of stepsA) {
       if (!Array.isArray(stp.broken)) continue;
-      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.25 : stp.wave === 2 ? 1.55 : 1.9;
+      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.15 : stp.wave === 2 ? 1.30 : 1.50;
       for (const b of stp.broken) {
-        const kMult = b.kind === "gold" ? 3.0 : b.kind === "bomb" ? 1.5 : 1.0;
+        const kMult = b.kind === "gold" ? 2.5 : b.kind === "bomb" ? 1.4 : 1.0;
         gainA += unitBase * kMult * wMult;
       }
     }
@@ -2186,18 +2190,18 @@ function applyShatterHits(suits) {
     if (mA.cells.every((c) => c.broken)) {
       allShatterA = true;
       mA.allShatterCount = (mA.allShatterCount || 0) + 1;
-      gainA += (mA.clearBonusRate || 0.60);
+      gainA += (mA.clearBonusRate || 0.45);
       mA.stage += 1;
       const nextB = createShatterBoardA(mA.stage);
       mA.rateScale = nextB.rateScale;
       mA.clearBonusRate = nextB.clearBonusRate;
       mA.cells = nextB.cells;
-      stepsA.push({ kind: "reset", label: "ALL SHATTER!!", cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "reset", label: `全画面ブレイク！STAGE ${mA.stage}`, cells: cloneShatterCells(mA.cells) });
     }
     mA.totalRate = round2((mA.totalRate || 0) + gainA);
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || (rec.baccarat.type || "A") !== "A") continue;
-      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計60枚粉砕");
+      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計45枚粉砕");
       if (totalBrokenA >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "シャッター全画面ブレイク" : `シャッター${totalBrokenA}枚連鎖粉砕`);
     }
   }
