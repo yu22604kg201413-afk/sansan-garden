@@ -2427,7 +2427,58 @@ function resolveOuterHit(idx) {
   const key = getCurrentOuterPockets()[idx];
 　if (game.outerMode === "sansan") { if (key === "special") { game.suitCombos = { sun:0,drop:0,leaf:0,flower:0 }; game.history.push("🌈"); game.innerMode = "sansan_continue"; sendSfx("special"); game.nextAction = "sansan_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; } if (key === "ss_p10" || key === "ss_p50") { const add = key === "ss_p50" ? 0.5 : 0.1; game.bonusMult = round2(game.bonusMult + add); game.history.push(key === "ss_p50" ? "✨+50%" : "✨+10%"); sendSfx("special"); syncAllPlayers(); if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); } else { game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } return; } const pair = PAIR_BY_ID[key]; if (pair) { game.history.push(pair.emoji); sendSfx("hit"); applySuitHits(pair.suits, pair.id, null); if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); } else { game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } } return; }
   if (game.outerMode === "revival") { game.innerMode = key === "rev_ok" ? "revival_continue" : "revival_return"; if (key === "rev_ok") game.revivalContPatternIdx = Math.floor(Math.random() * REVIVAL_CONTINUE_PATTERNS.length); else game.revivalRetPatternIdx = Math.floor(Math.random() * REVIVAL_RETURN_PATTERNS.length); sendSfx(key === "rev_ok" ? "special" : "out"); game.nextAction = "revival_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; }
-  if (game.outerMode === "jpc") { const stNum = parseInt(key.replace("st_", ""), 10), stObj = game.jpc.stations.find((s) => s.num === stNum); if (stObj) { stObj.count += 1; sendSfx("hit"); if (stObj.count >= 3) { game.jpc.challengerNum = stNum; game.nextAction = "jpc_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; } else { game.nextAction = "jpc_outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } } return; }
+  if (game.outerMode === "jpc") {
+    const stNum = parseInt(key.replace("st_", ""), 10);
+    const stObj = game.jpc.stations.find((s) => s.num === stNum);
+    if (!Array.isArray(game.jpc.innerEntries)) game.jpc.innerEntries = [];
+    if (stObj) {
+      if (game.jpc.isLastBall) {
+        // ラスト1球：3球入賞扱いとなり、どのステーションでも6枠目として進出確定
+        stObj.count += 3;
+        game.jpc.innerEntries.push(stNum);
+        game.jpc.isLastBall = false;
+        game.jpc.challengerNum = stNum;
+        sendSfx("special");
+        sendBanner("JACKPOT CHANCE!!", `ラスト球 ST.${stNum} 進出確定！6枠揃い1球勝負へ！`, "jpc", 3400);
+        game.statusMessage = `🌟 ラスト球 ST.${stNum} が3HIT扱いで進出！全6枠確定、JACKPOT CHANCEへ！`;
+        game.nextAction = "jpc_inner";
+        game.phase = "INNER_DELAY";
+        game.countdown = INNER_DELAY_SEC;
+        scheduleSaveAll();
+        return;
+      }
+
+      // 通常球（1〜5枠目が埋まるまで）
+      stObj.count += 1;
+      if (stObj.count >= 3) {
+        game.jpc.innerEntries.push(stNum);
+        game.jpc.challengerNum = stNum;
+        const stSlots = game.jpc.innerEntries.filter((n) => Number(n) === stNum).length;
+        sendSfx("special");
+        game.statusMessage = stObj.count === 3
+          ? `🎉 ST.${stNum} ${stObj.ownerName} が JACKPOT CHANCE 進出！（枠 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`
+          : `🔥 ST.${stNum} ${stObj.ownerName} が進出枠追加！（計${stSlots}枠 / 全体 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`;
+      } else {
+        sendSfx("hit");
+        game.statusMessage = `🌟 WONDERFUL CHALLENGE：ST.${stNum} ${stObj.count}HIT！（JP ${Math.round(calcWonderfulChallengeRate(stObj.count) * 100)}%確定）`;
+      }
+
+      if (game.jpc.innerEntries.length >= JPC_MAX_ENTRIES - 1) {
+        // 5枠分埋まったら最後の1球（3球入賞扱い）へ
+        game.jpc.isLastBall = true;
+        sendBanner("LAST BALL!!", "最後の1球は3HIT扱い！どのSTでも進出確定！", "jpc", 3200);
+        game.nextAction = "jpc_outer";
+        game.phase = "OUTER_DELAY";
+        game.countdown = 3.5;
+      } else {
+        game.nextAction = "jpc_outer";
+        game.phase = "LAUNCH_PAUSE";
+        game.countdown = LAUNCH_PAUSE_SEC;
+      }
+      scheduleSaveAll();
+    }
+    return;
+  }
   const info = SUIT_INFO[key];
   if (key === "out") { game.suitCombos = { sun:0,drop:0,leaf:0,flower:0 }; game.towerSuitStreaks = { sun:0,drop:0,leaf:0,flower:0 }; if (game.ballCount <= 3) { game.firstThreeOuts += 1; game.history.push("🌱"); if (game.firstThreeOuts === 3) { serverStats.ballsSinceLastJpc = 0; sendSfx("special"); sendBanner("JACKPOT CHANCE", "3球連続OUT達成！", "jpc", 3500); scheduleSaveAll(); startJpcPrep(); } else { sendSfx("guard"); game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; } return; } if (game.ballCount <= 10 && !game.revivalUsed) { game.history.push("🍂"); game.pendingEndText = `第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`; game.pendingReturnMult = 0; sendSfx("out"); game.phase = "REVIVAL_SILENCE"; game.countdown = REVIVAL_SILENCE_SEC; return; } game.history.push("🍂"); sendSfx("out"); finishRound(`第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`, 0); return; }
   if (key === "special") { game.suitCombos = { sun:0,drop:0,leaf:0,flower:0 }; game.history.push("🌈"); game.innerMode = "special"; game.spVariant = rollDynamicSpVariant(); game.spRevealed = false; game.spTeasing = false; sendSfx("special"); game.nextAction = "special"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; }
