@@ -5607,17 +5607,10 @@
           }
         }
 
-        if (msg.baccarat) {
-          if (msg.baccarat.playerSlideSeq !== lastPlayerSlideSeq) {
-            lastPlayerSlideSeq = msg.baccarat.playerSlideSeq; playerSliding = true; clearTimeout(playerSlideTimer);
-            playerSlideTimer = setTimeout(() => { playerSliding = false; lastPaneHtml = ""; updateGamePane(); }, 540);
-          }
-          if (msg.baccarat.bankerSlideSeq !== lastBankerSlideSeq) {
-            lastBankerSlideSeq = msg.baccarat.bankerSlideSeq; bankerSliding = true; clearTimeout(bankerSlideTimer);
-            bankerSlideTimer = setTimeout(() => { bankerSliding = false; lastPaneHtml = ""; updateGamePane(); }, 540);
-          }
+       if (msg.phase === "BETTING" && shatterFxState) {
+          clearTimeout(shatterFxTimer);
+          shatterFxState = null;
         }
-
         if (bgmOn) bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
         else bgmPlayer.stop();
 
