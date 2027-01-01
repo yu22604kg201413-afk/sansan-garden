@@ -2600,7 +2600,6 @@ function calcPlayerBetsSummary(pid) {
   if (game.lastReturnMult > 0 && res.totalBet > 0) res.returnBonus = Math.floor(res.totalBet * game.lastReturnMult * game.bonusMult);
   return res;
 }
-
 function broadcast(obj) { const s = JSON.stringify(obj); for (const c of wss.clients) if (c.readyState === 1) c.send(s); }
 const sendSfx = (name) => broadcast({ type: "sfx", name });
 const sendBanner = (text, sub = "", theme = "gold", durationMs = 2800) => broadcast({ type: "banner", text, sub, theme, durationMs });
