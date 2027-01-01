@@ -1966,7 +1966,218 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
   scheduleSaveAll();
 }
 
-function evaluatePokerHand(cards) { const counts = {}; for (const c of cards) counts[c] = (counts[c] || 0) + 1; const f = Object.values(counts).sort((a, b) => b - a); return f[0] === 5 ? { rank: 6, name: "ファイブカード", add: 1.0 } : f[0] === 4 ? { rank: 5, name: "フォーカード", add: 0.5 } : f[0] === 3 && f[1] === 2 ? { rank: 4, name: "フルハウス", add: 0.4 } : f[0] === 3 ? { rank: 3, name: "スリーカード", add: 0.3 } : f[0] === 2 && f[1] === 2 ? { rank: 2, name: "ツーペア", add: 0.2 } : { rank: 1, name: "ワンペア", add: 0.1 }; }
+// ===== ステンドグラス・シャッター（Type A: 連鎖クラッシュ / Type B: 封印解除・一撃大崩壊） =====
+function createShatterBoardA(stage = 1, poLevel = null) {
+  const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
+  const suits16 = shuffleArray([...SUITS, ...SUITS, ...SUITS, ...SUITS]);
+  const indices = shuffleArray(Array.from({ length: 16 }, (_, i) => i));
+  const crackedSet = new Set(indices.slice(0, cfg.cracked));
+  const specialOrder = shuffleArray(Array.from({ length: 16 }, (_, i) => i));
+  const bombSet = new Set(specialOrder.slice(0, cfg.bombs));
+  const goldSet = new Set(specialOrder.slice(cfg.bombs, cfg.bombs + cfg.golds));
+  const cells = suits16.map((suit, idx) => {
+    const kind = bombSet.has(idx) ? "bomb" : goldSet.has(idx) ? "gold" : "normal";
+    const hp = (kind === "bomb" || crackedSet.has(idx)) ? 1 : 2;
+    return { idx, suit, hp, maxHp: 2, kind, broken: false };
+  });
+  return {
+    stage,
+    rateScale: cfg.rateScale,
+    clearBonusRate: round2((0.35 + (stage - 1) * 0.20) * cfg.rateScale),
+    cells,
+  };
+}
+function createShatterBoardB(stage = 1, poLevel = null) {
+  const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
+  const suits16 = shuffleArray([...SUITS, ...SUITS, ...SUITS, ...SUITS]);
+  const keyIndices = [];
+  for (const s of SUITS) {
+    const same = [];
+    suits16.forEach((su, i) => { if (su === s) same.push(i); });
+    keyIndices.push(same[Math.floor(Math.random() * same.length)]);
+  }
+  const keyShuffled = shuffleArray(keyIndices);
+  const keyHpMap = new Map();
+  keyShuffled.forEach((kIdx, pos) => {
+    const hp = pos < cfg.keyHp1 ? 1 : pos < cfg.keyHp1 + cfg.keyHp3 ? 3 : 2;
+    keyHpMap.set(kIdx, hp);
+  });
+  const cells = suits16.map((suit, idx) => {
+    if (keyHpMap.has(idx)) {
+      const hp = keyHpMap.get(idx);
+      return { idx, suit, hp, maxHp: Math.max(2, hp), kind: "key", broken: false };
+    }
+    const hp = Math.random() < 0.35 ? 3 : 2;
+    return { idx, suit, hp, maxHp: hp, kind: "normal", broken: false };
+  });
+  return {
+    stage,
+    chargePerBreak: cfg.chargePerBreak,
+    grandBase: round2(cfg.grandBase + (stage - 1) * 0.22),
+    grandBonusPerRem: 0.14,
+    cells,
+  };
+}
+function createInitialShatterState() {
+  const bA = createShatterBoardA(1);
+  const bB = createShatterBoardB(1);
+  return {
+    modeA: {
+      stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0,
+      fxSeq: 0, rateScale: bA.rateScale, clearBonusRate: bA.clearBonusRate, cells: bA.cells,
+    },
+    modeB: {
+      stage: 1, totalRate: 0, chargeRate: bB.grandBase, brokenTotal: 0, keysBroken: 0,
+      grandShatterCount: 0, maxGrandRemaining: 0, fxSeq: 0,
+      chargePerBreak: bB.chargePerBreak, grandBase: bB.grandBase, grandBonusPerRem: bB.grandBonusPerRem, cells: bB.cells,
+    },
+  };
+}
+function getShatterNeighbors(idx, eightWay = false) {
+  const r = Math.floor(idx / 4), c = idx % 4, out = [];
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      if (!eightWay && Math.abs(dr) + Math.abs(dc) !== 1) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < 4 && nc >= 0 && nc < 4) out.push(nr * 4 + nc);
+    }
+  }
+  return out;
+}
+function applyShatterHits(suits) {
+  if (!game.shatter || !game.shatter.modeA || !game.shatter.modeB) game.shatter = createInitialShatterState();
+
+  // --- Type A：隣接衝撃波による連鎖クラッシュ ---
+  const mA = game.shatter.modeA;
+  const eventsA = [], crackedA = [];
+  let wave = 0;
+  let justBroken = [];
+  for (const c of mA.cells) {
+    if (c.broken || !suits.includes(c.suit)) continue;
+    c.hp -= 1;
+    if (c.hp <= 0) {
+      c.hp = 0; c.broken = true;
+      justBroken.push(c);
+      eventsA.push({ wave: 0, idx: c.idx, suit: c.suit, kind: c.kind });
+    } else {
+      crackedA.push(c.idx);
+    }
+  }
+  while (justBroken.length > 0 && wave < 8) {
+    wave += 1;
+    const nextBroken = [];
+    const dmgMap = new Map();
+    for (const src of justBroken) {
+      const isBomb = src.kind === "bomb";
+      const nbs = getShatterNeighbors(src.idx, isBomb);
+      const dmg = isBomb ? 2 : 1;
+      for (const nIdx of nbs) dmgMap.set(nIdx, (dmgMap.get(nIdx) || 0) + dmg);
+    }
+    for (const [nIdx, dmg] of dmgMap.entries()) {
+      const target = mA.cells[nIdx];
+      if (!target || target.broken) continue;
+      target.hp -= dmg;
+      if (target.hp <= 0) {
+        target.hp = 0; target.broken = true;
+        nextBroken.push(target);
+        eventsA.push({ wave, idx: target.idx, suit: target.suit, kind: target.kind });
+      } else if (!crackedA.includes(nIdx)) {
+        crackedA.push(nIdx);
+      }
+    }
+    justBroken = nextBroken;
+  }
+  let allShatterA = false;
+  if (eventsA.length > 0) {
+    const unitBase = (0.045 + (mA.stage - 1) * 0.012) * (mA.rateScale || 1.0);
+    let gainA = 0;
+    let maxWaveA = 0;
+    for (const ev of eventsA) {
+      maxWaveA = Math.max(maxWaveA, ev.wave);
+      const kindMult = ev.kind === "gold" ? 3.0 : ev.kind === "bomb" ? 1.5 : 1.0;
+      const waveMult = ev.wave === 0 ? 1.0 : ev.wave === 1 ? 1.25 : ev.wave === 2 ? 1.6 : 2.0;
+      gainA += unitBase * kindMult * waveMult;
+    }
+    mA.brokenTotal += eventsA.length;
+    mA.maxChain = Math.max(mA.maxChain || 0, eventsA.length);
+    if (mA.cells.every((c) => c.broken)) {
+      allShatterA = true;
+      mA.allShatterCount = (mA.allShatterCount || 0) + 1;
+      gainA += (mA.clearBonusRate || 0.35);
+      mA.stage += 1;
+      const nextB = createShatterBoardA(mA.stage);
+      mA.rateScale = nextB.rateScale;
+      mA.clearBonusRate = nextB.clearBonusRate;
+      mA.cells = nextB.cells;
+    }
+    mA.totalRate = round2((mA.totalRate || 0) + gainA);
+    mA.fxSeq = (mA.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, events: eventsA, cracked: crackedA, allShatter: allShatterA, chainCount: eventsA.length, maxWave: maxWaveA });
+    for (const rec of game.bets.values()) {
+      if (!rec.baccarat || (rec.baccarat.type || "A") !== "A") continue;
+      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🪟累計24枚粉砕");
+      if (eventsA.length >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "🪟全画面ブレイク" : `🪟${eventsA.length}枚連鎖粉砕`);
+    }
+  } else if (crackedA.length > 0) {
+    mA.fxSeq = (mA.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, events: [], cracked: crackedA, allShatter: false, chainCount: 0, maxWave: 0 });
+  }
+
+  // --- Type B：4つの🔑封印ガラス解除で残り盤面ごと一斉大崩壊 ---
+  const mB = game.shatter.modeB;
+  const eventsB = [], crackedB = [];
+  for (const c of mB.cells) {
+    if (c.broken || !suits.includes(c.suit)) continue;
+    c.hp -= 1;
+    if (c.hp <= 0) {
+      c.hp = 0; c.broken = true;
+      mB.brokenTotal += 1;
+      eventsB.push({ wave: 0, idx: c.idx, suit: c.suit, kind: c.kind });
+      if (c.kind === "key") {
+        mB.keysBroken = (mB.keysBroken || 0) + 1;
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.22);
+      } else {
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.18));
+      }
+    } else {
+      crackedB.push(c.idx);
+    }
+  }
+  let grandShatterB = false, grandRemCount = 0;
+  if ((mB.keysBroken || 0) >= 4 || mB.cells.every((c) => c.broken)) {
+    grandShatterB = true;
+    const remCells = mB.cells.filter((c) => !c.broken);
+    grandRemCount = remCells.length;
+    remCells.forEach((rc, i) => {
+      rc.hp = 0; rc.broken = true;
+      mB.brokenTotal += 1;
+      eventsB.push({ wave: 1 + (i % 3), idx: rc.idx, suit: rc.suit, kind: rc.kind, grand: true });
+    });
+    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.14));
+    const payoutRateB = round2((mB.chargeRate || mB.grandBase) * remMult);
+    mB.totalRate = round2((mB.totalRate || 0) + payoutRateB);
+    mB.grandShatterCount = (mB.grandShatterCount || 0) + 1;
+    mB.maxGrandRemaining = Math.max(mB.maxGrandRemaining || 0, grandRemCount);
+    mB.stage += 1;
+    const nextB = createShatterBoardB(mB.stage);
+    mB.keysBroken = 0;
+    mB.chargePerBreak = nextB.chargePerBreak;
+    mB.grandBase = nextB.grandBase;
+    mB.grandBonusPerRem = nextB.grandBonusPerRem;
+    mB.chargeRate = nextB.grandBase;
+    mB.cells = nextB.cells;
+    for (const rec of game.bets.values()) {
+      if (!rec.baccarat || rec.baccarat.type !== "B") continue;
+      if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🪟大崩壊2回達成");
+      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, `🪟残り${grandRemCount}枚一斉大崩壊`);
+    }
+  }
+  if (eventsB.length > 0 || crackedB.length > 0) {
+    mB.fxSeq = (mB.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, events: eventsB, cracked: crackedB, grandShatter: grandShatterB, grandRemCount, chainCount: eventsB.length });
+  }
+}
 function calcBalloonSlotValues(role, initHp, stage, levelUps) {
   const stageMult = 1 + (stage - 1) * 0.06, lvMultA = 1 + levelUps * 0.28 + levelUps * levelUps * 0.015, lvMultB = 1 + levelUps * 0.95 + levelUps * levelUps * 0.26;
   if (role === "prize") { const baseA = initHp === 1 ? 0.15 : initHp === 2 ? 0.24 : 0.34, baseB = initHp === 1 ? 0.03 : initHp === 2 ? 0.05 : 0.08; return { rateA: round2(baseA * stageMult * lvMultA), rateB: round2(baseB * stageMult * lvMultB), jpMult: 0 }; }
