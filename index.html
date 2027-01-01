@@ -5396,6 +5396,7 @@
     ws.addEventListener("open", () => {
       wsOpened = true;
       if (window.__sansanBootState) { window.__sansanBootState.connected = true; window.__sansanBootState.step = "接続完了・join待ち"; }
+      setStatusMessage("サーバー接続完了・同期中…");
       hideServerDownModal();
       tryJoin();
     });
