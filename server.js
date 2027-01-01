@@ -1940,7 +1940,7 @@ function getCurrentInnerPockets() {
   if (game.innerMode === "revival_continue") return REVIVAL_CONTINUE_PATTERNS[game.revivalContPatternIdx];
   if (game.innerMode === "revival_return") return REVIVAL_RETURN_PATTERNS[game.revivalRetPatternIdx];
   if (game.innerMode === "jpc") return buildJpcInnerPockets(game.jpc);
-  if (game.innerMode === "sansan_continue") { const slots = game.sansanInnerSlots.length === 7 ? game.sansanInnerSlots : ["jpc","keep","keep","keep","keep","keep","keep"]; return slots.map((kind, i) => kind === "jpc" ? { id: `ss_jpc_${i}`, kind: "jpc", emoji: "🌟JPC", color: "#ff5e57" } : kind === "end" ? { id: `ss_end_${i}`, kind: "end", emoji: "🔚終了", color: "#3d3533" } : { id: `ss_keep_${i}`, kind: "keep", emoji: "🌻継続", color: "#f39c12" }); }
+  if (game.innerMode === "sansan_continue") return SANSAN_INNER_POCKETS;
   return [...TWO_SUIT_PAIRS, SP_VARIANTS[game.spRevealed ? game.spVariant : "hidden"] || SP_VARIANTS.hidden];
 }
 function getOuterPocketPos(idx) { const a = outerAngle + (idx / 20) * Math.PI * 2; return { x: CX + Math.cos(a) * R_OUTER_POCKET_RING, y: CY + Math.sin(a) * R_OUTER_POCKET_RING, angle: a }; }
