@@ -5317,7 +5317,8 @@
         st.phase === "ROLLING_JPC_INNER" ||
         (st.phase === "COLLECTING" && st.ball && st.ball.mode === "inner")
       ));
-      const targetZoom = isInnerFocus ? 1.62 : 1.0;
+      const isJpcInnerView = Boolean(isInnerFocus && st && st.innerMode === "jpc");
+      const targetZoom = isJpcInnerView ? 1.88 : isInnerFocus ? 1.62 : 1.0;
       wheel2dZoom += (targetZoom - wheel2dZoom) * 0.14;
 
       ctx.save();
