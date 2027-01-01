@@ -4484,7 +4484,21 @@
   </script>
 
     <script>
-    if (window.__sansanBootState) {
+    if (typeof window.showAppError !== "function" || !window.__sansanBootState) {
+      window.__sansanBootState = { scriptStarted: true, connected: false, joined: false, stateReceived: false, step: "監視スクリプト異常" };
+      window.showAppError = function (code, text, detail = "") {
+        const stack = document.getElementById("errorStack");
+        if (stack) {
+          const toast = document.createElement("div");
+          toast.className = "error-toast";
+          toast.textContent = `[${code || "E1000"}] ${text || "エラーが発生しました"}${detail ? " (" + detail + ")" : ""}`;
+          stack.appendChild(toast);
+        }
+        const stEl = document.getElementById("statusText");
+        if (stEl) stEl.textContent = `[${code || "E1000"}] ${text || "エラーが発生しました"}`;
+      };
+      window.showAppError("E1000", "エラー監視スクリプトの起動に失敗しました（構文エラーの可能性）", "独立監視scriptを確認してください");
+    } else {
       window.__sansanBootState.scriptStarted = true;
       window.__sansanBootState.step = "WebSocket初期化中";
     }
