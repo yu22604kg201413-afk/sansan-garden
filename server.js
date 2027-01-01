@@ -2558,7 +2558,7 @@ function resolveOuterHit(idx) {
     }
     return;
   }
-  if (game.outerMode === "revival") { game.innerMode = key === "rev_ok" ? "revival_continue" : "revival_return"; if (key === "rev_ok") game.revivalContPatternIdx = Math.floor(Math.random() * REVIVAL_CONTINUE_PATTERNS.length); else game.revivalRetPatternIdx = Math.floor(Math.random() * REVIVAL_RETURN_PATTERNS.length); sendSfx(key === "rev_ok" ? "special" : "out"); game.nextAction = "revival_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; }
+  if (game.outerMode === "revival") { game.innerMode = key === "rev_ok" ? "revival_continue" : "revival_return"; if (key === "rev_ok") game.revivalContPatternIdx = pickRevivalPatternIdx(); else game.revivalRetPatternIdx = pickRevivalPatternIdx(); sendSfx(key === "rev_ok" ? "special" : "out"); game.nextAction = "revival_inner"; game.phase = "INNER_DELAY"; game.countdown = INNER_DELAY_SEC; return; }
   if (game.outerMode === "jpc") {
     const stNum = parseInt(key.replace("st_", ""), 10);
     const stObj = game.jpc.stations.find((s) => s.num === stNum);
