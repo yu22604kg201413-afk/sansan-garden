@@ -2311,11 +2311,19 @@ function onBallCollected() { ball.active = false; ball.lockedIndex = null; colle
 function launchOuterBall(mode = "normal") {
   if (mode === "normal") {
     if (!game.betsLocked) lockBetsForRoundStart();
-    if (game.ballCount > 0 && game.ballCount % 10 === 0 && game.ballCount < MAX_BALLS) sendBanner(`${game.ballCount}ラウンド突破！`, "STAGE UP", "milestone", 3000);
-    game.ballCount += 1; serverStats.ballsSinceLastJpc += 1;
-    if (game.sansanActive) { game.outerMode = "sansan"; game.innerMode = "sansan_continue"; game.statusMessage = `🌻 SANSAN TIME 第 ${game.ballCount} 球：2色スート＆継続抽選中！`; }
-    else { game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; if (game.ballCount === 4) game.patternIndex = pickRandomPattern(game.patternIndex); game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`; }
-    if (game.ballCount === STEP_TARGETS.baccaratDrawStockBall) { for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "draw") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏DRAW 31球到達"); syncAllPlayers(); scheduleSaveAll(); }
+    if (game.sansanActive) {
+      game.outerMode = "sansan";
+      game.innerMode = "sansan_continue";
+      const outCnt = game.sansanOuterPockets.filter((k) => k === "out").length;
+      game.statusMessage = `🌻 SANSAN TIME 抽選中！（残り2色枠 ${18 - outCnt}/18・BALL消費なし）`;
+    } else {
+      if (game.ballCount > 0 && game.ballCount % 10 === 0 && game.ballCount < MAX_BALLS) sendBanner(`${game.ballCount}ラウンド突破！`, "STAGE UP", "milestone", 3000);
+      game.ballCount += 1; serverStats.ballsSinceLastJpc += 1;
+      game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false;
+      if (game.ballCount === 4) game.patternIndex = pickRandomPattern(game.patternIndex);
+      game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;
+      if (game.ballCount === STEP_TARGETS.baccaratDrawStockBall) { for (const rec of game.bets.values()) if (rec.baccarat && rec.baccarat.choice === "draw") grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "🃏DRAW 31球到達"); syncAllPlayers(); scheduleSaveAll(); }
+    }
     game.phase = "ROLLING_OUTER";
   } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
   else if (mode === "jpc") {
