@@ -1489,6 +1489,13 @@
       display: block;
       border-radius: 14px;
     }
+    .wheel-wrap canvas#wheelCanvas {
+      object-fit: contain;
+    }
+    body.mode-2d .game-pane::before {
+      animation: none !important;
+      opacity: 0.16;
+    }
 
     /* PC・縦長枠：HUDも抽選機の外側（上段）へ出して上部被りも防止 */
     .wheel-wrap .wheel-hud {
