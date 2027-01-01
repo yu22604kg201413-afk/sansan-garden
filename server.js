@@ -2548,7 +2548,7 @@ function getBgmScene() {
   if (game.ballCount >= 41) return "ball_5"; if (game.ballCount >= 31) return `ball_4${suf}`; if (game.ballCount >= 21) return `ball_3${suf}`; if (game.ballCount >= 11) return `ball_2${suf}`; return `ball_1${suf}`;
 }
 
-function updateBaccaratWinner() { const p = game.baccarat.playerHand.rank, b = game.baccarat.bankerHand.rank; game.baccarat.winner = p > b ? "player" : b > p ? "banker" : "draw"; }
+function ensureShatterState() { if (!game.shatter || !game.shatter.modeA || !game.shatter.modeB) game.shatter = createInitialShatterState(); return game.shatter; }
 function getOrCreateBalloonA(pid) {
   if (!pid) return createInitialBalloonAState();
   if (!game.balloonACards.has(pid)) game.balloonACards.set(pid, createInitialBalloonAState());
