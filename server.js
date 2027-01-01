@@ -2224,10 +2224,18 @@ function getBgmScene() {
 }
 
 function updateBaccaratWinner() { const p = game.baccarat.playerHand.rank, b = game.baccarat.bankerHand.rank; game.baccarat.winner = p > b ? "player" : b > p ? "banker" : "draw"; }
+function getOrCreateBalloonA(pid) {
+  if (!pid) return createInitialBalloonAState();
+  if (!game.balloonACards.has(pid)) game.balloonACards.set(pid, createInitialBalloonAState());
+  return game.balloonACards.get(pid);
+}
 function getOrCreateBingoCard(pid, preferredType = null) {
   const pl = players.get(pid), targetType = preferredType || (pl && pl.bingoType) || "A", existing = game.bingoCards.get(pid);
   if (!existing || (preferredType && existing.type !== targetType && game.phase === "BETTING")) {
-    const card = createBingoCard(targetType);
+    if (!game.bingoFreeCounts.has(pid)) {
+      game.bingoFreeCounts.set(pid, existing && Number.isInteger(existing.freeCount) ? existing.freeCount : rollBingoFreeCount(game.poLevel));
+    }
+    const card = createBingoCard(targetType, game.bingoFreeCounts.get(pid));
     const calledList = targetType === "B" ? game.bingoCalledB : game.bingoCalledA;
     if (calledList.length > 0) { const set = new Set(calledList); for (const c of card.cells) if (c.num > 0 && set.has(c.num)) c.opened = true; card.winningLines = getWinningBingoLines(card.cells); card.lines = card.winningLines.length; }
     if (targetType === "B") syncBingoBCardSuits(card);
@@ -2238,12 +2246,12 @@ function getOrCreateBingoCard(pid, preferredType = null) {
 function calcPlayerBetsSummary(pid) {
   const rec = game.bets.get(pid), pl = players.get(pid), track = getOrCreateStepTrack(pid), mb = game.jpc.miniBets.get(pid) || null;
   let myMiniResult = null; if (mb && game.jpc.winnerStation !== null) { const won = Number(mb.station) === Number(game.jpc.winnerStation); myMiniResult = { won, station: mb.station, bet: mb.bet, win: won ? mb.bet * 10 : 0 }; }
-  const card = game.bingoCards.get(pid), openedCount = card ? card.cells.filter((c) => c.opened).length : 0, starOpenedCount = card ? card.cells.filter((c) => c.star && c.opened).length : 0;
+  const card = game.bingoCards.get(pid), myModeA = getOrCreateBalloonA(pid), openedCount = card ? card.cells.filter((c) => c.opened).length : 0, starOpenedCount = card ? card.cells.filter((c) => c.star && c.opened).length : 0;
   const towerCh = rec && rec.tower ? rec.tower.choice : null, towerIsPair = towerCh ? PAIR_IDS.includes(towerCh) : false;
   const towerPairSum = towerIsPair && PAIR_BY_ID[towerCh] ? (game.suitHits[PAIR_BY_ID[towerCh].suits[0]] || 0) + (game.suitHits[PAIR_BY_ID[towerCh].suits[1]] || 0) : 0;
   const bacCh = rec && rec.baccarat ? rec.baccarat.choice : null;
   const stepProgress = {
-    balloon: { method1Done: track.balloon.method1, method2Done: track.balloon.method2, method1Cur: (rec && rec.balloon && rec.balloon.type === "B") ? game.balloon.stage : ((game.balloon.modeA && game.balloon.modeA.stage) || 1), method1Target: STEP_TARGETS.balloonStockStage },
+    balloon: { method1Done: track.balloon.method1, method2Done: track.balloon.method2, method1Cur: (rec && rec.balloon && rec.balloon.type === "B") ? game.balloon.stage : (myModeA.stage || 1), method1Target: STEP_TARGETS.balloonStockStage },
     bingo: { method1Done: track.bingo.method1, method2Done: track.bingo.method2, method1Cur: openedCount, method1Target: card && card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA, method2Stars: starOpenedCount, method2LineTarget: card && card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA },
     tower: { method1Done: track.tower.method1, method2Done: track.tower.method2, method1Cur: towerCh ? (towerIsPair ? towerPairSum : (game.suitHits[towerCh] || 0)) : 0, method1Target: towerIsPair ? STEP_TARGETS.towerPairStockSum : STEP_TARGETS.towerSingleStock, method2Cur: towerCh ? (towerIsPair ? (game.pairHits[towerCh] || 0) : (game.suitCombos[towerCh] || 0)) : 0, method2Target: towerIsPair ? 1 : STEP_TARGETS.towerSingleLuckCombo },
     baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: bacCh === "player" ? game.baccarat.playerUpdates : bacCh === "banker" ? game.baccarat.bankerUpdates : bacCh === "draw" ? game.ballCount : 0, method1Target: bacCh === "draw" ? STEP_TARGETS.baccaratDrawStockBall : STEP_TARGETS.baccaratStockUpdates },
@@ -2257,8 +2265,8 @@ function calcPlayerBetsSummary(pid) {
     if (l.miniWins && l.miniWins[pid]) res.miniJpPayout += l.miniWins[pid];
   }
   if (!rec) return res;
-  if (rec.balloon) { const bType = rec.balloon.type || "A", pay = Math.floor(rec.balloon.bet * (bType === "B" ? game.balloon.totalRateB : game.balloon.totalRateA) * game.bonusMult); res.balloon = { bet: rec.balloon.bet, type: bType, payout: pay }; res.totalBet += rec.balloon.bet; res.totalPayout += pay; }
-  if (rec.bingo) { const gType = rec.bingo.type || (card ? card.type : "A"), lines = card ? card.lines : 0, pay = Math.floor(rec.bingo.bet * calcBingoLineRate(lines, gType) * game.bonusMult); res.bingo = { bet: rec.bingo.bet, type: gType, payout: pay, lines }; res.totalBet += rec.bingo.bet; res.totalPayout += pay; }
+  if (rec.balloon) { const bType = rec.balloon.type || "A", rate = bType === "B" ? game.balloon.totalRateB : (myModeA.totalRate || 0), pay = Math.floor(rec.balloon.bet * rate * game.bonusMult); res.balloon = { bet: rec.balloon.bet, type: bType, payout: pay }; res.totalBet += rec.balloon.bet; res.totalPayout += pay; }
+if (rec.bingo) { const gType = rec.bingo.type || (card ? card.type : "A"), lines = card ? card.lines : 0, pay = Math.floor(rec.bingo.bet * calcBingoLineRate(lines, gType) * game.bonusMult); res.bingo = { bet: rec.bingo.bet, type: gType, payout: pay, lines }; res.totalBet += rec.bingo.bet; res.totalPayout += pay; }
   if (rec.tower) { const ch = rec.tower.choice, isPair = PAIR_IDS.includes(ch), steps = isPair ? (game.pairHits[ch] || 0) : (game.suitHits[ch] || 0), pay = Math.floor(rec.tower.bet * (isPair ? calcTowerPairRate(steps) : calcTowerSingleRate(steps)) * game.towerOddsMult * game.bonusMult); res.tower = { bet: rec.tower.bet, choice: ch, steps, payout: pay }; res.totalBet += rec.tower.bet; res.totalPayout += pay; }
   if (rec.baccarat) { const ch = rec.baccarat.choice, won = game.baccarat.winner === ch, rate = won ? (ch === "player" ? game.baccarat.playerMult : ch === "banker" ? game.baccarat.bankerMult : game.baccarat.drawMult) : 0, pay = Math.floor(rec.baccarat.bet * rate * game.bonusMult); res.baccarat = { bet: rec.baccarat.bet, choice: ch, payout: pay, won }; res.totalBet += rec.baccarat.bet; res.totalPayout += pay; }
   if (game.lastReturnMult > 0 && res.totalBet > 0) res.returnBonus = Math.floor(res.totalBet * game.lastReturnMult * game.bonusMult);
