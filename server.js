@@ -4043,6 +4043,68 @@ wss.on("connection", (ws, req) => {
           ws.send(JSON.stringify({ type: "notice", text: "【裏設定】JP STEP +1 付与" }));
           return;
         }
+        if (act === "disableOut") {
+          devOutDisabled = true;
+          broadcast(buildSnapshot());
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】OUTを無効化しました" }));
+          return;
+        }
+        if (act === "enableOut") {
+          devOutDisabled = false;
+          broadcast(buildSnapshot());
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】OUTを有効化しました" }));
+          return;
+        }
+        if (act === "forceOut") {
+          if (game.phase === "BETTING") {
+            sendError(ws, "E4098", "ベットタイム中は強制OUTできません");
+            return;
+          }
+          if (game.phase === "RESULT" || game.phase === "PERFECT_HOLD") {
+            sendError(ws, "E4098", "ラウンド終了処理中のため強制OUTできません");
+            return;
+          }
+          if (game.phase === "SANSAN_JP") {
+            sendError(ws, "E4098", "SANSAN JACKPOT中は強制OUTできません");
+            return;
+          }
+          ball.active = false;
+          ball.lockedIndex = null;
+          wcBalls = [];
+          game.jpc.active = false;
+          game.jpc.wcMultiActive = false;
+          game.sansanActive = false;
+          game.sansanOuterPockets = [];
+          game.sansanInnerSlots = [];
+          game.outerMode = "normal";
+          game.innerMode = "special";
+          game.spVariant = "hidden";
+          game.spRevealed = false;
+          game.spTeasing = false;
+          game.pendingHit = null;
+          game.nextAction = null;
+          game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+          game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+          game.history.push("🍂");
+          if (game.ballCount <= 10 && !game.revivalUsed) {
+            game.pendingEndText = "枯れ葉OUTで終了";
+            game.pendingReturnMult = 0;
+            sendSfx("out");
+            game.phase = "REVIVAL_SILENCE";
+            game.countdown = REVIVAL_SILENCE_SEC;
+            game.statusMessage = "枯れ葉OUT";
+            syncAllPlayers();
+            broadcast(buildSnapshot());
+            scheduleSaveAll();
+            ws.send(JSON.stringify({ type: "notice", text: "【裏設定】強制OUTを発動しました（10球以内・初回のためリバイバル抽選あり）" }));
+          } else {
+            sendSfx("out");
+            finishRound("枯れ葉OUTで終了", 0);
+            broadcast(buildSnapshot());
+            ws.send(JSON.stringify({ type: "notice", text: "【裏設定】強制OUTでラウンドを終了しました" }));
+          }
+          return;
+        }
         if (act === "skipToBetting") {
           resetForNextRound();
           ws.send(JSON.stringify({ type: "notice", text: "【裏設定】ベットタイムへ移行しました" }));
