@@ -1717,7 +1717,7 @@ setInterval(() => {
 }, RECOVERY_INTERVAL_MS);
 
 const getServerActualPo = () => (11520 + serverStats.recentOut) / (12000 + serverStats.recentIn);
-const getDynamicRevivalTriggerRate = () => Math.min(0.32, Math.max(0.05, 0.18 + (0.96 - getServerActualPo()) * 1.5));
+const getDynamicRevivalTriggerRate = () => Math.min(0.42, Math.max(0.02, 0.14 + (0.96 - getServerActualPo()) * 3.0));
 function rollDynamicSpVariant() {
   const b = serverStats.ballsSinceLastJpc;
   if (b >= 180) return "jpc";
