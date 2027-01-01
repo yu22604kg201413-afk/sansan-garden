@@ -4746,15 +4746,15 @@
       balloon: { method1: "ステージ7到達で +1", method2: "JPバルーン破壊で +1" },
       bingo: { method1: "FREE含み19(A)/22(B)マス開放で +1", method2: "STAR2個両方開放＆1(A)/2(B)LINE以上で +1" },
       tower: { method1: "1色:8段到達 / ペア:2色合計13段で +1", method2: "1色:外周単色3連続 / ペア:直撃1段で +1" },
-      baccarat: { method1: "A:累計45枚粉砕 / B:大崩壊1回で +1", method2: "A:1球10枚連鎖or全消し / B:残42枚以上大崩壊or2回達成で +1" },
+      baccarat: { method1: "A:累計110枚粉砕 / B:大崩壊2回で +1", method2: "A:1球18枚連鎖or全消し / B:残48枚以上大崩壊or3回達成で +1" },
     };
     const DEFAULT_STEP_TARGETS = {
       balloonStockStage: 7, bingoStockCellsA: 19, bingoStockCellsB: 22, bingoLuckLinesA: 1, bingoLuckLinesB: 2,
-      towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, shatterStockA: 45, shatterStockB: 1, shatterChainA: 10, shatterGrandRemB: 42,
+      towerSingleStock: 8, towerSingleLuckCombo: 3, towerPairStockSum: 13, shatterStockA: 110, shatterStockB: 2, shatterChainA: 18, shatterGrandRemB: 48,
     };
-    const calcTowerSingleRate = (s) => { const t = [0,0.05,0.15,0.30,0.55,0.80,1.10,1.45,1.85,2.35,2.90]; return s < t.length ? t[s] : Math.round((2.90 + (s - 10) * 0.60) * 100) / 100; };
-    const calcTowerPairRate = (s) => { const t = [0,2.5,9.0,25.0,58.0]; return s < t.length ? t[s] : Math.round((58.0 + (s - 4) * 38.0) * 100) / 100; };
-    const BINGO_RATE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
+    const calcTowerSingleRate = (s) => { const t = [0,0.02,0.06,0.14,0.25,0.40,0.58,0.80,1.05,1.35,1.70]; return s < t.length ? t[s] : Math.round((1.70 + (s - 10) * 0.35) * 100) / 100; };
+    const calcTowerPairRate = (s) => { const t = [0,1.2,4.5,12.0,28.0]; return s < t.length ? t[s] : Math.round((28.0 + (s - 4) * 18.0) * 100) / 100; };
+      const BINGO_RATE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
     const BINGO_RATE_B = [0,0.5,0.8,1.2,1.8,2.5,3.5,5.0,7.0,10.0,14.0,20.0,30.0];
     const calcBingoLineRate = (l, type = "A") => (type === "B" ? BINGO_RATE_B : BINGO_RATE_A)[Math.max(0, Math.min(12, l))];
 
