@@ -2460,7 +2460,7 @@ function finalizeSansanJpWinner(nowMs) {
 function stepSansanJp() {
   const sj = game.sansanJp, nowMs = Date.now(), elapsedSec = Math.max(0, (nowMs - sj.startedAt) / 1000 - 1.2);
   if (sj.subPhase === "INTRO") { if (elapsedSec >= SANSAN_JP_TIMELINE[0].start) prepareSansanJpSpin(); return; }
-  if (sj.subPhase === "WINNER_DELAY") { if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
+  if (sj.subPhase === "WINNER_DELAY") { game.statusMessage = "SANSAN JACKPOT 集計中"; if (nowMs >= sj.winnerReadyAt) finalizeSansanJpWinner(nowMs); return; }
   if (sj.subPhase === "WINNER") {
     if (nowMs >= sj.winnerEndAt) {
       const prev = sj.prevState;
