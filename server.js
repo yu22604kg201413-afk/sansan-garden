@@ -3225,7 +3225,7 @@ function spawnWcBurstBall() {
   wcBalls.push(nb);
   game.jpc.wcLaunchedCount = (game.jpc.wcLaunchedCount || 0) + 1;
   game.jpc.wcBurstTimer = WC_BURST_INTERVAL_SEC;
-  game.statusMessage = `🌟 WONDERFUL CHALLENGE 連続発射！（${game.jpc.wcLaunchedCount}/${WC_BURST_COUNT}球発射・5秒ごと投入）`;
+ game.statusMessage = "WONDERFUL CHALLENGE 連続発射中";
   sendSfx("launch");
   scheduleSaveAll();
 }
