@@ -2593,7 +2593,27 @@ function resolveOuterHit(idx) {
 }
 function resolveInnerHit(idx) {
   const res = getCurrentInnerPockets()[idx];
-  if (game.innerMode === "sansan_continue") { if (res.kind === "keep") { game.sansanInnerSlots[idx] = "end"; game.history.push("🌻継続"); sendSfx("special"); game.outerMode = "sansan"; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.kind === "end") { game.history.push("🔚終了"); sendSfx("out"); finishRound("🌻 SANSAN TIME 終了ポケットに入賞！", 0); } else { game.sansanInnerSlots = game.sansanInnerSlots.map((k) => (k === "end" ? "keep" : k)); serverStats.ballsSinceLastJpc = 0; game.history.push("🌟JPC"); sendSfx("special"); sendBanner("JACKPOT CHANCE", "終了枠全復活＆JPC突入！", "jpc", 3800); scheduleSaveAll(); startJpcPrep(); } return; }
+  if (game.innerMode === "sansan_continue") {
+    if (res && res.kind === "reset") {
+      const restored = resetSansanOutPockets();
+      game.history.push("🔄復活");
+      sendSfx("special");
+      sendBanner("2色スート復活！", restored > 0 ? `OUT ${restored}枠が2色スートにリセット！` : "全18枠2色スートで継続！", "sansan", 2800);
+      game.statusMessage = restored > 0 ? `🔄 2色スート復活！OUT ${restored}枠をリセットして継続！` : "🔄 2色スート復活！（全18枠2色スートのまま継続！）";
+    } else if (res && res.kind === "mult") {
+      game.bonusMult = round2(game.bonusMult + (res.multAdd || 0));
+      game.history.push(`✨${res.emoji}`);
+      sendSfx("special");
+      game.statusMessage = `🌻 SANSAN内周：${res.label}（OUTはそのまま継続！）`;
+      syncAllPlayers();
+    }
+    game.outerMode = "sansan";
+    game.nextAction = "outer";
+    game.phase = "ZOOM_OUT_DELAY";
+    game.countdown = ZOOM_OUT_SEC;
+    scheduleSaveAll();
+    return;
+  }
   if (game.innerMode === "jpc") {
     if (res && res.isJpUp) {
       game.jpc.jpMult = Math.max(1, Math.floor(Number(game.jpc.jpMult) || 1)) + 1;
