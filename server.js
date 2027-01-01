@@ -2559,7 +2559,7 @@ const game = {
   bingoCards: new Map(),
   isPerfectRound: false,
   shatter: null,
-  jpc: { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 },
+  jpc: { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcRound: 1, wcBurstTarget: WC_BURST_COUNT, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 },
   sansanJp: { active: false, subPhase: "INTRO", startedAt: 0, winnerReadyAt: 0, winnerEndAt: 0, spinCount: 0, paidReels: [false,false,false,false,false], payoutReelIdx: -1, stoppedCount: 0, poolAtStart: SANSAN_JP_START, predeterminedWinnerId: null, winnerId: null, winnerName: "", winnerStation: null, winnerPrize: 0, pendingSpinDrops: null, playersState: {} },
   history: [], bets: new Map(), roundStepTrack: new Map(), roundMiniTotalBets: new Map(), roundJpcLogs: [],
   lastReturnMult: 0, lastResults: [], pendingHit: null, nextAction: null, pendingEndText: "", pendingReturnMult: 0,
