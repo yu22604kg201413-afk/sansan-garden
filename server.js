@@ -1909,13 +1909,13 @@ function rollDynamicSpVariant(poLevel = rollPoLevelFor("special")) {
 const shuffleArray = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const randomSuit = () => SUITS[Math.floor(Math.random() * 4)];
 const SANSAN_INNER_POCKETS = [
-  { id: "ss_in_r0",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
-  { id: "ss_in_100", kind: "mult",  multAdd: 1.0, emoji: "+100%",  label: "配当 +100% 大UP！！", color: "#f1c40f" },
-  { id: "ss_in_r1",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
-  { id: "ss_in_50",  kind: "mult",  multAdd: 0.5, emoji: "+50%",   label: "配当 +50% UP！", color: "#e67e22" },
-  { id: "ss_in_r2",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
-  { id: "ss_in_10",  kind: "mult",  multAdd: 0.1, emoji: "+10%",   label: "配当 +10% UP！", color: "#3498db" },
-  { id: "ss_in_r3",  kind: "reset", multAdd: 0,   emoji: "🔄復活", label: "2色スート復活！", color: "#2ecc71" },
+  { id: "ss_in_r0",  kind: "reset", multAdd: 0,   emoji: "復活",  label: "2色スート復活！", color: "#10b981" },
+  { id: "ss_in_100", kind: "mult",  multAdd: 1.0, emoji: "+100%", label: "配当 +100% 大UP！", color: "#f1c40f" },
+  { id: "ss_in_r1",  kind: "reset", multAdd: 0,   emoji: "復活",  label: "2色スート復活！", color: "#10b981" },
+  { id: "ss_in_50",  kind: "mult",  multAdd: 0.5, emoji: "+50%",  label: "配当 +50% UP！", color: "#e67e22" },
+  { id: "ss_in_r2",  kind: "reset", multAdd: 0,   emoji: "復活",  label: "2色スート復活！", color: "#10b981" },
+  { id: "ss_in_10",  kind: "mult",  multAdd: 0.1, emoji: "+10%",  label: "配当 +10% UP！", color: "#3498db" },
+  { id: "ss_in_r3",  kind: "reset", multAdd: 0,   emoji: "復活",  label: "2色スート復活！", color: "#10b981" },
 ];
 
 function createSansanOuterPockets() {
