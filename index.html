@@ -6945,7 +6945,7 @@
         ensureAudio();
         const gKey = el.dataset.game, payload = { type: "addBet", game: gKey, addAmount: parseInt(el.dataset.amt, 10) };
         if (gKey === "tower") payload.choice = selectedTowerChoice;
-        if (gKey === "baccarat") payload.choice = selectedBaccaratChoice;
+        if (gKey === "baccarat") payload.variant = me.shatterType || "A";
         if (gKey === "bingo") payload.variant = (myBingoCard && myBingoCard.type) || me.bingoType || "A";
         if (gKey === "balloon") payload.variant = me.balloonType || "A";
         ws.send(JSON.stringify(payload));
