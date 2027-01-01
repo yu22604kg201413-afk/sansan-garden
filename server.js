@@ -2884,6 +2884,16 @@ function resolveOuterHit(idx) {
       return;
     }
     if (key === "out") {
+      if (devOutDisabled) {
+        game.history.push("🛡️");
+        sendSfx("guard");
+        game.statusMessage = "OUT無効中（SANSAN TIME継続）";
+        game.nextAction = "outer";
+        game.phase = "LAUNCH_PAUSE";
+        game.countdown = LAUNCH_PAUSE_SEC;
+        scheduleSaveAll();
+        return;
+      }
       game.sansanActive = false;
       game.sansanOuterPockets = [];
       game.sansanInnerSlots = [];
