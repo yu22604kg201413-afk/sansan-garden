@@ -1475,8 +1475,11 @@ function serializeActiveRound() {
       activeScene: activeBgmScene,
       elapsedEntries: Array.from(sceneElapsedMsMap.entries()),
     },
+    poLevel: clampPoLevel(game.poLevel),
     bets: betsObj,
     bingoCards: cardsObj,
+    bingoFreeCounts: freeCountsObj,
+    balloonACards: balloonAObj,
     roundStepTrack: stepTrackObj,
     roundMiniTotalBets: miniTotalObj,
   };
