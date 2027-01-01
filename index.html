@@ -5517,6 +5517,33 @@
         playSfx("special");
         showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
         lastPaneHtml = ""; updateGamePane();
+      } else if (msg.type === "shatterFx") {
+        if (msg.mode === getCurrentShatterType()) {
+          const evScale = (volCfg.se_event ?? 100) / 100;
+          const evs = Array.isArray(msg.events) ? msg.events : [];
+          const crk = Array.isArray(msg.cracked) ? msg.cracked : [];
+          if (msg.allShatter || msg.grandShatter) {
+            playGrandShatterSound(evScale);
+          } else if (evs.length > 0) {
+            const waves = Array.from(new Set(evs.map((e) => Number(e.wave) || 0))).sort((a, b) => a - b);
+            waves.forEach((w) => setTimeout(() => playGlassShatterSound(w, evScale), w * 140));
+          } else if (crk.length > 0) {
+            playGlassCrackSound(evScale);
+          }
+          shatterFxState = {
+            seq: msg.seq || Date.now(),
+            mode: msg.mode,
+            events: evs,
+            cracked: new Set(crk),
+            allShatter: Boolean(msg.allShatter),
+            grandShatter: Boolean(msg.grandShatter),
+            grandRemCount: Number(msg.grandRemCount) || 0,
+            chainCount: Number(msg.chainCount) || evs.length,
+          };
+          clearTimeout(shatterFxTimer);
+          shatterFxTimer = setTimeout(() => { shatterFxState = null; lastPaneHtml = ""; updateGamePane(); }, 1350);
+          lastPaneHtml = ""; updateGamePane();
+        }
       } else if (msg.type === "towerOddsUp") {
         showTowerOddsToast(msg.suits, msg.maxStreak); lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "jpGain") {
