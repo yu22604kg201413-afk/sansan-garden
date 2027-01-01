@@ -1573,8 +1573,7 @@ function restoreActiveRound(saved) {
   game.bingoCalledA = Array.isArray(saved.bingoCalledA) ? saved.bingoCalledA.slice() : [];
   game.bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [];
   game.bingoQueueB = Array.isArray(saved.bingoQueueB) ? saved.bingoQueueB.slice() : [];
-  if (saved.baccarat) game.baccarat = { ...game.baccarat, ...saved.baccarat };
-  updateBaccaratWinner();
+  game.shatter = (saved.shatter && saved.shatter.modeA && saved.shatter.modeB) ? saved.shatter : createInitialShatterState();
   game.history = Array.isArray(saved.history) ? saved.history.slice(-60) : [];
   game.roundJpcLogs = Array.isArray(saved.roundJpcLogs) ? saved.roundJpcLogs.slice() : [];
 
