@@ -6453,9 +6453,11 @@
         const ov = getCurrentSjpOffsetSec();
         offEl.textContent = `${ov >= 0 ? "+" : ""}${ov.toFixed(2)}秒`;
       }
-      updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
-      if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
-    }
+      const outStEl = document.getElementById("devOutStatusText");
+      if (outStEl) {
+        outStEl.textContent = st.devOutDisabled ? "無効中（ガード）" : "有効";
+        outStEl.style.color = st.devOutDisabled ? "#58f0b8" : "#ffe07d";
+      }
 
       // イベント
     document.getElementById("gameTabs").addEventListener("click", (e) => {
