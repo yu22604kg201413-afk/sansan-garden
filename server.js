@@ -2343,7 +2343,7 @@ function prepareSansanJpSpin() {
 }
 function applySansanJpReelStopMedal(reelIdx) {
   const sj = game.sansanJp; let anyPaid = false;
-  for (const ps of Object.values(sj.playersState)) { const reserved = sj.pendingSpinDrops && sj.pendingSpinDrops[ps.id] ? sj.pendingSpinDrops[ps.id][reelIdx] : 0; if (ps.locked[reelIdx] && reserved > 0) { ps.medalDrops[reelIdx] = reserved; ps.totalMedals += reserved; const pl = players.get(ps.id); if (pl) { pl.medals += reserved; const pst = ensurePlayerStats(pl); pst.totalWin += reserved; pst.sansanJpTotalWin += reserved; pst.lastActiveAt = Date.now(); } anyPaid = true; } }
+  for (const ps of Object.values(sj.playersState)) { const reserved = sj.pendingSpinDrops && sj.pendingSpinDrops[ps.id] ? sj.pendingSpinDrops[ps.id][reelIdx] : 0; if (ps.locked[reelIdx] && reserved > 0) { ps.medalDrops[reelIdx] = reserved; ps.totalMedals += reserved; recordPoStat(0, reserved); const pl = players.get(ps.id); if (pl) { pl.medals += reserved; const pst = ensurePlayerStats(pl); pst.totalWin += reserved; pst.sansanJpTotalWin += reserved; pst.lastActiveAt = Date.now(); } anyPaid = true; } }
   if (anyPaid) { sj.payoutReelIdx = reelIdx; sendSfx("hit"); syncAllPlayers(); scheduleSaveAll(); }
 }
 function finalizeSansanJpWinner(nowMs) {
