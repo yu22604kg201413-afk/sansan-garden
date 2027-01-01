@@ -6228,6 +6228,14 @@
 
           if (Array.isArray(p.suits) && p.suits.length === 2) {
             drawSplitCircle2D(px, py, pR, SUIT_COLOR[p.suits[0]] || "#f39c12", SUIT_COLOR[p.suits[1]] || "#3498db");
+          } else if (p.kind === "reset") {
+            const gShift = (now * 0.003 + i) % (Math.PI * 2);
+            const rg = ctx.createLinearGradient(px + Math.cos(gShift) * pR, py + Math.sin(gShift) * pR, px - Math.cos(gShift) * pR, py - Math.sin(gShift) * pR);
+            rg.addColorStop(0, "#34d399");
+            rg.addColorStop(0.5, "#06b6d4");
+            rg.addColorStop(1, "#a7f3d0");
+            ctx.beginPath(); ctx.arc(px, py, pR, 0, Math.PI * 2);
+            ctx.fillStyle = rg; ctx.fill();
           } else {
             ctx.beginPath(); ctx.arc(px, py, pR, 0, Math.PI * 2);
             ctx.fillStyle = isTease ? (pulse > 0.5 ? "#ffe066" : "#d97706") : (p.color || "#475569");
