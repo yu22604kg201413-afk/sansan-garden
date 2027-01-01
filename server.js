@@ -2022,15 +2022,11 @@ function applyBalloonAHitSlot(modeA, targetSl, popColsOut, clearEventsOut) {
   }
   return true;
 }
-function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut) {
+function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut, poLevel = game.poLevel) {
   const alive = modeA.slots.filter((s) => !s.popped && s.hp > 0);
-  const r = Math.random();
-  let kind = "miss";
-  if (r < 0.56) kind = "miss";                                // ハズレ 56%（最高）
-  else if (r < 0.76) kind = alive.length > 0 ? "hit" : "miss";      // ○○1個HIT！ 20%
-  else if (r < 0.92) kind = alive.length > 0 ? "odds_up" : "miss";  // ODDS UP 16%
-  else if (r < 0.97) kind = "chance_time";                    // チャンスタイム+3回 5%
-  else kind = "jp_step";                                      // JP STEP GET! 3%
+  const slotKinds = ["miss", "hit", "odds_up", "chance_time", "jp_step"];
+  let kind = slotKinds[pickWeightedIndex(BALLOON_A_SLOT_WEIGHTS[clampPoLevel(poLevel) - 1])] || "miss";
+  if ((kind === "hit" || kind === "odds_up") && alive.length === 0) kind = "miss";
 
   let result;
   if (kind === "hit") {
@@ -2057,12 +2053,19 @@ function spinBalloonASansanSlot(modeA, popColsOut, clearEventsOut) {
   modeA.lastSlot = { seq: modeA.slotSeq, ...result };
   return modeA.lastSlot;
 }
-function createBingoCard(type = "A") {
-  const freeSet = new Set([12]); // タイプA・Bともに中央1個固定
+function createBingoCard(type = "A", freeCount = null) {
+  const fc = Math.max(0, Math.min(9, freeCount === null || freeCount === undefined ? rollBingoFreeCount(game.poLevel) : Math.floor(Number(freeCount) || 0)));
+  const freeSet = new Set();
+  if (fc >= 1) {
+    freeSet.add(12); // 1個以上のときは中央を優先FREEにし、残りをランダム配置
+    const others = [];
+    for (let i = 0; i < 25; i++) if (i !== 12) others.push(i);
+    for (const idx of shuffleArray(others).slice(0, fc - 1)) freeSet.add(idx);
+  }
   const nonFree = [];
   for (let i = 0; i < 25; i++) if (!freeSet.has(i)) nonFree.push(i);
   const nums = shuffleArray(Array.from({ length: BINGO_MAX_NUM }, (_, i) => i + 1)).slice(0, nonFree.length);
-  const stars = new Set(shuffleArray(nonFree).slice(0, 2));
+  const stars = new Set(shuffleArray(nonFree).slice(0, Math.min(2, nonFree.length)));
   const cells = [];
   let nIdx = 0;
   for (let i = 0; i < 25; i++) {
@@ -2073,7 +2076,7 @@ function createBingoCard(type = "A") {
     }
   }
   const winLines = getWinningBingoLines(cells);
-  return { type, cells, lines: winLines.length, winningLines: winLines };
+  return { type, freeCount: fc, cells, lines: winLines.length, winningLines: winLines };
 }
 function getWinningBingoLines(cells) { const r = []; BINGO_LINES.forEach((ln, idx) => { if (ln.every((cIdx) => cells[cIdx].opened)) r.push(idx); }); return r; }
 function rollJpStepIncrease(betAmount, bonusMult = 1.0) {
