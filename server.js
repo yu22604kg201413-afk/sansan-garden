@@ -3975,6 +3975,31 @@ wss.on("connection", (ws, req) => {
           ws.send(JSON.stringify({ type: "notice", text: "【裏設定】WONDERFUL CHALLENGE に強制突入しました" }));
           return;
         }
+        if (act === "forceSansanTime") {
+          if (game.phase === "BETTING") lockBetsForRoundStart();
+          game.jpc.active = false;
+          game.jpc.wcMultiActive = false;
+          wcBalls = [];
+          game.sansanJp.active = false;
+          ball.active = false;
+          ball.lockedIndex = null;
+          game.pendingHit = null;
+          enterSansanTime("開発用設定より強制突入");
+          game.nextAction = "outer";
+          game.phase = "OUTER_DELAY";
+          game.countdown = 3.2;
+          syncAllPlayers();
+          broadcast(buildSnapshot());
+          ws.send(JSON.stringify({ type: "notice", text: "【裏設定】SANSAN TIME に強制突入しました" }));
+          return;
+        }
+        if (act === "adjustSjpOffset") {
+          const delta = Number(msg.delta) || 0;
+          sansanJpAudioOffset = Math.max(-5.0, Math.min(10.0, round2(sansanJpAudioOffset + delta)));
+          broadcast(buildSnapshot());
+          ws.send(JSON.stringify({ type: "notice", text: `【裏設定】SJP開始オフセット：${sansanJpAudioOffset >= 0 ? "+" : ""}${sansanJpAudioOffset.toFixed(2)}秒` }));
+          return;
+        }
         if (act === "addMedals") {
           const add = Math.max(0, Math.min(10000000, Math.floor(Number(msg.amount) || 10000)));
           player.medals += add;
