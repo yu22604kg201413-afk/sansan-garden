@@ -3206,6 +3206,82 @@
         padding: 6px 12px;
       }
     }
+  /* ===== 統一エラーコード通知バー＆切断コード表示 ===== */
+    .error-stack {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10120;
+      width: min(520px, calc(100vw - 16px));
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .error-toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(64, 14, 18, 0.97), rgba(40, 10, 14, 0.97));
+      border: 2px solid #ff6b6b;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 16px rgba(255, 94, 87, 0.38);
+      color: #fff1f2;
+      animation: cardStaggerIn 0.22s ease;
+    }
+    .error-code-badge {
+      flex: 0 0 auto;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #ff5e57;
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+    }
+    .error-toast-body {
+      flex: 1 1 auto;
+      min-width: 0;
+      line-height: 1.38;
+    }
+    .error-msg-text {
+      font-size: 0.84rem;
+      font-weight: 800;
+      word-break: break-word;
+    }
+    .error-detail-text {
+      margin-top: 2px;
+      font-size: 0.7rem;
+      color: #fecaca;
+      font-weight: 700;
+      word-break: break-all;
+    }
+    .error-close-btn {
+      flex: 0 0 auto;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-size: 0.76rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .server-down-code {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: rgba(255, 94, 87, 0.2);
+      border: 1.5px solid #ff6b6b;
+      color: #fecaca;
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
   </style>
 
 </head>
