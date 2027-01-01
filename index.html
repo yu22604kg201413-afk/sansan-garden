@@ -6182,16 +6182,16 @@
           } else {
             let fill = "#26383c", txt = "", txtColor = "#fff", font = "bold 12px sans-serif";
             if (SUIT_COLOR[key]) {
-              fill = SUIT_COLOR[key]; txt = WHEEL2D_SUIT_GLYPH[key] || ""; font = "bold 14px sans-serif";
+              fill = SUIT_COLOR[key]; txt = "";
             } else if (key === "special") {
               fill = "#9b59b6"; txt = "SP"; txtColor = "#fff3b0"; font = "bold 11px sans-serif";
             } else if (key === "out") {
               const guarded = st.outerMode === "normal" && !st.outActive;
               fill = guarded ? "#1f4d3a" : "#2c1618";
-              txt = guarded ? "🛡" : "OUT";
+              txt = guarded ? "GUARD" : "OUT";
               txtColor = guarded ? "#82e0aa" : "#ff8e88";
-              font = guarded ? "bold 13px sans-serif" : "bold 9.5px sans-serif";
-            } else if (key === "rev_ok") {
+              font = guarded ? "bold 7.5px sans-serif" : "bold 9.5px sans-serif";
+            }else if (key === "rev_ok") {
               fill = "#e67e22"; txt = "復活"; font = "bold 10px sans-serif";
             } else if (key === "rev_ng") {
               fill = "#3b444b"; txt = "戻"; txtColor = "#cbd5e1"; font = "bold 10px sans-serif";
