@@ -4860,12 +4860,54 @@
         playCrystalTone(1046.5, 0.45, 0.18 * scale, 0.04, false);
       } catch (e) {}
     }
+    function playGlassCrackSound(scale = 1) {
+      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      try {
+        const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
+        const len = Math.floor(audioCtx.sampleRate * 0.075), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const hp = audioCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.setValueAtTime(2400, now);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.36 * scale, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        src.connect(hp); hp.connect(g); g.connect(target); src.start(now);
+        playCrystalTone(1960 + Math.random() * 420, 0.14, 0.14 * scale, 0, false);
+      } catch (e) {}
+    }
+    function playGlassShatterSound(wave = 0, scale = 1) {
+      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      try {
+        const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
+        const len = Math.floor(audioCtx.sampleRate * 0.22), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.0);
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.setValueAtTime(1.6, now); bp.frequency.setValueAtTime(3600 + wave * 360, now);
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.46 * scale, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        src.connect(bp); bp.connect(g); g.connect(target); src.start(now);
+        const pitchBase = 1174.66 * Math.pow(1.12246, Math.min(7, wave));
+        playCrystalTone(pitchBase, 0.34, 0.22 * scale, 0, false);
+        playCrystalTone(pitchBase * 1.498, 0.42, 0.18 * scale, 0.04, false);
+      } catch (e) {}
+    }
+    function playGrandShatterSound(scale = 1) {
+      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      try {
+        const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
+        const sub = audioCtx.createOscillator(), subG = audioCtx.createGain();
+        sub.type = "sine"; sub.frequency.setValueAtTime(150, now); sub.frequency.exponentialRampToValueAtTime(36, now + 0.62);
+        subG.gain.setValueAtTime(0.55 * scale, now); subG.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+        sub.connect(subG); subG.connect(target); sub.start(now); sub.stop(now + 0.68);
+        [0, 1, 2, 3].forEach((w) => setTimeout(() => playGlassShatterSound(w + 2, scale), w * 95));
+      } catch (e) {}
+    }
     function playSfx(name) {
       if (!soundOn || !audioCtx || audioCtx.state !== "running") return;
       const rimScale = (volCfg.se_rim ?? 100) / 100, mechScale = (volCfg.se_mech ?? 100) / 100, evScale = (volCfg.se_event ?? 100) / 100, outScale = (volCfg.se_out ?? 100) / 100;
       if (name === "rim") playLuxuryRimClick(rimScale);
       else if (name === "launch") playRichLaunchSound(mechScale);
       else if (name === "balloon_pop") playBalloonPopSound(evScale);
+      else if (name === "glass_crack") playGlassCrackSound(evScale);
+      else if (name === "glass_shatter") playGlassShatterSound(0, evScale);
+      else if (name === "glass_grand") playGrandShatterSound(evScale);
       else if (name === "pocket_lock") { playCrystalTone(523.25, 0.52, 0.28 * evScale, 0, true); playCrystalTone(1046.5, 0.72, 0.26 * evScale, 0.07); }
       else if (name === "collect") { playCrystalTone(261.6, 0.45, 0.28 * mechScale, 0, true); playCrystalTone(392.0, 0.55, 0.24 * mechScale, 0.08, true); }
       else if (name === "hit") [523.25,659.25,783.99,1046.5,1318.5].forEach((n, i) => playCrystalTone(n, 0.95, 0.28 * evScale, i * 0.07));
