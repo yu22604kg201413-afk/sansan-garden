@@ -3062,7 +3062,7 @@ function buildSnapshot() {
     if (!pl) continue;
     const sum = calcPlayerBetsSummary(pl.id);
     const rec = game.bets.get(pl.id);
-    const gamesText = rec ? ((rec.balloon ? "🎈" : "") + (rec.bingo ? "🔢" : "") + (rec.tower ? "🗼" : "") + (rec.baccarat ? "🪟" : "")) : "";
+    const gamesText = rec ? [rec.balloon && "BL", rec.bingo && "BG", rec.tower && "TW", rec.baccarat && "SH"].filter(Boolean).join("/") : "";
     onlinePlayersMap.set(pl.id, {
       id: pl.id, name: pl.name, stationNo: pl.stationNo || 1,
       totalBet: sum.totalBet, gamesText,
