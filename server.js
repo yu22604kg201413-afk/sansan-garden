@@ -1387,6 +1387,8 @@ function serializeActiveRound() {
   syncServerBgmScene(getBgmScene(), Date.now());
   const betsObj = {}; for (const [pid, rec] of game.bets.entries()) betsObj[pid] = rec;
   const cardsObj = {}; for (const [pid, card] of game.bingoCards.entries()) cardsObj[pid] = card;
+  const freeCountsObj = {}; for (const [pid, fc] of game.bingoFreeCounts.entries()) freeCountsObj[pid] = fc;
+  const balloonAObj = {}; for (const [pid, ba] of game.balloonACards.entries()) balloonAObj[pid] = ba;
   const stepTrackObj = {}; for (const [pid, tr] of game.roundStepTrack.entries()) stepTrackObj[pid] = tr;
   const miniTotalObj = {}; for (const [pid, amt] of game.roundMiniTotalBets.entries()) miniTotalObj[pid] = amt;
   const miniBetsObj = {}; for (const [pid, mb] of game.jpc.miniBets.entries()) miniBetsObj[pid] = mb;
