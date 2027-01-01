@@ -2379,7 +2379,7 @@ function launchOuterBall(mode = "normal") {
       ? "🔥 WONDERFUL CHALLENGE ラスト1球！（3球入賞扱い・進出確定の大チャンス！）"
       : `🌟 WONDERFUL CHALLENGE 抽選中…（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
   }
-  ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null; ball.stickDuration = pickBallStickDuration();
+  ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null; ball.stickScale = 1.0; ball.stickDuration = pickBallStickDuration();
   const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.7 ? -1 : 1, speed = 11.4 + Math.random() * 2.6;
   ball.x = CX + Math.cos(a0) * 211; ball.y = CY + Math.sin(a0) * 211;
   ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.15 + Math.random() * 0.25); ball.vy = Math.cos(a0) * speed * dir - Math.sin(a0) * (0.15 + Math.random() * 0.25);
