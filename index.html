@@ -5580,30 +5580,52 @@
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "shatterFx") {
         if (msg.mode === getCurrentShatterType()) {
+          const steps = Array.isArray(msg.steps) ? msg.steps : [];
+          if (!steps.length) return;
           const evScale = (volCfg.se_event ?? 100) / 100;
-          const evs = Array.isArray(msg.events) ? msg.events : [];
-          const crk = Array.isArray(msg.cracked) ? msg.cracked : [];
-          if (msg.allShatter || msg.grandShatter) {
-            playGrandShatterSound(evScale);
-          } else if (evs.length > 0) {
-            const waves = Array.from(new Set(evs.map((e) => Number(e.wave) || 0))).sort((a, b) => a - b);
-            waves.forEach((w) => setTimeout(() => playGlassShatterSound(w, evScale), w * 140));
-          } else if (crk.length > 0) {
-            playGlassCrackSound(evScale);
-          }
-          shatterFxState = {
-            seq: msg.seq || Date.now(),
-            mode: msg.mode,
-            events: evs,
-            cracked: new Set(crk),
-            allShatter: Boolean(msg.allShatter),
-            grandShatter: Boolean(msg.grandShatter),
-            grandRemCount: Number(msg.grandRemCount) || 0,
-            chainCount: Number(msg.chainCount) || evs.length,
-          };
           clearTimeout(shatterFxTimer);
-          shatterFxTimer = setTimeout(() => { shatterFxState = null; lastPaneHtml = ""; updateGamePane(); }, 1350);
-          lastPaneHtml = ""; updateGamePane();
+          let stepIdx = 0;
+          const playNextStep = () => {
+            if (stepIdx >= steps.length) {
+              shatterFxState = null;
+              lastPaneHtml = "";
+              updateGamePane();
+              return;
+            }
+            const cur = steps[stepIdx];
+            const isLast = stepIdx === steps.length - 1;
+            const dropMap = new Map();
+            if (cur.kind === "gravity" && Array.isArray(cur.drops)) {
+              for (const d of cur.drops) dropMap.set(d.toIdx, d.dist || 1);
+            }
+            if (cur.kind === "grand") playGrandShatterSound(evScale);
+            else if (cur.kind === "break" || cur.kind === "nohit") {
+              if (Array.isArray(cur.broken) && cur.broken.length > 0) playGlassShatterSound(cur.wave || 0, evScale);
+              else playGlassCrackSound(evScale);
+            } else if (cur.kind === "crack") {
+              playGlassCrackSound(evScale);
+            } else if (cur.kind === "gravity") {
+              playSfx("collect");
+            }
+            shatterFxState = {
+              seq: msg.seq || Date.now(),
+              mode: msg.mode,
+              stepIndex: stepIdx + 1,
+              stepTotal: steps.length,
+              step: cur,
+              dropMap,
+              allShatter: Boolean(msg.allShatter),
+              grandShatter: Boolean(msg.grandShatter),
+              grandRemCount: Number(msg.grandRemCount) || 0,
+              chainCount: Number(msg.chainCount) || 0,
+            };
+            lastPaneHtml = "";
+            updateGamePane();
+            stepIdx += 1;
+            const waitMs = cur.kind === "grand" ? 780 : cur.kind === "gravity" ? 420 : cur.kind === "reset" ? 560 : 360;
+            shatterFxTimer = setTimeout(playNextStep, isLast ? 620 : waitMs);
+          };
+          playNextStep();
         }
       } else if (msg.type === "towerOddsUp") {
         showTowerOddsToast(msg.suits, msg.maxStreak); lastPaneHtml = ""; updateGamePane();
