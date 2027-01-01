@@ -3879,7 +3879,7 @@ wss.on("connection", (ws, req) => {
         if (addPlan.balloon > 0) rec.balloon = { bet: (rec.balloon ? rec.balloon.bet : 0) + addPlan.balloon, type: (rec.balloon && rec.balloon.type) || player.balloonType || "A" };
         if (addPlan.bingo > 0) { const vt = (rec.bingo && rec.bingo.type) || player.bingoType || "A"; rec.bingo = { bet: (rec.bingo ? rec.bingo.bet : 0) + addPlan.bingo, type: vt }; getOrCreateBingoCard(player.id, vt); }
         if (addPlan.tower > 0) rec.tower = { bet: (rec.tower ? rec.tower.bet : 0) + addPlan.tower, choice: (rec.tower && rec.tower.choice) || "sun" };
-        if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, choice: (rec.baccarat && rec.baccarat.choice) || "player" };
+        if (addPlan.baccarat > 0) rec.baccarat = { bet: (rec.baccarat ? rec.baccarat.bet : 0) + addPlan.baccarat, type: (rec.baccarat && rec.baccarat.type) || player.shatterType || "A" };
         scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
         return;
       }
