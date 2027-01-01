@@ -2823,9 +2823,8 @@ function resetForNextRound() {
   game.bingoCalledA = []; game.bingoCalledB = []; game.bingoQueueB = []; initBingoNextNums(true); game.bingoCards.clear();
   for (const c of wss.clients) if (c.playerId) { getOrCreateBingoCard(c.playerId); getOrCreateBalloonA(c.playerId); }
   console.log(`🎯 新ラウンド開始（サーバー共有実測PO=${(getServerActualPo() * 100).toFixed(1)}% / 個人・項目別独立抽選）`);
-  const pC = generatePokerHand(), bC = generatePokerHand();
-  game.baccarat = { playerCards: pC, bankerCards: bC, playerHand: evaluatePokerHand(pC), bankerHand: evaluatePokerHand(bC), playerMult: 0.7, bankerMult: 0.7, drawMult: 1.1, playerUpdates: 0, bankerUpdates: 0, playerSlideSeq: 0, playerInCard: null, playerOutCard: null, bankerSlideSeq: 0, bankerInCard: null, bankerOutCard: null, winner: "draw" };
-  updateBaccaratWinner(); game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
+  game.shatter = createInitialShatterState();
+  game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
   game.history = []; game.bets.clear(); game.roundStepTrack.clear(); game.roundMiniTotalBets.clear(); game.roundJpcLogs = []; game.lastReturnMult = 0; game.lastResults = []; game.pendingHit = null; game.nextAction = null; ball.active = false; ball.lockedIndex = null; wcBalls = [];
   const onlineSet = getOnlinePlayerIdSet();
   for (const [stNo, pid] of Array.from(stationSeats.entries())) {
