@@ -5831,6 +5831,15 @@
       }
     }
 
+    function formatHistoryItemHtml(tok) {
+      const s = String(tok || "");
+      if (SUIT_COLOR[s]) return gemSvg(s);
+      if (PAIR_MAP[s]) return suitHtml(s);
+      if (s === "OUT" || s === "🍂") return `<span style="color:#ff8e88;font-weight:900;">OUT</span>`;
+      if (s === "SP" || s === "🌈") return `<span style="color:#e0aaff;font-weight:900;">SP</span>`;
+      if (s === "🌱" || s === "🛡️") return `<span style="color:#58f0b8;font-weight:900;">GUARD</span>`;
+      return `<span style="color:#ffe07d;font-weight:900;">${escapeHtml(s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "") || s)}</span>`;
+    }
     function renderInfoBanner() {
       const showHist = infoShowHistory && isNormalGameForHistory(serverState);
       const text = showHist ? (latestHistoryText || "—") : latestStatusText;
@@ -5844,7 +5853,11 @@
       if (histTag) histTag.style.display = showHist ? "inline-block" : "none";
       if (!el || !wrap) return;
       el.classList.toggle("is-history", showHist);
-      el.textContent = text || "";
+      if (showHist && latestHistoryText) {
+        el.innerHTML = latestHistoryText.split(" ").filter(Boolean).map(formatHistoryItemHtml).join(" ");
+      } else {
+        el.textContent = text || "";
+      }
       el.classList.remove("anim-in");
       void el.offsetWidth;
       if (!showHist) el.classList.add("anim-in");
