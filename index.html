@@ -6574,18 +6574,25 @@
     });
     document.getElementById("copyUserIdBtn").addEventListener("click", async () => {
       const msgEl = document.getElementById("uidMsg");
-      if (!me.userId) return;
+      if (!me.userId) {
+        showAppError("E3007", "ユーザーIDが未取得のためコピーできません");
+        return;
+      }
       try {
         await navigator.clipboard.writeText(me.userId);
         msgEl.className = "uid-msg ok"; msgEl.textContent = "ユーザーIDをコピーしました";
       } catch (e) {
-        msgEl.className = "uid-msg err"; msgEl.textContent = "コピーに失敗しました。手動で選択してください";
+        msgEl.className = "uid-msg err"; msgEl.textContent = "[E3007] コピーに失敗しました。手動で選択してください";
+        showAppError("E3007", "クリップボードへのコピーに失敗しました");
       }
     });
     document.getElementById("uidSwitchForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = document.getElementById("uidInput").value.trim();
-      if (!val) return;
+      if (!val) {
+        showAppError("E3004", "切替先のユーザーIDを入力してください（例：SS-ABCD-1234）");
+        return;
+      }
       ws.send(JSON.stringify({ type: "switchUserId", userId: val }));
     });
 
