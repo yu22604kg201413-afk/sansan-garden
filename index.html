@@ -7997,8 +7997,19 @@
           bgmPlayer.needsUnlock = true;
           return;
         }
-        console.warn(`BGM再生エラー (${playScene}):`, err);
         bgmFailedScenes.add(playScene);
+        if (BGM_OPTIONAL_SCENES.has(playScene)) {
+          if (currentBgmSlot && currentBgmSlot.scene === playScene) {
+            currentBgmSlot.audio.pause();
+            currentBgmSlot.audio.currentTime = 0;
+            currentBgmSlot = null;
+          }
+          currentBgmKey = null;
+          currentBgmEpoch = 0;
+          bgmPlayer.currentScene = "silence";
+          return;
+        }
+        console.warn(`BGM再生エラー (${playScene}):`, err);
         if (!bgmNotifiedMissing.has(playScene)) {
           bgmNotifiedMissing.add(playScene);
           showAppError("E5003", `BGM読込エラー: ${playScene}.mp3`, err && err.message ? err.message : "ファイル未配置または再生不可");
