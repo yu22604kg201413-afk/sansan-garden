@@ -6124,6 +6124,47 @@
       showNotice(wheelMode === "2d" ? "抽選機を【2D軽量モード】に切り替えました" : "抽選機を【3Dモード】に切り替えました");
     });
 
+    function syncLiteModeDom() {
+      document.body.classList.toggle("mode-lite", liteMode);
+      const sideBtn = document.getElementById("liteModeBtn");
+      if (sideBtn) {
+        sideBtn.classList.toggle("is-on", liteMode);
+        sideBtn.textContent = liteMode ? "軽減ON" : "軽減";
+        sideBtn.title = liteMode ? "軽減モード：ON（演出カット中・タップでOFF）" : "軽減モード：OFF（タップで演出カット）";
+      }
+      const optBtn = document.getElementById("liteModeOptBtn");
+      if (optBtn) {
+        optBtn.textContent = liteMode ? "⚡ 軽減モード:ON（演出カット中）" : "⚡ 軽減モード:OFF";
+      }
+      if (liteMode) {
+        setConfetti(false);
+        clearTimeout(shatterFxTimer);
+        shatterFxState = null;
+        activePopCols.clear();
+        activePopColsA.clear();
+        newlyOpenedBingoCells.clear();
+        showLvUpAnim = false; lvBoostActive = false; showClearAAnim = false;
+        const cb = document.getElementById("cinemaBanner");
+        if (cb) cb.classList.remove("show");
+        for (const k of Object.keys(rollTarget)) {
+          rollCur[k] = rollTarget[k];
+          rollFloat[k] = rollTarget[k];
+        }
+        syncRollDomValues();
+      }
+      refreshMarquees();
+      lastPaneHtml = "";
+      if (serverState) updateGamePane();
+    }
+    function toggleLiteMode() {
+      liteMode = !liteMode;
+      try { localStorage.setItem(LITE_MODE_KEY, liteMode ? "1" : "0"); } catch (e) {}
+      syncLiteModeDom();
+      showNotice(liteMode ? "【軽減モード ON】演出を極限まで省略します" : "【軽減モード OFF】通常演出に戻しました");
+    }
+    syncLiteModeDom();
+    document.getElementById("liteModeBtn").addEventListener("click", toggleLiteMode);
+    document.getElementById("liteModeOptBtn").addEventListener("click", toggleLiteMode);
     function drawSplitCircle2D(x, y, r, c1, c2) {
       ctx.save();
       ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 0.5, Math.PI * 1.5); ctx.closePath();
