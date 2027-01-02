@@ -7045,7 +7045,7 @@
 
     function updateResultShowcase(st) {
       const box = document.getElementById("resultShowcase");
-      if (!st || st.phase !== "RESULT") { box.classList.remove("show"); lastResultHtml = ""; return; }
+      if (appScreen !== "game" || !st || st.phase !== "RESULT") { box.classList.remove("show"); lastResultHtml = ""; return; }
       box.classList.add("show");
       const isOpening = !lastResultHtml;
       if (isOpening) {
