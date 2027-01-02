@@ -5595,6 +5595,7 @@
         updateBulkBar(); updateGamePane();
       } else if (msg.type === "balloonPop") {
         playSfx("balloon_pop");
+        if (liteMode) { lastPaneHtml = ""; updateGamePane(); return; }
         activePopCols = new Map();
         for (const ev of (msg.events || [])) {
           activePopCols.set(ev.col, { popSeq: msg.popSeq, color: ev.role === "jp" ? "#ff9f43" : ev.role === "pair" ? "#c56cf0" : (SUIT_COLOR[ev.suit] || "#ffe066") });
@@ -5604,6 +5605,7 @@
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "balloonAPop") {
         playSfx("balloon_pop");
+        if (liteMode) { lastPaneHtml = ""; updateGamePane(); return; }
         activePopColsA = new Set(msg.cols || []);
         clearTimeout(popAnimTimerA);
         popAnimTimerA = setTimeout(() => { activePopColsA = new Set(); lastPaneHtml = ""; updateGamePane(); }, 720);
@@ -5615,6 +5617,13 @@
         showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "shatterFx") {
+        if (liteMode) {
+          clearTimeout(shatterFxTimer);
+          shatterFxState = null;
+          lastPaneHtml = "";
+          updateGamePane();
+          return;
+        }
         if (msg.mode === getCurrentShatterType()) {
           const steps = Array.isArray(msg.steps) ? msg.steps : [];
           if (!steps.length) return;
