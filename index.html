@@ -7906,9 +7906,19 @@
     function playBgmSceneInternal(reqScene, playScene, startedAt, epoch, pat) {
       const protect = new Set([playScene, ...getUpcomingBgmScenes(reqScene, pat)]);
       const nextSlot = getOrAssignBgmSlot(playScene, protect);
-      if (!nextSlot) return;
+      if (!nextSlot) {
+        _origStop();
+        if (currentBgmSlot) {
+          currentBgmSlot.audio.pause();
+          currentBgmSlot.audio.currentTime = 0;
+          currentBgmSlot = null;
+        }
+        currentBgmKey = null;
+        currentBgmEpoch = 0;
+        bgmPlayer.currentScene = "silence";
+        return;
+      }
       const next = nextSlot.audio;
-
       _origStop();
       if (currentBgmSlot && currentBgmSlot !== nextSlot) {
         currentBgmSlot.audio.pause();
