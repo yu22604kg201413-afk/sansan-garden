@@ -6482,19 +6482,25 @@
       ctx.restore();
     }
 
-    function drawWheel() {
+    let lastWheelDrawMs = 0;
+    function drawWheel(nowMs = performance.now()) {
+      if (liteMode && (nowMs - lastWheelDrawMs) < 42) {
+        requestAnimationFrame(drawWheel);
+        return;
+      }
+      lastWheelDrawMs = nowMs;
       if (serverState && serverState.phase === "SANSAN_JP") updateSansanJpOverlay(serverState);
       const towerChoice = mySummary.tower.choice || selectedTowerChoice;
       if (wheelMode === "2d") {
-        renderWheel2D(serverState, towerChoice, ballTrail);
+        renderWheel2D(serverState, towerChoice, liteMode ? [] : ballTrail);
         requestAnimationFrame(drawWheel);
         return;
       }
-      if (window.Sansan3D && window.Sansan3D.render(serverState, towerChoice, ballTrail)) {
+      if (window.Sansan3D && window.Sansan3D.render(serverState, towerChoice, liteMode ? [] : ballTrail)) {
         requestAnimationFrame(drawWheel);
         return;
       }
-      renderWheel2D(serverState, towerChoice, ballTrail);
+      renderWheel2D(serverState, towerChoice, liteMode ? [] : ballTrail);
       requestAnimationFrame(drawWheel);
     }
 
