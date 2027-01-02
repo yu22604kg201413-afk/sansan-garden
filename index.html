@@ -3546,6 +3546,62 @@
       .shatter-rule-title { font-size: 0.66rem; }
       .shatter-rule-desc { font-size: 0.56rem; line-height: 1.22; }
     }
+
+    /* ===== 軽減モード（2D/3Dとは独立・全演出カット） ===== */
+    body.mode-lite {
+      background: #070d10 !important;
+      transition: none !important;
+    }
+    body.mode-lite::before,
+    body.mode-lite .game-pane::before,
+    body.mode-lite .cinema-banner,
+    body.mode-lite #confettiCanvas,
+    body.mode-lite .pop-burst-fx,
+    body.mode-lite .shatter-shard-wrap,
+    body.mode-lite .shatter-shock-svg,
+    body.mode-lite .shatter-callout,
+    body.mode-lite .lvup-float {
+      display: none !important;
+    }
+    body.mode-lite *,
+    body.mode-lite *::before,
+    body.mode-lite *::after {
+      animation: none !important;
+      transition: none !important;
+      backdrop-filter: none !important;
+    }
+    body.mode-lite .card,
+    body.mode-lite header,
+    body.mode-lite .hud-card,
+    body.mode-lite .status-banner,
+    body.mode-lite .tab-btn,
+    body.mode-lite .add-bet-btn,
+    body.mode-lite .shatter-board-wrap,
+    body.mode-lite .shatter-cell,
+    body.mode-lite .shatter-clear-hero,
+    body.mode-lite .bingo-beams-svg {
+      box-shadow: none !important;
+      filter: none !important;
+    }
+    body.mode-lite .text-3d-gold,
+    body.mode-lite .text-3d-neon {
+      background: none !important;
+      -webkit-background-clip: border-box !important;
+      -webkit-text-fill-color: currentColor !important;
+      filter: none !important;
+    }
+    body.mode-lite .text-3d-gold { color: #ffe07d !important; }
+    body.mode-lite .text-3d-neon { color: var(--neon) !important; }
+    body.mode-lite .gem-ico,
+    body.mode-lite .balloon-svg,
+    body.mode-lite .shatter-crack-svg,
+    body.mode-lite .shatter-path-line,
+    body.mode-lite .asset-img-wrap img,
+    body.mode-lite .asset-img-wrap svg {
+      filter: none !important;
+    }
+    body.mode-lite .marquee-wrap { text-overflow: ellipsis; }
+    body.mode-lite .marquee-wrap .marquee-inner { transform: none !important; }
   </style>
 </head>
 
