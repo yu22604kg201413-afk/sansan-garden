@@ -6217,6 +6217,8 @@
           const errText = msg.error || "連携に失敗しました";
           msgEls.forEach((el) => { el.className = "uid-msg err"; el.textContent = errText; });
         }
+      } else if (msg.type === "inquiryResult") {
+        if (typeof handleInquiryResult === "function") handleInquiryResult(msg);
       } else if (msg.type === "rankingData") {
         renderRankingData(msg);
       } else if (msg.type === "playerStatsData") {
