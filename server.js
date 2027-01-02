@@ -4338,8 +4338,45 @@ wss.on("connection", (ws, req) => {
         scheduleSaveAll();
         sendPlayerUpdate(ws, target);
         sendMyRoundState(ws);
-        ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name }));
+       ws.send(JSON.stringify({ type: "userIdResult", ok: true, userId: target.userId, name: target.name }));
         broadcast(buildSnapshot());
+        return;
+      }
+
+      if (msg.type === "submitInquiry") {
+        const key = (player && (player.userId || player.id)) || "guest";
+        const now = Date.now();
+        const lastAt = inquiryCooldowns.get(key) || 0;
+        if (now - lastAt < 60000) {
+          const waitSec = Math.ceil((60000 - (now - lastAt)) / 1000);
+          ws.send(JSON.stringify({ type: "inquiryResult", ok: false, error: `連続送信防止のため、あと${waitSec}秒お待ちください` }));
+          return;
+        }
+        const category = INQUIRY_CATEGORY_LABELS[msg.category] ? msg.category : "other";
+        const contact = String(msg.contact || "").trim().slice(0, 80);
+        const body = String(msg.body || "").trim().slice(0, 1000);
+        if (body.length < 10) {
+          ws.send(JSON.stringify({ type: "inquiryResult", ok: false, error: "お問い合わせ内容は10文字以上で入力してください" }));
+          return;
+        }
+        inquiryCooldowns.set(key, now);
+        const inquiryId = "INQ-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+        const entry = {
+          id: inquiryId,
+          category,
+          contact,
+          body,
+          userId: (player && player.userId) || "未取得",
+          playerName: (player && player.name) || "未設定",
+          appVersion: String(msg.appVersion || "-").slice(0, 20),
+          screen: String(msg.screen || "-").slice(0, 20),
+          createdAt: new Date(now).toISOString(),
+        };
+        recentInquiries.unshift(entry);
+        if (recentInquiries.length > 100) recentInquiries.pop();
+        console.log("[INQUIRY]", JSON.stringify(entry));
+        notifyInquiryWebhook(entry);
+        ws.send(JSON.stringify({ type: "inquiryResult", ok: true, inquiryId }));
         return;
       }
 
