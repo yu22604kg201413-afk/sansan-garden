@@ -1881,13 +1881,14 @@ async function loadAllData() {
   let savedRound = null;
   if (useUpstash) {
     try {
-      const [pRes, sRes, rRes] = await upstashCommand(["MGET", UPSTASH_PLAYERS_KEY, UPSTASH_STATS_KEY, UPSTASH_ACTIVE_ROUND_KEY]);
+      const [pRes, sRes, rRes, iRes] = await upstashCommand(["MGET", UPSTASH_PLAYERS_KEY, UPSTASH_STATS_KEY, UPSTASH_ACTIVE_ROUND_KEY, UPSTASH_INQUIRIES_KEY]);
       if (pRes) restorePlayersFromObject(typeof pRes === "string" ? JSON.parse(pRes) : pRes);
       if (sRes) restoreStatsFromObject(typeof sRes === "string" ? JSON.parse(sRes) : sRes);
       if (rRes) {
         const parsed = typeof rRes === "string" ? JSON.parse(rRes) : rRes;
         if (parsed && typeof parsed === "object") savedRound = parsed;
       }
+      if (iRes) restoreInquiriesFromArray(typeof iRes === "string" ? JSON.parse(iRes) : iRes);
     } catch (e) { console.error("Upstash読込エラー:", e.message || e); }
   } else {
     if (fs.existsSync(DATA_PATH)) try { restorePlayersFromObject(JSON.parse(fs.readFileSync(DATA_PATH, "utf8"))); } catch (e) { console.error("players読込エラー:", e.message || e); }
@@ -1897,6 +1898,9 @@ async function loadAllData() {
         const parsed = JSON.parse(fs.readFileSync(ACTIVE_ROUND_PATH, "utf8"));
         if (parsed && typeof parsed === "object") savedRound = parsed;
       } catch (e) { console.error("active_round読込エラー:", e.message || e); }
+    }
+    if (fs.existsSync(INQUIRIES_PATH)) {
+      try { restoreInquiriesFromArray(JSON.parse(fs.readFileSync(INQUIRIES_PATH, "utf8"))); } catch (e) { console.error("inquiries読込エラー:", e.message || e); }
     }
   }
   if (savedRound && restoreActiveRound(savedRound)) {
