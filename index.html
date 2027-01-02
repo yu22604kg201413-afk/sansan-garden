@@ -4526,8 +4526,39 @@
                 </svg>
                 <span>お知らせ</span>
               </button>
+              <button type="button" class="menu-action-btn" data-menu-open="dataLink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                </svg>
+                <span>データ連携</span>
+              </button>
             </div>
             <div class="modal-subnote">※サポート項目は今後追加予定です。</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- データ連携 -->
+      <div class="menu-view" data-menu-view="dataLink">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">データ連携</span>
+          <button type="button" class="btn-small" data-menu-open="support">← サポートへ</button>
+        </div>
+        <div style="max-width:640px;margin:0 auto;">
+          <div class="menu-info-card">
+            <div class="settings-sec-title">現在のユーザーID</div>
+            <div class="uid-box">
+              <span class="uid-code num-3d" id="supportUserIdText">—</span>
+              <button type="button" class="btn-small" id="supportCopyUserIdBtn">コピー</button>
+            </div>
+            <div style="font-size:0.78rem;color:#d6ece5;font-weight:700;">別端末のデータと連携（ID入力）</div>
+            <form class="uid-form" id="supportUidSwitchForm" autocomplete="off">
+              <input class="uid-input" id="supportUidInput" type="text" maxlength="20" placeholder="例: SS-ABCD-1234" />
+              <button type="submit" class="comp-ok-btn" style="padding:8px 16px;font-size:0.85rem;">連携</button>
+            </form>
+            <div class="uid-msg" id="supportUidMsg"></div>
+            <div class="modal-subnote">※ユーザーIDを知っている端末から同じデータにアクセスできるため、他人に共有しないよう管理してください。</div>
           </div>
         </div>
       </div>
