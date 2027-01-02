@@ -6341,7 +6341,7 @@
     }
     function updateSansanJpOverlay(st) {
       const ov = document.getElementById("sansanJpOverlay"), sj = st && st.sansanJp;
-      if (!st || st.phase !== "SANSAN_JP" || !sj || !sj.active) { ov.classList.remove("show"); lastSjpHtml = ""; return; }
+      if (appScreen !== "game" || !st || st.phase !== "SANSAN_JP" || !sj || !sj.active) { ov.classList.remove("show"); lastSjpHtml = ""; return; }
       ov.classList.add("show");
       const pList = sj.players || [], myPs = pList.find((p) => p.id === myId) || pList[0]; if (!myPs) return;
       const totalSpins = SJP_CLIENT_TIMELINE.length;
