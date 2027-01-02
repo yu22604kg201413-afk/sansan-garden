@@ -898,6 +898,7 @@ app.get(["/", "/.proxy", "/.proxy/"], (req, res) => res.sendFile(path.join(__dir
 app.get(["/discord-sdk.js", "/.proxy/discord-sdk.js"], (req, res) => res.type("application/javascript").send(discordSdkBundle));
 app.get(["/three.js", "/.proxy/three.js"], (req, res) => res.type("application/javascript").send(threeBundle));
 app.get(["/wheel3d.js", "/.proxy/wheel3d.js"], (req, res) => res.sendFile(path.join(__dirname, "wheel3d.js")));
+app.get(["/liveops-ui.js", "/.proxy/liveops-ui.js"], (req, res) => res.sendFile(path.join(__dirname, "liveops-ui.js")));
 
 const pendingAuth = new Map();
 app.post(["/api/token", "/.proxy/api/token"], async (req, res) => {
