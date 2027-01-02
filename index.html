@@ -7614,6 +7614,8 @@
         outStEl.style.color = st.devOutDisabled ? "#58f0b8" : "#ffe07d";
       }
       updateBulkBar(); updateSansanJpOverlay(st); updateResultShowcase(st); updateGamePane(); renderPlayersPanel();
+      if (typeof updateTitleConnStatus === "function") updateTitleConnStatus();
+      if (appScreen === "lobby" && typeof renderLobbyGames === "function") renderLobbyGames();
       if (typeof handleAutoPlayTick === "function") handleAutoPlayTick(st);
     }
 
