@@ -9049,6 +9049,7 @@
       if (titleEl) {
         if (viewName === "support") titleEl.textContent = "SUPPORT";
         else if (viewName === "dataLink") titleEl.textContent = "DATA LINK";
+        else if (viewName === "inquiry") titleEl.textContent = "INQUIRY";
         else if (appScreen === "title" && (viewName === "options" || viewName === "mixer")) titleEl.textContent = "OPTIONS";
         else if (appScreen === "title" && viewName === "notice") titleEl.textContent = "NOTICE";
         else titleEl.textContent = "MENU";
@@ -9058,6 +9059,16 @@
         if (sUid) sUid.textContent = me.userId || "—";
         const sMsg = document.getElementById("supportUidMsg");
         if (sMsg) sMsg.textContent = "";
+      }
+      if (viewName === "inquiry") {
+        const uEl = document.getElementById("inquiryMetaUid");
+        const nEl = document.getElementById("inquiryMetaName");
+        const vEl = document.getElementById("inquiryMetaVer");
+        if (uEl) uEl.textContent = `ID: ${me.userId || "未取得"}`;
+        if (nEl) nEl.textContent = `名前: ${me.name || "未設定"}`;
+        if (vEl) vEl.textContent = `Ver. ${APP_VERSION}`;
+        const mEl = document.getElementById("inquiryMsg");
+        if (mEl) mEl.textContent = "";
       }
       if (viewName === "mixer") { syncMixerInputs(); if (serverState) updateUI(); }
       if (viewName === "inbox" || viewName === "items") renderInboxAndItems();
