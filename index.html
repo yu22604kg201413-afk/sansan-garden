@@ -6825,6 +6825,10 @@
 
     let lastWheelDrawMs = 0;
     function drawWheel(nowMs = performance.now()) {
+      if (appScreen !== "game") {
+        requestAnimationFrame(drawWheel);
+        return;
+      }
       if (liteMode && (nowMs - lastWheelDrawMs) < 42) {
         requestAnimationFrame(drawWheel);
         return;
