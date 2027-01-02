@@ -1972,7 +1972,11 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
 // ===== ステンドグラス・シャッター（縦9×横8＝72マス・重力落下・段階ステップ・NOHIT恩恵） =====
 const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER_COLS;
 
-function createShatterBoardA(stage = 1, poLevel = null) {
+if (stepsB.length > 0) {
+    mB.fxSeq = (mB.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: brokenB.length + grandRemCount });
+  }
+}
   const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
   const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
   const crackedCount = Math.min(20, Math.max(4, Math.floor(cfg.cracked)));
