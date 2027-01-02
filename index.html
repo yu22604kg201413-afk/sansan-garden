@@ -5216,9 +5216,13 @@
     }
     function suitHtml(key, large = false) { if (PAIR_MAP[key]) { const [s1, s2] = PAIR_MAP[key].suits; return `<span class="pair-ico">${gemSvg(s1, large)}${gemSvg(s2, large)}</span>`; } return gemSvg(key, large); }
 
+    // ベータ版バージョン表記（0.〇〇.〇〇）
+    const APP_VERSION = "0.10.00";
+    const _verEl = document.getElementById("titleVerText");
+    if (_verEl) _verEl.textContent = `Ver. ${APP_VERSION} (Beta)`;
+
     // 画面状態（"title" | "lobby" | "game"）
     let appScreen = "title";
-
     // 軽減モード（2D/3Dとは独立して演出を限りなく省略）
     const LITE_MODE_KEY = "sansan_lite_mode_v1";
     let liteMode = false;
