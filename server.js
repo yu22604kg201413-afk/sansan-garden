@@ -4811,6 +4811,16 @@ wss.on("connection", (ws, req) => {
           player.tickets = player.ticketsFree + player.ticketsPaid;
           logs.push(`無償チケット +${def.effect.ticketsFree.toLocaleString()}`);
         }
+        if (def.effect && def.effect.ticketsPaid) {
+          player.ticketsPaid = Math.max(0, Math.floor(Number(player.ticketsPaid ?? player.tickets) || 0)) + def.effect.ticketsPaid;
+          player.ticketsFree = Math.max(0, Math.floor(Number(player.ticketsFree) || 0));
+          player.tickets = player.ticketsFree + player.ticketsPaid;
+          logs.push(`有償チケット +${def.effect.ticketsPaid.toLocaleString()}`);
+        }
+        if (def.effect && def.effect.exp) {
+          addPlayerExp(player, def.effect.exp);
+          logs.push(`EXP +${def.effect.exp.toLocaleString()}`);
+        }
         if (def.effect && def.effect.cloverBuff) {
           player.activeCloverBuff = true;
           logs.push("次の通常ゲーム配当2倍（上限+200枚）");
