@@ -8813,9 +8813,173 @@
     document.getElementById("teamBtn").addEventListener("click", () => {
       showAppError("E5006", "チーム機能は現在準備中です");
     });
-    document.getElementById("leaveBtn").addEventListener("click", () => {
-      showAppError("E5006", "ロビーに戻る機能は現在準備中です");
+    // タイトル画面・ロビー画面・ゲーム画面の遷移管理
+    const LOBBY_GAMES = [
+      {
+        id: "wonderful_garden",
+        name: "ワンダフルガーデン",
+        sub: "WONDERFUL GARDEN",
+        desc: "物理抽選機と連動して遊ぶ4つのメダルゲーム（バルーン・ビンゴ25・タワー・シャッター）＋JACKPOT CHANCE！",
+        available: true,
+      },
+      {
+        id: "coming_soon_1",
+        name: "COMING SOON",
+        sub: "NEW GAME",
+        desc: "新しいメダルゲームを準備中です。今後のアップデートでロビーから選択できるようになります。",
+        available: false,
+      },
+    ];
+
+    function getLobbyPhaseLabel(st) {
+      if (!st) return "接続待機中";
+      const p = String(st.phase || "");
+      if (p === "BETTING") return "ベット受付中";
+      if (p === "RESULT") return "リザルト集計中";
+      if (p === "SANSAN_JP") return "SANSAN JP 開催中";
+      if (p.startsWith("JPC") || (st.jpc && st.jpc.active)) return "JPC 抽選中";
+      if (st.sansanActive) return "SANSAN TIME 突入中";
+      return `抽選中 (${st.ballCount || 0}球目)`;
+    }
+
+    function updateTitleConnStatus() {
+      const dot = document.getElementById("titleConnDot");
+      const txt = document.getElementById("titleConnText");
+      if (!dot || !txt) return;
+      if (ws.readyState === WebSocket.OPEN && serverState) {
+        dot.classList.add("ok");
+        txt.textContent = `ONLINE · ${serverState.onlineCount || 1}人接続中`;
+      } else if (ws.readyState === WebSocket.OPEN) {
+        dot.classList.add("ok");
+        txt.textContent = "サーバー接続済み · 同期中…";
+      } else {
+        dot.classList.remove("ok");
+        txt.textContent = "サーバーに接続中…";
+      }
+    }
+
+    let lastLobbyHtml = "";
+    function renderLobbyGames() {
+      const grid = document.getElementById("lobbyGameGrid");
+      if (!grid) return;
+      const st = serverState;
+      const online = st ? Number(st.onlineCount || 0) : 0;
+      const pool = st ? Number(st.sansanJpPool || 1000) : 1000;
+      const phaseTxt = getLobbyPhaseLabel(st);
+      const html = LOBBY_GAMES.map((g) => {
+        if (!g.available) {
+          return `
+            <div class="lobby-game-card is-soon" data-lobby-soon="${escapeHtml(g.name)}">
+              <div>
+                <div class="lobby-card-top">
+                  <span class="lobby-soon-pill">準備中</span>
+                  <span class="font-casino" style="font-size:0.7rem;color:var(--muted);">${escapeHtml(g.sub)}</span>
+                </div>
+                <div class="lobby-game-name" style="margin-top:8px;color:var(--muted);">${escapeHtml(g.name)}</div>
+                <div class="lobby-game-desc" style="margin-top:6px;">${escapeHtml(g.desc)}</div>
+              </div>
+              <div class="lobby-play-bar">
+                <span style="font-size:0.74rem;color:var(--muted);font-weight:800;">今後のアップデートで解放</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="lobby-game-card" role="button" tabindex="0" data-lobby-enter="${escapeHtml(g.id)}">
+            <div>
+              <div class="lobby-card-top">
+                <span class="lobby-live-pill"><span class="rank-online-dot"></span>LIVE · ${escapeHtml(phaseTxt)}</span>
+                <span class="font-casino" style="font-size:0.7rem;color:#ffe8a3;">${escapeHtml(g.sub)}</span>
+              </div>
+              <div class="lobby-game-name" style="margin-top:8px;">${escapeHtml(g.name)}</div>
+              <div class="lobby-game-desc" style="margin-top:6px;">${escapeHtml(g.desc)}</div>
+            </div>
+            <div class="lobby-stats-row">
+              <span class="lobby-stat-pill num-3d">参加 ${online}人</span>
+              <span class="lobby-stat-pill num-3d">SANSAN JP ${pool.toLocaleString()}</span>
+            </div>
+            <div class="lobby-play-bar">
+              <span style="font-size:0.76rem;color:#a8dec8;font-weight:800;">4ゲーム同時プレイ対応</span>
+              <span class="lobby-enter-cta font-casino">PLAY ▸</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+      if (html !== lastLobbyHtml) {
+        grid.innerHTML = html;
+        lastLobbyHtml = html;
+      }
+    }
+
+    function setAppScreen(nextScreen) {
+      if (!["title", "lobby", "game"].includes(nextScreen)) return;
+      appScreen = nextScreen;
+      document.body.dataset.screen = nextScreen;
+      if (nextScreen !== "game") {
+        bgmPlayer.stop();
+        setConfetti(false);
+        document.getElementById("cinemaBanner")?.classList.remove("show");
+        document.getElementById("resultShowcase")?.classList.remove("show");
+        document.getElementById("sansanJpOverlay")?.classList.remove("show");
+        document.getElementById("playersPanel")?.classList.remove("open");
+        lastResultHtml = "";
+        lastSjpHtml = "";
+        if (nextScreen === "lobby") {
+          lastLobbyHtml = "";
+          renderLobbyGames();
+          syncRollDomValues();
+        } else {
+          updateTitleConnStatus();
+        }
+      } else {
+        lastPaneHtml = "";
+        if (serverState) {
+          if (bgmOn) bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
+          updateUI();
+        }
+        window.dispatchEvent(new Event("resize"));
+      }
+    }
+
+    document.getElementById("titleStartBtn").addEventListener("click", () => {
+      ensureAudio();
+      setAppScreen("lobby");
     });
+    document.getElementById("backToTitleBtn").addEventListener("click", () => {
+      setAppScreen("title");
+    });
+    document.getElementById("lobbyGameGrid").addEventListener("click", (e) => {
+      const enterCard = e.target.closest("[data-lobby-enter]");
+      if (enterCard) {
+        ensureAudio();
+        setAppScreen("game");
+        return;
+      }
+      const soonCard = e.target.closest("[data-lobby-soon]");
+      if (soonCard) {
+        showNotice("このゲームは現在準備中です");
+      }
+    });
+    document.getElementById("lobbyGameGrid").addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const enterCard = e.target.closest("[data-lobby-enter]");
+      if (enterCard) {
+        e.preventDefault();
+        ensureAudio();
+        setAppScreen("game");
+      }
+    });
+    document.getElementById("leaveBtn").addEventListener("click", () => {
+      if (autoState.running) {
+        if (!window.confirm("オートプレイが稼働中です。オートプレイを停止してロビーに戻りますか？")) return;
+        stopAutoPlay("ロビーに戻るためオートプレイを停止しました");
+      } else if (mySummary.totalBet > 0 && serverState && serverState.phase !== "BETTING") {
+        if (!window.confirm("現在のラウンドはベット中です（ロビーに戻っても進行し、再入室できます）。ロビーに戻りますか？")) return;
+      }
+      setAppScreen("lobby");
+    });
+    updateTitleConnStatus();
+    renderLobbyGames();
 
     // オートプレイ機能（全ゲーム＋JPC対応・上限回数・メダル切れ自動終了）
     const AUTO_CFG_KEY = "sansan_autoplay_cfg_v1";
