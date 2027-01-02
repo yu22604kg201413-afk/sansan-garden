@@ -9299,6 +9299,14 @@
       ensureAudio();
       setAppScreen("lobby");
     });
+    document.getElementById("titleSupportBtn")?.addEventListener("click", () => {
+      setMenuView("support");
+      menuModal.classList.add("show");
+    });
+    document.getElementById("titleOptionsBtn")?.addEventListener("click", () => {
+      setMenuView("options");
+      menuModal.classList.add("show");
+    });
     document.getElementById("backToTitleBtn").addEventListener("click", () => {
       setAppScreen("title");
     });
