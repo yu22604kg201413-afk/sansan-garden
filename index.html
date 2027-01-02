@@ -7048,7 +7048,210 @@
           `;
         }
       } else if (activeTab === "baccarat") {
-        const sh = st.shatter || { modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, clearBonusRate: 0.35, cells: [] }, modeB: { stage: 1, totalRate: 0, chargeRate: 0.65, brokenTotal: 0, keysBroken: 0, grandShatterCount: 0, maxGrandRemaining: 0, grandBonusPerRem: 0.14, cells: [] } };
+        const sh = st.shatter || {
+          modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0, nextStageHp1Bonus: 0, blockBonusPer2: 0.04, clearBonusRate: 1.20, cells: [] },
+          modeB: { stage: 1, grade: 1, totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0, ceilingRates: [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06], cells: [] },
+        };
+        const sType = getCurrentShatterType();
+        const modeObj = sType === "B" ? sh.modeB : sh.modeA;
+        const hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
+        const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
+        setRollTarget("shatter_pay", curMedals, delayMs);
+        const spSh = allProg.baccarat || {};
+
+        if (isBetting) {
+          html = `
+            <div class="pane-head"><span class="font-casino">STAINED SHATTER</span><div class="type-toggle"><button class="type-btn ${sType === "A" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="A">Type A 全消し</button><button class="type-btn ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">Type B 通り道</button></div><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">BET ${mySummary.baccarat.bet.toLocaleString()}</span></div>
+            ${renderHowToGuideHtml("baccarat")}
+            <div class="shatter-rule-strip">
+              <div class="shatter-rule-card ${sType === "A" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="A">
+                <div class="shatter-rule-title">Type A：全消しボーナス＆累計200個配当</div>
+                <div class="shatter-rule-desc">全消しごとにクリア配当UP！NOHITで次ステージHP1追加、累計200個目から2個ごと配当</div>
+              </div>
+              <div class="shatter-rule-card ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">
+                <div class="shatter-rule-title">Type B：全HP1・天井通り道配当</div>
+                <div class="shatter-rule-desc">天井までの通り道を作ると到達列の配当獲得！毎回満杯補充・全消しで天井配当UP</div>
+              </div>
+            </div>
+            ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
+          `;
+        } else {
+          const fx = (shatterFxState && shatterFxState.mode === sType) ? shatterFxState : null;
+          const curStep = (fx && fx.step && typeof fx.step === "object") ? fx.step : null;
+          const stepBrokenArr = (curStep && Array.isArray(curStep.broken)) ? curStep.broken : [];
+          const stepCrackedArr = (curStep && Array.isArray(curStep.cracked)) ? curStep.cracked : [];
+          const fxMap = new Map();
+          for (const ev of stepBrokenArr) if (!fxMap.has(ev.idx)) fxMap.set(ev.idx, ev);
+
+          const isGrandFx = Boolean(curStep && (curStep.kind === "reset" || curStep.kind === "gradeup" || (curStep.kind === "path" && (curStep.paths || []).length >= 3)));
+          const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
+          const calloutText = !curStep ? ""
+            : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
+            : curStep.kind === "gradeup" ? (curStep.label || "CEILING GRADE UP!!")
+            : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
+            : (fx && fx.chainCount >= 10 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
+
+          const crackSvg = `<svg class="shatter-crack-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 L18 12 M50 50 L84 16 M50 50 L92 64 M50 50 L62 94 M50 50 L14 82 M50 50 L6 46" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
+          const shardVectors = [
+            ["-26px", "-28px", "-42px", "105px", "-85deg", "-320deg"],
+            ["24px",  "-32px", "44px",  "110px", "95deg",  "340deg"],
+            ["-34px", "-8px",  "-54px", "96px",  "-60deg", "-260deg"],
+            ["34px",  "-10px", "56px",  "102px", "70deg",  "290deg"],
+            ["-14px", "-36px", "-22px", "124px", "-110deg","-360deg"],
+            ["16px",  "-22px", "28px",  "120px", "120deg", "380deg"],
+          ];
+          const buildShardsHtml = (ev) => {
+            const col = ev.suit === "rainbow" ? "#ffffff" : (SUIT_COLOR[ev.suit] || "#ffe066");
+            const pieces = shardVectors.map(([x1, y1, x2, y2, r1, r2]) =>
+              `<span class="shatter-shard" style="background:${col};--wdelay:0.00s;--sx1:${x1};--sy1:${y1};--sx2:${x2};--sy2:${y2};--sr1:${r1};--sr2:${r2};"></span>`
+            ).join("");
+            return `<div class="shatter-shard-wrap"><div class="shatter-flash-ring" style="--wdelay:0.00s;"></div>${pieces}</div>`;
+          };
+
+          const shDetail = sType === "B"
+            ? { method1: "天井到達を累計6回達成で +1", method2: "1球で天井4列同時到達 or 全消しで +1" }
+            : { method1: "累計180個のブロック粉砕で +1", method2: "1球で24個連鎖粉砕 or 全消し2回達成で +1" };
+          const m1Prog = sType === "B"
+            ? `${modeObj.ceilingHitsTotal || 0}/${targets.shatterStockB || 6}`
+            : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 180}`;
+          const m2Prog = sType === "B"
+            ? `MAX ${modeObj.maxCeilingColsInOne || 0}列`
+            : `MAX ${modeObj.maxChain || 0}連鎖`;
+
+          const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
+            ? curStep.cells
+            : (Array.isArray(modeObj.cells) ? modeObj.cells : []);
+          const remCells = displayCells.filter((c) => !c.broken).length;
+
+          // 上部ヘッダー情報（A: 特大全消しボーナス枠＋200個配当＆NEXT HP1表示 ／ B: グレード表示＆天井8列配当バー）
+          let topInfoHtml = "";
+          let ceilingBarHtml = "";
+          if (sType === "A") {
+            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 1.20) * st.bonusMult);
+            const block2Medals = Math.floor(refBet * (Number(modeObj.blockBonusPer2) || 0.04) * st.bonusMult);
+            setRollTarget("shatter_a_clear_val", clrMedals, 0);
+            setRollTarget("shatter_a_block2_val", block2Medals, 0);
+            const bTot = modeObj.brokenTotal || 0;
+            const unlocked200 = bTot >= 200;
+            topInfoHtml = `
+              <div class="shatter-clear-hero ${remCells <= 18 ? "is-reach" : ""}">
+                <div class="shatter-clear-hero-left">
+                  <span class="shatter-clear-hero-title font-casino">STAGE ${modeObj.stage || 1} ALL CLEAR BONUS${!hasBet ? " (100換算)" : ""}</span>
+                  <span class="shatter-clear-hero-sub">残${remCells}/72個（太陽━ / しずく・わかば┃ / はなびら╋ / 虹は連鎖発動）</span>
+                </div>
+                <div class="shatter-clear-hero-val num-3d"><span class="text-3d-gold">+<span data-roll="shatter_a_clear_val"></span></span></div>
+              </div>
+              <div class="shatter-sub-strip">
+                <span class="shatter-sub-pill ${unlocked200 ? "active" : ""} num-3d">${unlocked200 ? `2個毎 +${block2Medals.toLocaleString()} 発動中（計${bTot}個）` : `累計 ${bTot}/200個（200個〜2個毎 +${block2Medals.toLocaleString()}）`}</span>
+                <span class="shatter-sub-pill num-3d">NEXT HP1追加：+${modeObj.nextStageHp1Bonus || 0}個</span>
+              </div>
+            `;
+          } else {
+            const cRates = Array.isArray(modeObj.ceilingRates) && modeObj.ceilingRates.length === 8
+              ? modeObj.ceilingRates
+              : [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06];
+            const reachedSet = new Set((curStep && Array.isArray(curStep.reachedCols)) ? curStep.reachedCols : []);
+            topInfoHtml = `
+              <div class="shatter-sub-strip">
+                <span>天井への通り道で到達列の配当獲得（全HP1・毎回満杯補充）</span>
+                <span class="shatter-sub-pill active num-3d">CEILING GRADE ${modeObj.grade || 1}</span>
+              </div>
+            `;
+            ceilingBarHtml = `<div class="shatter-b-ceiling">${cRates.map((rt, ci) => {
+              const cVal = Math.floor(refBet * rt * st.bonusMult);
+              setRollTarget(`shatter_b_ceil_${ci}`, cVal, 0);
+              return `<div class="shatter-ceil-slot ${reachedSet.has(ci) ? "is-goal" : ""} num-3d"><span data-roll="shatter_b_ceil_${ci}"></span></div>`;
+            }).join("")}</div>`;
+          }
+
+          // 方向別の衝撃波＆レインボーレーザーSVG
+          const shockSources = (curStep && Array.isArray(curStep.sources)) ? curStep.sources : [];
+          const shockSvg = shockSources.length > 0 ? `<svg class="shatter-shock-svg" viewBox="0 0 800 900" preserveAspectRatio="none">${shockSources.map((src) => {
+            const sr = Math.floor(src.idx / 8), sc = src.idx % 8, cx = sc * 100 + 50, cy = sr * 100 + 50;
+            const dMode = src.dir || "h";
+            if (dMode === "row_clear") {
+              return `<g class="shatter-shock-group"><line x1="20" y1="${cy}" x2="780" y2="${cy}" stroke="#fef08a" stroke-width="20" stroke-linecap="round" /><circle cx="${cx}" cy="${cy}" r="30" fill="#ffffff" /></g>`;
+            }
+            if (dMode === "col_clear") {
+              return `<g class="shatter-shock-group"><line x1="${cx}" y1="20" x2="${cx}" y2="880" stroke="#7dd3fc" stroke-width="20" stroke-linecap="round" /><circle cx="${cx}" cy="${cy}" r="30" fill="#ffffff" /></g>`;
+            }
+            const dirs =
+              dMode === "bomb_8" || dMode === "bomb" ? [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] :
+              dMode === "h" ? [[0,-1],[0,1]] :
+              dMode === "v" ? [[-1,0],[1,0]] :
+              [[-1,0],[1,0],[0,-1],[0,1]];
+            const strokeCol = dMode === "bomb_8" ? "#f0abfc" : dMode === "h" ? "#fde047" : dMode === "v" ? "#67e8f9" : "#f9a8d4";
+            return `<g class="shatter-shock-group">${dirs.map(([dr, dc]) => {
+              const nr = sr + dr, nc = sc + dc;
+              if (nr < 0 || nr >= 9 || nc < 0 || nc >= 8) return "";
+              return `<line x1="${cx}" y1="${cy}" x2="${nc * 100 + 50}" y2="${nr * 100 + 50}" stroke="${strokeCol}" stroke-width="${dMode === "bomb_8" ? 15 : 11}" stroke-linecap="round" />`;
+            }).join("")}<circle cx="${cx}" cy="${cy}" r="${dMode === "bomb_8" ? 26 : 16}" fill="#ffffff" opacity="0.88" /></g>`;
+          }).join("")}</svg>` : "";
+
+          // Type B 専用：通り道を進む光ライン＆進行オーブ演出SVG
+          const pathList = (sType === "B" && curStep && curStep.kind === "path" && Array.isArray(curStep.paths)) ? curStep.paths : [];
+          const pathCellSet = new Set();
+          for (const p of pathList) for (const ci of (p.cells || [])) pathCellSet.add(ci);
+          const pathSvg = pathList.length > 0 ? `<svg class="shatter-path-svg" viewBox="0 0 800 900" preserveAspectRatio="none">${pathList.map((p, pi) => {
+            const pts = (p.cells || []).map((ci) => `${(ci % 8) * 100 + 50},${Math.floor(ci / 8) * 100 + 50}`);
+            if (pts.length === 0) return "";
+            const endX = (p.col % 8) * 100 + 50;
+            pts.push(`${endX},6`);
+            const dStr = pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt}`).join(" ");
+            return `<path id="shpath_${pi}" class="shatter-path-line" d="${dStr}" /><circle r="22" fill="#ffffff" stroke="#ffe066" stroke-width="6"><animateMotion dur="0.82s" repeatCount="1" fill="freeze" path="${dStr}" /></circle>`;
+          }).join("")}</svg>` : "";
+
+          const stepBrokenSet = new Set(stepBrokenArr.map((b) => b.idx));
+          const stepCrackedSet = new Set(stepCrackedArr);
+          const dropMap = (fx && fx.dropMap) ? fx.dropMap : new Map();
+          const isRefillStep = Boolean(curStep && curStep.kind === "refill");
+          const stepLabel = curStep
+            ? (curStep.label || (curStep.kind === "gravity" ? "重力落下" : curStep.kind === "crack" ? "ヒビ" : `${(curStep.wave || 0)}連鎖`))
+            : "";
+
+          const SUIT_DIR_SYMBOL = { sun: "━", drop: "┃", leaf: "┃", flower: "╋", rainbow: "虹" };
+          const cellsHtml = displayCells.map((c) => {
+            const ev = fxMap.get(c.idx) || (stepBrokenSet.has(c.idx) ? { wave: curStep.wave || 0, idx: c.idx, suit: c.suit, kind: c.kind } : null);
+            const isCracking = stepCrackedSet.has(c.idx);
+            const dropRows = dropMap.get(c.idx) || 0;
+            const isBottomRow = c.idx >= 64;
+            const isOnPath = pathCellSet.has(c.idx);
+            const showCrack = !c.broken && (sType === "B" || (c.hp === 1 && c.maxHp >= 2));
+            const dSym = SUIT_DIR_SYMBOL[c.suit] || "";
+            const topTag = c.broken ? "" : `<span class="shatter-tag-top">${dSym}</span>`;
+            const markSvg = !c.broken && c.suit === "rainbow" ? shatterMarkSvg("rainbow") : "";
+            const cls = [
+              "shatter-cell",
+              `suit-${c.suit}`,
+              isBottomRow ? "is-bottom-row" : "",
+              c.broken ? "broken" : `hp-${Math.min(3, Math.max(1, c.hp))}`,
+              isOnPath ? "on-path" : "",
+              isCracking ? "is-cracking" : "",
+              dropRows > 0 ? "is-dropping" : "",
+              isRefillStep ? "is-refilling" : "",
+            ].filter(Boolean).join(" ");
+            const dropStyle = dropRows > 0 ? ` style="--drop-rows:${dropRows};"` : "";
+            return `<div class="${cls}"${dropStyle}>${topTag}${showCrack ? crackSvg : ""}${!c.broken ? `<div class="shatter-cell-ico">${markSvg || gemSvg(c.suit)}</div>` : ""}${ev ? buildShardsHtml(ev) : ""}</div>`;
+          }).join("");
+
+          html = `
+            <div class="pane-head"><span class="font-casino">${sType === "B" ? `GRADE ${modeObj.grade || 1}` : `STAGE ${modeObj.stage || 1}`}</span><span>Type ${sType}（${sType === "B" ? "PATH" : "ALL CLEAR"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
+            ${renderStepPathsHtml(shDetail, Boolean(spSh.method1Done), m1Prog, Boolean(spSh.method2Done), m2Prog)}
+            ${topInfoHtml}
+            <div class="shatter-stage">
+              ${ceilingBarHtml}
+              <div class="shatter-board-wrap is-9x8 ${sType === "B" ? "has-ceil" : ""} ${boardShakeCls}" data-fx-seq="${fx ? fx.seq : 0}">
+                ${(stepLabel && fx) ? `<div class="shatter-step-badge num-3d">${escapeHtml(stepLabel)} (${Number(fx.stepIndex) || 1}/${Number(fx.stepTotal) || 1})</div>` : ""}
+                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}">${escapeHtml(calloutText)}</div>` : ""}
+                <div class="shatter-grid">${cellsHtml}</div>
+                ${shockSvg}
+                ${pathSvg}
+                <div class="shatter-active-line-bar">▲ ACTIVE LINE（最下段のみ作動）▲</div>
+              </div>
+            </div>
+          `;
+        }
+      }
         const sType = getCurrentShatterType();
         const modeObj = sType === "B" ? sh.modeB : sh.modeA;
         const hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
