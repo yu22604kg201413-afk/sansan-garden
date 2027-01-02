@@ -6904,7 +6904,7 @@
             : curStep.kind === "rainbow_active" ? `${curChain > 0 ? `${curChain}れんさ！ ` : ""}RAINBOW GET!!`
             : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
             : (curStep.kind === "break" && curChain >= 1)
-              ? (upCol >= 0 ? `${curChain}れんさ！ 天井UP!!` : `${curChain}れんさ！`)
+              ? (upCol >= 0 ? `${curChain}れんさ！ 天井+${Math.round((Number(curStep.ceilingUpAdd) || 0) * 100)}%!!` : `${curChain}れんさ！`)
               : "";
 
           const crackSvg = `<svg class="shatter-crack-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 L18 12 M50 50 L84 16 M50 50 L92 64 M50 50 L62 94 M50 50 L14 82 M50 50 L6 46" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
