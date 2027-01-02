@@ -2152,11 +2152,19 @@ function cloneShatterCells(cells) {
   return (cells || []).map((c) => ({ ...c }));
 }
 
-function triggerRainbowEffect(cells, srcIdx, dmgMap, isModeB = false) {
+function triggerRainbowEffect(cells, srcIdx, dmgMap, isModeB = false, forceColClear = false) {
   const r = Math.floor(srcIdx / SHATTER_COLS), c = srcIdx % SHATTER_COLS;
+  // シャッターB特例：虹ブロックが最下段まで落下した場合は縦1列消去
+  if (forceColClear) {
+    for (let rr = 0; rr < SHATTER_ROWS; rr++) {
+      const ti = rr * SHATTER_COLS + c;
+      if (ti !== srcIdx) dmgMap.set(ti, (dmgMap.get(ti) || 0) + 2);
+    }
+    return { effect: "col_clear", label: "特例RAINBOW：縦1列レーザー！" };
+  }
   const roll = Math.random();
   if (isModeB) {
-    // シャッターB：縦1列消しを廃止（横1列・周囲8方向・同色共鳴の3種）
+    // シャッターB通常連鎖：縦1列消しなし（横1列・周囲8方向・同色共鳴の3種）
     if (roll < 0.36) {
       for (let cc = 0; cc < SHATTER_COLS; cc++) {
         const ti = r * SHATTER_COLS + cc;
@@ -2196,6 +2204,84 @@ function triggerRainbowEffect(cells, srcIdx, dmgMap, isModeB = false) {
   const same = shuffleArray(cells.filter((x) => !x.broken && x.suit === pickSuit)).slice(0, 8);
   for (const x of same) dmgMap.set(x.idx, (dmgMap.get(x.idx) || 0) + 1);
   return { effect: "color_burst", label: `RAINBOW：${(SUIT_INFO[pickSuit] && SUIT_INFO[pickSuit].name) || pickSuit}一斉共鳴！` };
+}
+
+function refillShatterBoardB(cells, poLevel = null) {
+  const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
+  const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
+  const emptyByCol = Array.from({ length: SHATTER_COLS }, () => []);
+  const emptyAll = [];
+  let existingHp1 = 0, existingFlowers = 0, existingRainbows = 0;
+
+  for (let i = 0; i < SHATTER_TOTAL; i++) {
+    const c = cells[i];
+    if (!c || c.broken) {
+      emptyByCol[i % SHATTER_COLS].push(i);
+      emptyAll.push(i);
+    } else {
+      if (c.hp === 1) existingHp1 += 1;
+      if (c.suit === "flower") existingFlowers += 1;
+      if (c.suit === "rainbow") existingRainbows += 1;
+    }
+  }
+  if (emptyAll.length === 0) {
+    return { drops: [], hp1Count: existingHp1 };
+  }
+
+  const needFlowers = Math.max(0, Math.min(emptyAll.length, cfg.flowers - existingFlowers));
+  const upperEmptyCount = emptyAll.filter((idx) => idx < bottomStart).length;
+  const needRainbows = Math.max(0, Math.min(upperEmptyCount, cfg.rainbows - existingRainbows));
+  const others = ["sun", "drop", "leaf"];
+  const suitPool = [];
+  for (let i = 0; i < needFlowers; i++) suitPool.push("flower");
+  for (let i = 0; i < needRainbows; i++) suitPool.push("rainbow");
+  while (suitPool.length < emptyAll.length) suitPool.push(others[suitPool.length % 3]);
+  const shuffledSuits = shuffleArray(suitPool);
+
+  // 新規補充セルのスート割り当て（補充直後に最下段へ虹が直接出現しないよう上段へ調整）
+  const assignedSuit = new Map();
+  for (let k = 0; k < emptyAll.length; k++) assignedSuit.set(emptyAll[k], shuffledSuits[k]);
+  for (const idx of emptyAll) {
+    if (idx >= bottomStart && assignedSuit.get(idx) === "rainbow") {
+      const swapIdx = emptyAll.find((j) => j < bottomStart && assignedSuit.get(j) !== "rainbow");
+      if (swapIdx !== undefined) {
+        assignedSuit.set(idx, assignedSuit.get(swapIdx));
+        assignedSuit.set(swapIdx, "rainbow");
+      } else {
+        assignedSuit.set(idx, others[idx % 3]);
+      }
+    }
+  }
+
+  // POレベルに応じて補充セルのHP1/HP2比率を調整
+  let newFixedHp1 = 0;
+  const upperNewNormal = [];
+  for (const idx of emptyAll) {
+    const suit = assignedSuit.get(idx);
+    if (suit === "rainbow" || idx >= bottomStart) newFixedHp1 += 1;
+    else upperNewNormal.push(idx);
+  }
+  const targetHp1 = Math.max(existingHp1 + newFixedHp1, Math.min(SHATTER_TOTAL, Math.floor(Number(cfg.hp1Total) || 36)));
+  const extraHp1 = Math.max(0, Math.min(upperNewNormal.length, targetHp1 - existingHp1 - newFixedHp1));
+  const hp1Set = new Set(shuffleArray(upperNewNormal).slice(0, extraHp1));
+
+  const drops = [];
+  for (let c = 0; c < SHATTER_COLS; c++) {
+    const colEmpty = emptyByCol[c];
+    if (colEmpty.length === 0) continue;
+    const dist = colEmpty.length;
+    for (const idx of colEmpty) {
+      const suit = assignedSuit.get(idx);
+      const isRainbow = suit === "rainbow";
+      const isBottom = idx >= bottomStart;
+      const dir = SHATTER_SUIT_DIR[suit] || "h";
+      const hp = (isRainbow || isBottom || hp1Set.has(idx)) ? 1 : 2;
+      cells[idx] = { idx, suit, hp, maxHp: isRainbow ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
+      drops.push({ fromIdx: -1, toIdx: idx, dist });
+    }
+  }
+  const finalHp1 = cells.filter((x) => x && !x.broken && x.hp === 1).length;
+  return { drops, hp1Count: finalHp1 };
 }
 
 function findShatterCeilingPaths(cells, startIndices) {
@@ -2261,7 +2347,7 @@ function runShatterWaveChain(modeObj, initialBroken, steps, waveState, isModeB =
     let rainbowLabel = "";
     for (const src of justBroken) {
       if (src.suit === "rainbow" || src.kind === "rainbow") {
-        const rb = triggerRainbowEffect(modeObj.cells, src.idx, dmgMap, isModeB);
+        const rb = triggerRainbowEffect(modeObj.cells, src.idx, dmgMap, isModeB, Boolean(src.forceColClear));
         waveSources.push({ idx: src.idx, dir: rb.effect });
         if (!rainbowLabel) rainbowLabel = rb.label;
       } else {
@@ -2339,7 +2425,7 @@ function runShatterChainSteps(modeObj, suits, isModeB) {
     if (!c || c.broken) continue;
     if (c.suit === "rainbow") {
       c.hp = 0; c.broken = true;
-      justBroken.push(c);
+      justBroken.push(isModeB ? { ...c, forceColClear: true } : c);
       startBrokenIndices.push(c.idx);
       broken0.push({ idx: c.idx, suit: c.suit, kind: c.kind });
       continue;
@@ -2492,7 +2578,7 @@ function applyShatterHits(suits) {
     broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, steps: stepsA, allShatter: allShatterA, chainCount: resA.waveState.chain || 0 });
   }
 
-  // --- Type B：全列初期0.04倍・5連鎖〜PO連動大幅ODDSアップ・虹縦消しなし・毎回満杯補充 ---
+  // --- Type B：全列初期0.04倍・5連鎖〜PO連動大幅ODDSアップ・重力落下→虹最下段特例縦消し→上から不足分補充 ---
   const mB = game.shatter.modeB;
   if (!Array.isArray(mB.ceilingLevels) || mB.ceilingLevels.length !== SHATTER_COLS) {
     mB.ceilingLevels = new Array(SHATTER_COLS).fill(1);
@@ -2501,60 +2587,127 @@ function applyShatterHits(suits) {
     mB.ceilingRates = SHATTER_B_CEILING_BASE.slice();
   }
   const resB = runShatterChainSteps(mB, suits, true);
-  const stepsB = resB.steps, totalBrokenB = resB.totalBroken;
+  const stepsB = resB.steps;
+  let totalBrokenB = resB.totalBroken;
 
   let allShatterB = false;
   let reachedColsCount = 0;
-  if (totalBrokenB > 0) {
-    mB.brokenTotal = (mB.brokenTotal || 0) + totalBrokenB;
-    const paths = findShatterCeilingPaths(mB.cells, resB.startBrokenIndices);
-    reachedColsCount = paths.length;
-    if (paths.length > 0) {
-      let pathGain = 0;
-      const reachedCols = [];
-      for (const p of paths) {
-        const colRate = Number(mB.ceilingRates[p.col]) || 0.04;
-        p.rate = colRate;
-        pathGain = round2(pathGain + colRate);
-        reachedCols.push(p.col);
-      }
-      mB.totalRate = round2((mB.totalRate || 0) + pathGain);
-      mB.ceilingHitsTotal = (mB.ceilingHitsTotal || 0) + paths.length;
-      mB.maxCeilingColsInOne = Math.max(mB.maxCeilingColsInOne || 0, paths.length);
-      stepsB.push({
-        kind: "path",
-        chain: 0,
-        ceilingUpCol: -1,
-        ceilingUpAdd: 0,
-        label: `天井到達！！${paths.length}列の配当を獲得！`,
-        paths,
-        reachedCols,
-        ceilingRates: mB.ceilingRates.slice(),
-        ceilingLevels: mB.ceilingLevels.slice(),
-        cells: cloneShatterCells(mB.cells),
-      });
-    }
 
+  const awardShatterBCeilingPaths = (startIndices) => {
+    const paths = findShatterCeilingPaths(mB.cells, startIndices);
+    if (paths.length === 0) return;
+    let pathGain = 0;
+    const reachedCols = [];
+    for (const p of paths) {
+      const colRate = Number(mB.ceilingRates[p.col]) || 0.04;
+      p.rate = colRate;
+      pathGain = round2(pathGain + colRate);
+      reachedCols.push(p.col);
+    }
+    reachedColsCount += paths.length;
+    mB.totalRate = round2((mB.totalRate || 0) + pathGain);
+    mB.ceilingHitsTotal = (mB.ceilingHitsTotal || 0) + paths.length;
+    mB.maxCeilingColsInOne = Math.max(mB.maxCeilingColsInOne || 0, reachedColsCount);
+    stepsB.push({
+      kind: "path",
+      chain: 0,
+      ceilingUpCol: -1,
+      ceilingUpAdd: 0,
+      label: `天井到達！！${paths.length}列の配当を獲得！`,
+      paths,
+      reachedCols,
+      ceilingRates: mB.ceilingRates.slice(),
+      ceilingLevels: mB.ceilingLevels.slice(),
+      cells: cloneShatterCells(mB.cells),
+    });
+  };
+
+  if (totalBrokenB > 0) {
+    const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
+    awardShatterBCeilingPaths(resB.startBrokenIndices);
     if (mB.cells.every((c) => c.broken)) {
       allShatterB = true;
       mB.allShatterCount = (mB.allShatterCount || 0) + 1;
     }
 
-    // 毎回ブロックは満杯まで補充（UP済みの天井配当・レベルはそのまま維持）
-    const refilled = createShatterBoardB(mB.ceilingLevels, mB.ceilingRates);
-    mB.ceilingRates = refilled.ceilingRates;
+    // 重力落下 → 虹ブロックが最下段まで落下した場合は特例で縦1列消去＆連鎖
+    for (let gLoop = 0; gLoop < 6; gLoop++) {
+      const dropsB = applyShatterGravity(mB.cells);
+      if (dropsB.length > 0) {
+        stepsB.push({
+          kind: "gravity",
+          chain: 0,
+          ceilingUpCol: -1,
+          ceilingUpAdd: 0,
+          label: "重力落下！",
+          drops: dropsB,
+          ceilingRates: mB.ceilingRates.slice(),
+          ceilingLevels: mB.ceilingLevels.slice(),
+          cells: cloneShatterCells(mB.cells),
+        });
+      }
+      const bottomRainbows = [];
+      const rbBrokenEv = [];
+      for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
+        const c = mB.cells[idx];
+        if (c && !c.broken && c.suit === "rainbow") {
+          c.hp = 0; c.broken = true;
+          bottomRainbows.push({ ...c, forceColClear: true });
+          rbBrokenEv.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+        }
+      }
+      if (bottomRainbows.length === 0) break;
+
+      totalBrokenB += bottomRainbows.length;
+      resB.waveState.chain += 1;
+      let rbUpCol = -1, rbUpAdd = 0;
+      if (resB.waveState.chain >= 5) {
+        const up = upgradeOneShatterBCeilingCol(mB);
+        rbUpCol = up.col;
+        rbUpAdd = up.addRate;
+      }
+      stepsB.push({
+        kind: "rainbow_active",
+        wave: resB.waveState.wave,
+        chain: resB.waveState.chain,
+        ceilingUpCol: rbUpCol,
+        ceilingUpAdd: rbUpAdd,
+        label: rbUpCol >= 0
+          ? `${resB.waveState.chain}れんさ！ 虹落下・縦ライン消去＆天井+${Math.round(rbUpAdd * 100)}%！`
+          : `${resB.waveState.chain}れんさ！ 特例・虹縦ライン消去！`,
+        cracked: [],
+        broken: rbBrokenEv,
+        sources: [],
+        ceilingRates: mB.ceilingRates.slice(),
+        ceilingLevels: mB.ceilingLevels.slice(),
+        cells: cloneShatterCells(mB.cells),
+      });
+      totalBrokenB += runShatterWaveChain(mB, bottomRainbows, stepsB, resB.waveState, true);
+      awardShatterBCeilingPaths(bottomRainbows.map((x) => x.idx));
+      if (!allShatterB && mB.cells.every((c) => c.broken)) {
+        allShatterB = true;
+        mB.allShatterCount = (mB.allShatterCount || 0) + 1;
+      }
+    }
+
+    mB.brokenTotal = (mB.brokenTotal || 0) + totalBrokenB;
+
+    // 落下後、不足分だけ上から降ってくる補充（残存ブロックと天井配当はそのまま維持）
+    const refilled = refillShatterBoardB(mB.cells);
     mB.hp1Count = refilled.hp1Count;
-    mB.cells = refilled.cells;
-    stepsB.push({
-      kind: "refill",
-      chain: 0,
-      ceilingUpCol: -1,
-      ceilingUpAdd: 0,
-      label: "ブロック満杯補充！",
-      ceilingRates: mB.ceilingRates.slice(),
-      ceilingLevels: mB.ceilingLevels.slice(),
-      cells: cloneShatterCells(mB.cells),
-    });
+    if (refilled.drops.length > 0) {
+      stepsB.push({
+        kind: "refill",
+        chain: 0,
+        ceilingUpCol: -1,
+        ceilingUpAdd: 0,
+        label: "上からブロック補充！",
+        drops: refilled.drops,
+        ceilingRates: mB.ceilingRates.slice(),
+        ceilingLevels: mB.ceilingLevels.slice(),
+        cells: cloneShatterCells(mB.cells),
+      });
+    }
 
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || rec.baccarat.type !== "B") continue;
