@@ -7867,8 +7867,8 @@
 
     const handleAudioUnlockGesture = () => {
       ensureAudio(() => {
-        if (appScreen === "game" && bgmOn && serverState && bgmPlayer.needsUnlock && !bgmPlayInFlight) {
-          bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
+        if (bgmOn && bgmPlayer.needsUnlock && !bgmPlayInFlight) {
+          if (typeof syncScreenBgm === "function") syncScreenBgm(true);
         }
       });
     };
