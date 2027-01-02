@@ -7246,16 +7246,16 @@
                 <div class="shatter-grid">${cellsHtml}</div>
                 ${shockSvg}
                 ${pathSvg}
-                <div class="shatter-active-line-bar">▲ ACTIVE LINE（最下段のみ作動）▲</div>
+                <div class="shatter-grid">${cellsHtml}</div>
+                ${shockSvg}
               </div>
             </div>
           `;
         }
       }
-        const sType = getCurrentShatterType();
-        const modeObj = sType === "B" ? sh.modeB : sh.modeA;
-        const hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
-        const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
+
+      if (html !== lastPaneHtml) {
+                const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
         setRollTarget("shatter_pay", curMedals, delayMs);
         const spSh = allProg.baccarat || {};
         if (isBetting) {
