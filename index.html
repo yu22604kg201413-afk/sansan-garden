@@ -5325,8 +5325,9 @@
       }
     }
     function showCinemaBanner(text, sub = "", theme = "gold", durationMs = 2800) {
+      if (liteMode) return;
       const el = document.getElementById("cinemaBanner"), main = document.getElementById("cinemaMain"), subEl = document.getElementById("cinemaSub");
-      el.className = "cinema-banner theme-" + theme;
+    el.className = "cinema-banner theme-" + theme;
       main.textContent = text; subEl.textContent = sub || "";
       main.style.animation = "none"; void main.offsetWidth;
       main.style.animation = `bannerPop ${(durationMs / 1000).toFixed(2)}s cubic-bezier(0.2,0.9,0.25,1) forwards`;
