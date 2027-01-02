@@ -9350,6 +9350,29 @@
       setMenuView("options");
       menuModal.classList.add("show");
     });
+    document.getElementById("supportCopyUserIdBtn")?.addEventListener("click", async () => {
+      const msgEl = document.getElementById("supportUidMsg");
+      if (!me.userId) {
+        showAppError("E3007", "ユーザーIDが未取得のためコピーできません");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(me.userId);
+        if (msgEl) { msgEl.className = "uid-msg ok"; msgEl.textContent = "ユーザーIDをコピーしました"; }
+      } catch (e) {
+        if (msgEl) { msgEl.className = "uid-msg err"; msgEl.textContent = "[E3007] コピーに失敗しました。手動で選択してください"; }
+        showAppError("E3007", "クリップボードへのコピーに失敗しました");
+      }
+    });
+    document.getElementById("supportUidSwitchForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = (document.getElementById("supportUidInput")?.value || "").trim();
+      if (!val) {
+        showAppError("E3004", "連携先のユーザーIDを入力してください（例：SS-ABCD-1234）");
+        return;
+      }
+      ws.send(JSON.stringify({ type: "switchUserId", userId: val }));
+    });
     document.getElementById("backToTitleBtn").addEventListener("click", () => {
       setAppScreen("title");
     });
