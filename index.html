@@ -9381,6 +9381,7 @@
         devVerifiedPass = val;
         document.getElementById("devSecretPanel").style.display = "block";
         msgEl.className = "uid-msg ok"; msgEl.textContent = "裏設定メニューを解除しました";
+        if (window.LiveOpsUI) window.LiveOpsUI.onDevUnlocked();
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: "devAction", password: devVerifiedPass, action: "getInquiries" }));
         }
