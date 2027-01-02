@@ -4908,6 +4908,7 @@ wss.on("connection", (ws, req) => {
           sendError(ws, "E4099", "開発用パスワードが一致しません");
           return;
         }
+        if (liveOps && liveOps.handleDevAction(ws, player, msg, sendError)) return;
         const act = String(msg.action || "");
         if (act === "forceSansanJp") {
           const ok = startSansanJackpotGame(Date.now());
