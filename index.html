@@ -9036,13 +9036,74 @@
       }
     }
 
+    function buildLobbyWheelBgSvg() {
+      const outerCols = [
+        "#f39c12","#3498db","#2ecc71","#e84393","#9b59b6",
+        "#f39c12","#3498db","#2ecc71","#e84393","#2c1618",
+        "#f39c12","#3498db","#2ecc71","#e84393","#9b59b6",
+        "#f39c12","#3498db","#2ecc71","#e84393","#1f4d3a",
+      ];
+      const innerCols = ["#f59e0b","#38bdf8","#10b981","#ec4899","#a855f7","#fbbf24","#06b6d4"];
+      const outerDots = outerCols.map((col, i) => {
+        const a = (i / 20) * Math.PI * 2;
+        const x = (160 + Math.cos(a) * 102).toFixed(1);
+        const y = (160 + Math.sin(a) * 102).toFixed(1);
+        return `<circle cx="${x}" cy="${y}" r="11.5" fill="${col}" stroke="#fff3c4" stroke-width="1.4" opacity="0.92"/>`;
+      }).join("");
+      const innerDots = innerCols.map((col, i) => {
+        const a = (i / 7) * Math.PI * 2 - 0.35;
+        const x = (160 + Math.cos(a) * 44).toFixed(1);
+        const y = (160 + Math.sin(a) * 44).toFixed(1);
+        return `<circle cx="${x}" cy="${y}" r="11" fill="${col}" stroke="#ffffff" stroke-width="1.5" opacity="0.94"/>`;
+      }).join("");
+      return `
+        <div class="lobby-card-bg-wheel" aria-hidden="true">
+          <svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="lwBase" cx="50%" cy="46%" r="54%">
+                <stop offset="0%" stop-color="#1f3e44"/>
+                <stop offset="62%" stop-color="#0e2025"/>
+                <stop offset="100%" stop-color="#050b0e"/>
+              </radialGradient>
+              <radialGradient id="lwHub" cx="35%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#fff9db"/>
+                <stop offset="52%" stop-color="#d8a234"/>
+                <stop offset="100%" stop-color="#5e3c07"/>
+              </radialGradient>
+              <radialGradient id="lwBall" cx="32%" cy="28%" r="68%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="58%" stop-color="#dbe7f0"/>
+                <stop offset="100%" stop-color="#5b6d7e"/>
+              </radialGradient>
+            </defs>
+            <circle cx="160" cy="160" r="148" fill="url(#lwBase)" stroke="#d8b25e" stroke-width="6"/>
+            <circle cx="160" cy="160" r="139" fill="none" stroke="#39d9a3" stroke-width="2.4" opacity="0.72"/>
+            <circle cx="160" cy="160" r="102" fill="none" stroke="rgba(255,242,198,0.22)" stroke-width="1.4"/>
+            ${outerDots}
+            <circle cx="160" cy="160" r="76" fill="#091519" stroke="#c89a3d" stroke-width="4.5"/>
+            <circle cx="160" cy="160" r="69" fill="#132a30" stroke="rgba(57,217,163,0.52)" stroke-width="1.8"/>
+            ${innerDots}
+            <circle cx="160" cy="160" r="18" fill="url(#lwHub)" stroke="#fff6cc" stroke-width="1.8"/>
+            <path d="M 52 94 A 126 126 0 0 1 138 36" fill="none" stroke="rgba(255,248,220,0.45)" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="144" cy="36" r="8.5" fill="url(#lwBall)" stroke="#ffffff" stroke-width="1.1"/>
+          </svg>
+        </div>
+      `;
+    }
+    const LOBBY_WHEEL_BG_HTML = buildLobbyWheelBgSvg();
+
     let lastLobbyHtml = "";
     function renderLobbyGames() {
       const grid = document.getElementById("lobbyGameGrid");
-      if (!grid) return;
       const st = serverState;
+      const sjpStatusEl = document.getElementById("lobbySjpStatus");
+      if (sjpStatusEl) {
+        const isSjpLive = Boolean(st && (st.phase === "SANSAN_JP" || (st.sansanJp && st.sansanJp.active)));
+        sjpStatusEl.textContent = isSjpLive ? "🔥 ただいま開催中！" : "1日1回突発開催";
+        sjpStatusEl.classList.toggle("is-live", isSjpLive);
+      }
+      if (!grid) return;
       const online = st ? Number(st.onlineCount || 0) : 0;
-      const pool = st ? Number(st.sansanJpPool || 1000) : 1000;
       const phaseTxt = getLobbyPhaseLabel(st);
       const html = LOBBY_GAMES.map((g) => {
         if (!g.available) {
@@ -9064,6 +9125,7 @@
         }
         return `
           <div class="lobby-game-card" role="button" tabindex="0" data-lobby-enter="${escapeHtml(g.id)}">
+            ${LOBBY_WHEEL_BG_HTML}
             <div>
               <div class="lobby-card-top">
                 <span class="lobby-live-pill"><span class="rank-online-dot"></span>LIVE · ${escapeHtml(phaseTxt)}</span>
@@ -9074,7 +9136,7 @@
             </div>
             <div class="lobby-stats-row">
               <span class="lobby-stat-pill num-3d">参加 ${online}人</span>
-              <span class="lobby-stat-pill num-3d">SANSAN JP ${pool.toLocaleString()}</span>
+              <span class="lobby-stat-pill">バルーン / ビンゴ25 / タワー / シャッター</span>
             </div>
             <div class="lobby-play-bar">
               <span style="font-size:0.76rem;color:#a8dec8;font-weight:800;">4ゲーム同時プレイ対応</span>
@@ -9113,6 +9175,12 @@
       document.body.dataset.screen = nextScreen;
       if (nextScreen !== "game") {
         setConfetti(false);
+        clearTimeout(shatterFxTimer);
+        shatterFxState = null;
+        clearTimeout(popAnimTimer);
+        clearTimeout(popAnimTimerA);
+        activePopCols.clear();
+        activePopColsA.clear();
         document.getElementById("cinemaBanner")?.classList.remove("show");
         document.getElementById("resultShowcase")?.classList.remove("show");
         document.getElementById("sansanJpOverlay")?.classList.remove("show");
@@ -9138,7 +9206,6 @@
         window.dispatchEvent(new Event("resize"));
       }
     }
-
     document.getElementById("titleStartBtn").addEventListener("click", () => {
       ensureAudio();
       setAppScreen("lobby");
