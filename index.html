@@ -7686,10 +7686,10 @@
     document.getElementById("bgmBtn").addEventListener("click", (e) => {
       bgmOn = !bgmOn;
       e.target.textContent = bgmOn ? "🎵 BGM:ON" : "🔇 BGM:OFF";
-      if (!bgmOn) bgmPlayer.stop();
+      if (!bgmOn || appScreen !== "game") bgmPlayer.stop();
       else {
         ensureAudio(() => {
-          if (serverState) bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
+          if (serverState && appScreen === "game") bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
         });
       }
     });
