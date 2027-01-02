@@ -5107,6 +5107,8 @@ setInterval(() => {
     }
   }
   stepBalloonASlotTimelines(loopNow);
+  if (liveOps && tickCount % 60 === 0) liveOps.tick(loopNow);
+  stepPhysics(TICK_DT); tickCount += 1;
   stepPhysics(TICK_DT); tickCount += 1;
   if (game.phase !== prevPhase && hasActiveRoundState()) scheduleSaveAll();
   else if (tickCount % 300 === 0 && hasActiveRoundState()) saveAllDataNow();
