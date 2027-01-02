@@ -9224,12 +9224,17 @@
           showAppError("E4099", "先に開発用パスワードを解除してください");
           return;
         }
+        if (devBtn.dataset.devAction === "deleteInquiry") {
+          const targetId = devBtn.dataset.devInqId || "";
+          if (!window.confirm(`お問い合わせ ${targetId} を削除しますか？`)) return;
+        }
         ws.send(JSON.stringify({
           type: "devAction",
           password: devVerifiedPass,
           action: devBtn.dataset.devAction,
           amount: devBtn.dataset.devAmt ? Number(devBtn.dataset.devAmt) : undefined,
           delta: devBtn.dataset.devDelta ? Number(devBtn.dataset.devDelta) : undefined,
+          inquiryId: devBtn.dataset.devInqId || undefined,
         }));
         return;
       }
