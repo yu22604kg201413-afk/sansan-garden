@@ -6,6 +6,43 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const esbuild = require("esbuild");
 
+const INQUIRY_WEBHOOK_URL = process.env.INQUIRY_WEBHOOK_URL || "";
+const INQUIRY_CATEGORY_LABELS = {
+  bug: "不具合・エラー報告",
+  billing: "メダル・チケットについて",
+  account: "アカウント・データ連携",
+  feedback: "ご意見・ご要望",
+  other: "その他",
+};
+const inquiryCooldowns = new Map();
+const recentInquiries = [];
+
+async function notifyInquiryWebhook(entry) {
+  if (!INQUIRY_WEBHOOK_URL) return;
+  try {
+    await fetch(INQUIRY_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        embeds: [{
+          title: `📩 新規お問い合わせ [${entry.id}]`,
+          color: 0xf6c453,
+          fields: [
+            { name: "種別", value: INQUIRY_CATEGORY_LABELS[entry.category] || entry.category, inline: true },
+            { name: "プレイヤー", value: `${entry.playerName} (${entry.userId})`, inline: true },
+            { name: "環境", value: `Ver.${entry.appVersion} / ${entry.screen}`, inline: true },
+            { name: "返信先連絡先", value: entry.contact || "未記入", inline: false },
+            { name: "お問い合わせ内容", value: entry.body.slice(0, 1000), inline: false },
+          ],
+          timestamp: entry.createdAt,
+        }],
+      }),
+    });
+  } catch (err) {
+    console.error("[INQUIRY WEBHOOK ERROR]", err && err.message ? err.message : err);
+  }
+}
+
 const PORT = process.env.PORT || 3000;
 const CONFIG_PATH = path.join(__dirname, "config.json");
 const DATA_PATH = path.join(__dirname, "players_data.json");
