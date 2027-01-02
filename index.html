@@ -6880,10 +6880,14 @@
                 <div class="shatter-rule-title">Type A：全消しボーナス＆200個加速配当</div>
                 <div class="shatter-rule-desc">St.1=1.0倍から全消し毎に上昇！NOHITで次HP1追加、200個目から2個毎に加速配当</div>
               </div>
-              <div class="shatter-rule-card ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">
-                <div class="shatter-rule-title">Type B：HP1/HP2混在・天井通り道配当</div>
-                <div class="shatter-rule-desc">天井までの通り道を作ると到達列の配当獲得！毎回満杯補充・全消しで天井配当UP</div>
-              </div>
+              const isGrandFx = Boolean(curStep && (curStep.kind === "reset" || curStep.kind === "gradeup" || (curStep.kind === "path" && (curStep.paths || []).length >= 3)));
+          const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
+          const calloutText = !curStep ? ""
+            : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
+            : curStep.kind === "gradeup" ? (curStep.label || "CEILING GRADE UP!!")
+            : curStep.kind === "rainbow_active" ? "RAINBOW GET!!"
+            : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
+            : (fx && fx.chainCount >= 10 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
             </div>
             ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
           `;
