@@ -5586,7 +5586,7 @@
     let confettiActive = false, confettiPieces = [];
     const CONFETTI_COLORS = ["#ffe066","#ff6b6b","#7bed9f","#70a1ff","#ff9ff3","#ffffff","#ffa502"];
     function setConfetti(active) {
-      if (liteMode) active = false;
+      if (liteMode || appScreen !== "game") active = false;
       if (active === confettiActive) return;
       confettiActive = active;
       confettiCanvas.style.display = active ? "block" : "none";
