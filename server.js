@@ -4838,7 +4838,7 @@ wss.on("connection", (ws, req) => {
           sendError(ws, "E4008", "ミッションIDが指定されていません");
           return;
         }
-        const def = MISSION_DEFS.find((m) => m.id === missionId);
+        const def = getActiveMissionDefs(player).find((m) => m.id === missionId);
         if (!def) {
           sendError(ws, "E4004", "対象のミッションが見つかりません");
           return;
