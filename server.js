@@ -1961,7 +1961,11 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
 // ===== ステンドグラス・シャッター（縦9×横8＝72マス・最下段作動・色別固定方向・レインボー連鎖） =====
 const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER_COLS;
 
-function buildShatterColumnSuits(rainbowCount = 4) {
+if (stepsB.length > 0) {
+    mB.fxSeq = (mB.fxSeq || 0) + 1;
+    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: totalBrokenB + grandRemCount });
+  }
+}
   const grid = new Array(SHATTER_TOTAL);
   const colExtraPos = [];
   for (let c = 0; c < SHATTER_COLS; c++) {
