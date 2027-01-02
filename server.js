@@ -4417,10 +4417,12 @@ wss.on("connection", (ws, req) => {
           appVersion: String(msg.appVersion || "-").slice(0, 20),
           screen: String(msg.screen || "-").slice(0, 20),
           createdAt: new Date(now).toISOString(),
+          resolved: false,
         };
         recentInquiries.unshift(entry);
         if (recentInquiries.length > 100) recentInquiries.pop();
         console.log("[INQUIRY]", JSON.stringify(entry));
+        saveInquiriesNow();
         notifyInquiryWebhook(entry);
         ws.send(JSON.stringify({ type: "inquiryResult", ok: true, inquiryId }));
         return;
