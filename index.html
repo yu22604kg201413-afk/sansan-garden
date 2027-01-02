@@ -6901,7 +6901,10 @@
           const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
           const calloutText = !curStep ? ""
             : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
-            : curStep.kind === "rainbow_active" ? `${curChain > 0 ? `${curChain}れんさ！ ` : ""}RAINBOW GET!!`
+            : curStep.kind === "rainbow_active"
+              ? (sType === "B"
+                  ? `${curChain > 0 ? `${curChain}れんさ！ ` : ""}${upCol >= 0 ? `虹縦消し＆天井+${Math.round((Number(curStep.ceilingUpAdd) || 0) * 100)}%!!` : "特例！虹縦ライン消去!!"}`
+                  : `${curChain > 0 ? `${curChain}れんさ！ ` : ""}RAINBOW GET!!`)
             : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
             : (curStep.kind === "break" && curChain >= 1)
               ? (upCol >= 0 ? `${curChain}れんさ！ 天井+${Math.round((Number(curStep.ceilingUpAdd) || 0) * 100)}%!!` : `${curChain}れんさ！`)
