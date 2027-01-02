@@ -4468,6 +4468,11 @@ wss.on("connection", (ws, req) => {
         return;
       }
 
+      if (msg.type === "submitInquiry") {
+        if (liveOps) liveOps.handleSubmitInquiry(ws, player, msg);
+        return;
+      }
+
       if (msg.type === "setName") {
         if (player.isDiscord) {
           sendError(ws, "E3005", "Discord連携中は名前を変更できません");
