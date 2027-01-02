@@ -9465,6 +9465,89 @@
       }
       ws.send(JSON.stringify({ type: "switchUserId", userId: val }));
     });
+
+    // お問い合わせフォーム送信制御
+    let inquirySending = false, inquiryTimeoutTimer = null;
+    const inquiryBodyEl = document.getElementById("inquiryBodyInput");
+    const inquiryCountEl = document.getElementById("inquiryCharCount");
+    const inquirySubmitBtn = document.getElementById("inquirySubmitBtn");
+    const inquiryMsgEl = document.getElementById("inquiryMsg");
+
+    function updateInquiryCharCount() {
+      if (!inquiryBodyEl || !inquiryCountEl) return;
+      inquiryCountEl.textContent = `${inquiryBodyEl.value.length.toLocaleString()} / 1,000`;
+    }
+    inquiryBodyEl?.addEventListener("input", updateInquiryCharCount);
+
+    function handleInquiryResult(msg) {
+      clearTimeout(inquiryTimeoutTimer);
+      inquirySending = false;
+      if (inquirySubmitBtn) {
+        inquirySubmitBtn.disabled = false;
+        inquirySubmitBtn.textContent = "送信する";
+      }
+      if (msg.ok) {
+        const refId = msg.inquiryId ? `（受付番号: ${msg.inquiryId}）` : "";
+        if (inquiryMsgEl) {
+          inquiryMsgEl.className = "uid-msg ok";
+          inquiryMsgEl.textContent = `お問い合わせを受け付けました${refId}`;
+        }
+        if (inquiryBodyEl) inquiryBodyEl.value = "";
+        updateInquiryCharCount();
+        showNotice(`お問い合わせを送信しました${refId}`);
+      } else {
+        const errText = msg.error || "送信に失敗しました";
+        if (inquiryMsgEl) {
+          inquiryMsgEl.className = "uid-msg err";
+          inquiryMsgEl.textContent = errText;
+        }
+        showAppError("E3010", errText);
+      }
+    }
+
+    document.getElementById("inquiryForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (inquirySending) return;
+      const category = document.getElementById("inquiryCategory")?.value || "other";
+      const contact = (document.getElementById("inquiryContactInput")?.value || "").trim().slice(0, 80);
+      const body = (inquiryBodyEl?.value || "").trim();
+      if (body.length < 10) {
+        const err = "お問い合わせ内容は10文字以上で入力してください";
+        if (inquiryMsgEl) { inquiryMsgEl.className = "uid-msg err"; inquiryMsgEl.textContent = err; }
+        showAppError("E3010", err);
+        return;
+      }
+      if (ws.readyState !== WebSocket.OPEN) {
+        showAppError("E1006", "サーバー未接続のためお問い合わせを送信できません");
+        return;
+      }
+      inquirySending = true;
+      if (inquirySubmitBtn) {
+        inquirySubmitBtn.disabled = true;
+        inquirySubmitBtn.textContent = "送信中…";
+      }
+      if (inquiryMsgEl) { inquiryMsgEl.className = "uid-msg"; inquiryMsgEl.textContent = "送信しています…"; }
+      ws.send(JSON.stringify({
+        type: "submitInquiry",
+        category,
+        contact,
+        body: body.slice(0, 1000),
+        appVersion: APP_VERSION,
+        screen: appScreen,
+      }));
+      clearTimeout(inquiryTimeoutTimer);
+      inquiryTimeoutTimer = setTimeout(() => {
+        if (!inquirySending) return;
+        inquirySending = false;
+        if (inquirySubmitBtn) {
+          inquirySubmitBtn.disabled = false;
+          inquirySubmitBtn.textContent = "送信する";
+        }
+        const err = "サーバーからの応答がタイムアウトしました";
+        if (inquiryMsgEl) { inquiryMsgEl.className = "uid-msg err"; inquiryMsgEl.textContent = err; }
+        showAppError("E3010", err);
+      }, 8000);
+    });
     document.getElementById("backToTitleBtn").addEventListener("click", () => {
       setAppScreen("title");
     });
