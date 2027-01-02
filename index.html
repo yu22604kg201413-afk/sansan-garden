@@ -6119,20 +6119,24 @@
         document.getElementById("stepBadge").classList.toggle("jp-ready", isReady);
         document.getElementById("jpValBox").classList.toggle("jp-ready-box", isReady);
         if (me.userId) { try { localStorage.setItem("sansan_user_id", me.userId); } catch (e) {} }
-        const uidText = document.getElementById("myUserIdText");
-        if (uidText) uidText.textContent = me.userId || "—";
+        ["myUserIdText", "supportUserIdText"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = me.userId || "—";
+        });
         updateNameLockUI();
         updateBulkBar();
         if (typeof renderInboxAndItems === "function") renderInboxAndItems();
         if (typeof renderLevelAndMissions === "function") renderLevelAndMissions();
       } else if (msg.type === "userIdResult") {
-        const msgEl = document.getElementById("uidMsg");
+        const msgEls = ["uidMsg", "supportUidMsg"].map((id) => document.getElementById(id)).filter(Boolean);
         if (msg.ok) {
           try { localStorage.setItem("sansan_user_id", msg.userId); } catch (e) {}
-          if (msgEl) { msgEl.className = "uid-msg ok"; msgEl.textContent = msg.alreadySame ? "すでにこのユーザーIDを使用しています" : `共有完了：${msg.name}（${msg.userId}）`; }
-          const inp = document.getElementById("uidInput"); if (inp) inp.value = "";
-        } else if (msgEl) {
-          msgEl.className = "uid-msg err"; msgEl.textContent = msg.error || "切替に失敗しました";
+          const text = msg.alreadySame ? "すでにこのユーザーIDを使用しています" : `連携完了：${msg.name}（${msg.userId}）`;
+          msgEls.forEach((el) => { el.className = "uid-msg ok"; el.textContent = text; });
+          ["uidInput", "supportUidInput"].forEach((id) => { const inp = document.getElementById(id); if (inp) inp.value = ""; });
+        } else {
+          const errText = msg.error || "連携に失敗しました";
+          msgEls.forEach((el) => { el.className = "uid-msg err"; el.textContent = errText; });
         }
       } else if (msg.type === "rankingData") {
         renderRankingData(msg);
