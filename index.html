@@ -4593,6 +4593,48 @@
         </div>
       </div>
 
+      <!-- お問い合わせ -->
+      <div class="menu-view" data-menu-view="inquiry">
+        <div class="menu-sub-head">
+          <span class="menu-sub-title">お問い合わせ</span>
+          <button type="button" class="btn-small title-only-btn" data-menu-open="support">← サポートへ</button>
+          <button type="button" class="btn-small non-title-only-btn" data-menu-open="info">← 各種情報へ</button>
+        </div>
+        <div style="max-width:640px;margin:0 auto;">
+          <div class="menu-info-card">
+            <form class="inquiry-form" id="inquiryForm" autocomplete="off">
+              <div class="inquiry-meta-bar">
+                <span>自動添付：</span>
+                <span class="inquiry-meta-pill num-3d" id="inquiryMetaUid">ID: —</span>
+                <span class="inquiry-meta-pill" id="inquiryMetaName">名前: —</span>
+                <span class="inquiry-meta-pill num-3d" id="inquiryMetaVer">Ver. —</span>
+              </div>
+              <label class="auto-field">お問い合わせ種別
+                <select class="auto-select" id="inquiryCategory">
+                  <option value="bug">不具合・エラー報告</option>
+                  <option value="billing">メダル・チケットについて</option>
+                  <option value="account">アカウント・データ連携</option>
+                  <option value="feedback">ご意見・ご要望</option>
+                  <option value="other">その他</option>
+                </select>
+              </label>
+              <label class="auto-field">返信先の連絡先（任意：Discord ID / メールアドレス等）
+                <input class="uid-input" id="inquiryContactInput" type="text" maxlength="80" style="text-transform:none;letter-spacing:0;" placeholder="返信が必要な場合のみご記入ください" />
+              </label>
+              <label class="auto-field">お問い合わせ内容（10〜1,000文字）
+                <textarea class="inquiry-textarea" id="inquiryBodyInput" maxlength="1000" placeholder="発生した状況・日時・エラーコードなどをご記入ください"></textarea>
+              </label>
+              <div class="inquiry-foot-row">
+                <span class="inquiry-count num-3d" id="inquiryCharCount">0 / 1,000</span>
+                <button type="submit" class="comp-ok-btn" id="inquirySubmitBtn" style="padding:8px 26px;font-size:0.88rem;">送信する</button>
+              </div>
+              <div class="uid-msg" id="inquiryMsg"></div>
+            </form>
+            <div class="modal-subnote">※調査のため、送信時のユーザーID・バージョン情報が自動で添付されます。</div>
+          </div>
+        </div>
+      </div>
+
       <!-- お知らせ -->
       <div class="menu-view" data-menu-view="notice">
         <div class="menu-sub-head">
