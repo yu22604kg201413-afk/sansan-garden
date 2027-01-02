@@ -1048,29 +1048,29 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・レインボー対応）
+// ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・POはなびら＆レインボー数依存）
 const SHATTER_SUIT_DIR = { sun: "h", drop: "v", leaf: "v", flower: "cross", rainbow: "rainbow" };
 const SHATTER_A_PO_TABLE = [
-  { hp2Count: 44, rainbows: 2, rateScale: 0.72, clearBase: 1.80 },
-  { hp2Count: 40, rainbows: 2, rateScale: 0.80, clearBase: 2.00 },
-  { hp2Count: 36, rainbows: 3, rateScale: 0.88, clearBase: 2.20 },
-  { hp2Count: 33, rainbows: 3, rateScale: 0.94, clearBase: 2.35 },
-  { hp2Count: 30, rainbows: 4, rateScale: 1.00, clearBase: 2.50 },
-  { hp2Count: 26, rainbows: 4, rateScale: 1.08, clearBase: 2.75 },
-  { hp2Count: 22, rainbows: 5, rateScale: 1.18, clearBase: 3.00 },
-  { hp2Count: 18, rainbows: 5, rateScale: 1.28, clearBase: 3.30 },
-  { hp2Count: 14, rainbows: 6, rateScale: 1.40, clearBase: 3.60 },
+  { flowers: 9,  rainbows: 1 }, // Lv.1
+  { flowers: 11, rainbows: 2 }, // Lv.2
+  { flowers: 13, rainbows: 2 }, // Lv.3
+  { flowers: 15, rainbows: 3 }, // Lv.4
+  { flowers: 18, rainbows: 4 }, // Lv.5（標準）
+  { flowers: 21, rainbows: 5 }, // Lv.6
+  { flowers: 24, rainbows: 6 }, // Lv.7
+  { flowers: 27, rainbows: 7 }, // Lv.8
+  { flowers: 30, rainbows: 8 }, // Lv.9
 ];
 const SHATTER_B_PO_TABLE = [
-  { hp2Count: 46, keyHp3: 3, rainbows: 2, chargePerBreak: 0.004, grandBase: 0.24 },
-  { hp2Count: 42, keyHp3: 2, rainbows: 2, chargePerBreak: 0.005, grandBase: 0.28 },
-  { hp2Count: 38, keyHp3: 2, rainbows: 3, chargePerBreak: 0.005, grandBase: 0.31 },
-  { hp2Count: 35, keyHp3: 1, rainbows: 3, chargePerBreak: 0.006, grandBase: 0.34 },
-  { hp2Count: 32, keyHp3: 0, rainbows: 4, chargePerBreak: 0.006, grandBase: 0.38 },
-  { hp2Count: 28, keyHp3: 0, rainbows: 4, chargePerBreak: 0.007, grandBase: 0.43 },
-  { hp2Count: 24, keyHp3: 0, rainbows: 5, chargePerBreak: 0.008, grandBase: 0.48 },
-  { hp2Count: 20, keyHp3: 0, rainbows: 5, chargePerBreak: 0.009, grandBase: 0.55 },
-  { hp2Count: 16, keyHp3: 0, rainbows: 6, chargePerBreak: 0.011, grandBase: 0.62 },
+  { flowers: 8,  rainbows: 1 }, // Lv.1
+  { flowers: 10, rainbows: 1 }, // Lv.2
+  { flowers: 12, rainbows: 2 }, // Lv.3
+  { flowers: 14, rainbows: 3 }, // Lv.4
+  { flowers: 17, rainbows: 4 }, // Lv.5（標準）
+  { flowers: 20, rainbows: 5 }, // Lv.6
+  { flowers: 23, rainbows: 6 }, // Lv.7
+  { flowers: 26, rainbows: 7 }, // Lv.8
+  { flowers: 30, rainbows: 8 }, // Lv.9
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
