@@ -391,7 +391,7 @@ function normalizePlayerItems(raw) {
   return out;
 }
 function getDefaultItemExpiresAt(itemId, nowMs = Date.now()) {
-  const def = ITEM_DEFS[itemId];
+  const def = getEffectiveItemDef(itemId);
   if (def && def.defaultExpireDays > 0) return nowMs + def.defaultExpireDays * 24 * 60 * 60 * 1000;
   return 0;
 }
