@@ -5543,14 +5543,16 @@
             if (cur.kind === "gravity" && Array.isArray(cur.drops)) {
               for (const d of cur.drops) dropMap.set(d.toIdx, d.dist || 1);
             }
-            if (cur.kind === "path" || cur.kind === "gradeup" || cur.kind === "rainbow_active") {
+            if (cur.kind === "path" || cur.kind === "rainbow_active") {
               playSfx("special");
             } else if (cur.kind === "reset") {
               playGrandShatterSound(evScale);
             } else if (cur.kind === "break") {
               if (Array.isArray(cur.broken) && cur.broken.length > 0) playGlassShatterSound(cur.wave || 0, evScale);
               else playGlassCrackSound(evScale);
-            } else if (cur.kind === "crack") {
+              if (Number.isInteger(cur.ceilingUpCol) && cur.ceilingUpCol >= 0) playSfx("special");
+            }
+            else if (cur.kind === "crack") {
               playGlassCrackSound(evScale);
             } else if (cur.kind === "gravity" || cur.kind === "refill") {
               playSfx("collect");
