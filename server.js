@@ -550,7 +550,7 @@ function applyInboxRewardToPlayer(p, entry) {
   }
   if (entry.kind === "item" && entry.itemId) {
     addPlayerItem(p, entry.itemId, amt);
-    const def = ITEM_DEFS[entry.itemId];
+    const def = getEffectiveItemDef(entry.itemId);
     return `${def ? def.name : entry.itemId} ×${amt}`;
   }
   return "";
