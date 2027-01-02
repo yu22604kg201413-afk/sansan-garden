@@ -1996,8 +1996,14 @@ function buildShatterColumnSuits(flowerCount = 18, rainbowCount = 4) {
 
 function calcShatterAClearBonus(stage) {
   const s = Math.max(1, Math.floor(Number(stage) || 1));
-  const table = [0, 1.20, 2.00, 3.00, 4.20, 5.60];
-  return s < table.length ? table[s] : round2(5.60 + (s - 5) * 1.50);
+  const table = [0, 1.00, 1.80, 2.80, 4.00, 5.50];
+  return s < table.length ? table[s] : round2(5.50 + (s - 5) * 1.50);
+}
+
+// 累計200個以降、2個ごとに加速的に伸びるブロック配当（tickNo: 1=200個目, 2=202個目...）
+function calcShatterABlockTickRate(tickNo) {
+  const k = Math.max(1, Math.floor(Number(tickNo) || 1));
+  return round2(0.02 + (k - 1) * 0.005 + Math.pow(Math.max(0, k - 10), 1.35) * 0.002);
 }
 
 function buildShatterBCeilingRates(grade = 1) {
@@ -2015,15 +2021,15 @@ function createShatterBoardA(stage = 1, carryHp1Bonus = 0, poLevel = null) {
   for (let i = 0; i < bottomStart; i++) {
     if (suits72[i] !== "rainbow") upperNormal.push(i);
   }
-  // 前ステージのNOHIT蓄積分だけ、上段に初めから割れてるHP1ブロックを追加配置
   const bonusHp1 = Math.max(0, Math.min(upperNormal.length, Math.floor(Number(carryHp1Bonus) || 0)));
   const hp1Set = new Set(shuffleArray(upperNormal).slice(0, bonusHp1));
   const cells = suits72.map((suit, idx) => {
     const isRainbow = suit === "rainbow";
     const isBottom = idx >= bottomStart;
     const dir = SHATTER_SUIT_DIR[suit] || "h";
-    const hp = isRainbow ? 2 : (isBottom || hp1Set.has(idx)) ? 1 : 2;
-    return { idx, suit, hp, maxHp: isBottom ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
+    // レインボーブロックのみデフォルトHP1（最下段およびNOHIT追加分もHP1）
+    const hp = (isRainbow || isBottom || hp1Set.has(idx)) ? 1 : 2;
+    return { idx, suit, hp, maxHp: (isRainbow || isBottom) ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
   });
   return {
     stage,
@@ -2038,11 +2044,10 @@ function createShatterBoardA(stage = 1, carryHp1Bonus = 0, poLevel = null) {
 function createShatterBoardB(grade = 1, poLevel = null) {
   const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
   const suits72 = buildShatterColumnSuits(cfg.flowers, cfg.rainbows);
-  // シャッターBはすべてのブロックがHP1のひび割れブロック
   const cells = suits72.map((suit, idx) => {
     const isRainbow = suit === "rainbow";
     const dir = SHATTER_SUIT_DIR[suit] || "h";
-    return { idx, suit, hp: 1, maxHp: 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
+    return { idx, suit, hp: 1, maxHp: isRainbow ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
   });
   return {
     grade,
@@ -2060,7 +2065,7 @@ function createInitialShatterState() {
     modeA: {
       stage: 1, rows: SHATTER_ROWS, cols: SHATTER_COLS,
       totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0,
-      nextStageHp1Bonus: 0, blockBonusPer2: 0.04,
+      nextStageHp1Bonus: 0, nextBlockBonusRate: calcShatterABlockTickRate(1),
       fxSeq: 0, clearBonusRate: bA.clearBonusRate, cells: bA.cells,
     },
     modeB: {
@@ -2175,64 +2180,11 @@ function findShatterCeilingPaths(cells, startIndices) {
   return paths;
 }
 
-function runShatterChainSteps(modeObj, suits, isModeB) {
-  const steps = [];
-  const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
-  let justBroken = [];
-  const cracked0 = [], broken0 = [];
-  let totalBroken = 0;
-  const startBrokenIndices = [];
-
-  // AB共に一番下の段のみ入賞の色で作動（レインボーは抽選色では作動しない）
-  for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
-    const c = modeObj.cells[idx];
-    if (!c || c.broken || c.suit === "rainbow" || !suits.includes(c.suit)) continue;
-    c.hp -= 1;
-    if (c.hp <= 0) {
-      c.hp = 0; c.broken = true;
-      justBroken.push(c);
-      startBrokenIndices.push(c.idx);
-      broken0.push({ idx: c.idx, suit: c.suit, kind: c.kind });
-    } else {
-      cracked0.push(c.idx);
-    }
-  }
-
-  if (broken0.length === 0 && cracked0.length === 0) {
-    if (!isModeB) {
-      // Type A のNOHIT効果：NEXTステージ突入時のHP1ブロック追加（+3個）
-      modeObj.nextStageHp1Bonus = Math.min(64, (modeObj.nextStageHp1Bonus || 0) + 3);
-      steps.push({
-        kind: "nohit",
-        wave: 0,
-        label: `NO HIT：NEXTステージHP1ブロック +3（計${modeObj.nextStageHp1Bonus}個）`,
-        cracked: [],
-        broken: [],
-        sources: [],
-        cells: cloneShatterCells(modeObj.cells),
-      });
-    }
-    // Type B はNOHIT効果なし
-    return { steps, totalBroken: 0, startBrokenIndices };
-  }
-
-  const lbl0 = broken0.length > 0
-    ? `最下段作動：${broken0.length}枚粉砕！方向衝撃波！`
-    : `最下段ヒット：${cracked0.length}枚にヒビ！`;
-  steps.push({
-    kind: broken0.length > 0 ? "break" : "crack",
-    wave: 0,
-    label: lbl0,
-    cracked: cracked0,
-    broken: broken0,
-    sources: [],
-    cells: cloneShatterCells(modeObj.cells),
-  });
-  totalBroken += broken0.length;
-
-  let wave = 0;
-  while (justBroken.length > 0 && wave < 14) {
-    wave += 1;
+function runShatterWaveChain(modeObj, initialBroken, steps, waveState) {
+  let justBroken = initialBroken.slice();
+  let brokenAdded = 0;
+  while (justBroken.length > 0 && waveState.wave < 16) {
+    waveState.wave += 1;
     const nextBroken = [], dmgMap = new Map(), waveSources = [];
     let rainbowLabel = "";
     for (const src of justBroken) {
@@ -2265,23 +2217,89 @@ function runShatterChainSteps(modeObj, suits, isModeB) {
       const wLabel = rainbowLabel
         ? `${rainbowLabel}（${wBroken.length}枚粉砕）`
         : wBroken.length > 0
-          ? `${wave}連鎖：${wBroken.length}枚粉砕！`
+          ? `${waveState.wave}連鎖：${wBroken.length}枚粉砕！`
           : `衝撃波波及：${wCracked.length}枚にヒビ！`;
       steps.push({
         kind: wBroken.length > 0 ? "break" : "crack",
-        wave,
+        wave: waveState.wave,
         label: wLabel,
         cracked: wCracked,
         broken: wBroken,
         sources: waveSources,
         cells: cloneShatterCells(modeObj.cells),
       });
-      totalBroken += wBroken.length;
+      brokenAdded += wBroken.length;
     }
     justBroken = nextBroken;
   }
+  return brokenAdded;
+}
 
-  return { steps, totalBroken, startBrokenIndices };
+function runShatterChainSteps(modeObj, suits, isModeB) {
+  const steps = [];
+  const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
+  let justBroken = [];
+  const cracked0 = [], broken0 = [];
+  let totalBroken = 0;
+  const startBrokenIndices = [];
+  const waveState = { wave: 0 };
+
+  // AB共に一番下の段のみ入賞の色で作動（レインボーは抽選色では作動せず、最下段到達または衝撃波で獲得）
+  for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
+    const c = modeObj.cells[idx];
+    if (!c || c.broken) continue;
+    if (c.suit === "rainbow") {
+      // アクティブラインにあるレインボーを即獲得＆発動
+      c.hp = 0; c.broken = true;
+      justBroken.push(c);
+      startBrokenIndices.push(c.idx);
+      broken0.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+      continue;
+    }
+    if (!suits.includes(c.suit)) continue;
+    c.hp -= 1;
+    if (c.hp <= 0) {
+      c.hp = 0; c.broken = true;
+      justBroken.push(c);
+      startBrokenIndices.push(c.idx);
+      broken0.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+    } else {
+      cracked0.push(c.idx);
+    }
+  }
+
+  if (broken0.length === 0 && cracked0.length === 0) {
+    if (!isModeB) {
+      modeObj.nextStageHp1Bonus = Math.min(64, (modeObj.nextStageHp1Bonus || 0) + 3);
+      steps.push({
+        kind: "nohit",
+        wave: 0,
+        label: `NO HIT：NEXTステージHP1ブロック +3（計${modeObj.nextStageHp1Bonus}個）`,
+        cracked: [],
+        broken: [],
+        sources: [],
+        cells: cloneShatterCells(modeObj.cells),
+      });
+    }
+    return { steps, totalBroken: 0, startBrokenIndices, waveState };
+  }
+
+  const lbl0 = broken0.length > 0
+    ? `最下段作動：${broken0.length}枚粉砕！方向衝撃波！`
+    : `最下段ヒット：${cracked0.length}枚にヒビ！`;
+  steps.push({
+    kind: broken0.length > 0 ? "break" : "crack",
+    wave: 0,
+    label: lbl0,
+    cracked: cracked0,
+    broken: broken0,
+    sources: [],
+    cells: cloneShatterCells(modeObj.cells),
+  });
+  totalBroken += broken0.length;
+  totalBroken += runShatterWaveChain(modeObj, justBroken, steps, waveState);
+
+  return { steps, totalBroken, startBrokenIndices, waveState };
 }
 
 function countShatterABlockTicks(totalBroken) {
@@ -2293,15 +2311,42 @@ function applyShatterHits(suits) {
     game.shatter = createInitialShatterState();
   }
 
-  // --- Type A：全消しボーナス（クリアごとに上昇）＋累計200個目から2個ごとブロック配当＋NOHITでNEXTステージHP1追加 ---
+  // --- Type A：全消しボーナス（St.1=1.0倍〜上昇）＋200個以降2個ごと加速配当＋最下段到達レインボー獲得 ---
   const mA = game.shatter.modeA;
   const resA = runShatterChainSteps(mA, suits, false);
-  const stepsA = resA.steps, totalBrokenA = resA.totalBroken;
+  const stepsA = resA.steps;
+  let totalBrokenA = resA.totalBroken;
 
   if (totalBrokenA > 0) {
-    const dropsA = applyShatterGravity(mA.cells);
-    if (dropsA.length > 0) {
-      stepsA.push({ kind: "gravity", label: "重力落下：新しい最下段がセット！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
+    const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
+    for (let gLoop = 0; gLoop < 6; gLoop++) {
+      const dropsA = applyShatterGravity(mA.cells);
+      if (dropsA.length > 0) {
+        stepsA.push({ kind: "gravity", label: "重力落下：新しい最下段がセット！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
+      }
+      // 重力落下でアクティブライン（最下段）に到達したレインボーを自動獲得＆発動
+      const bottomRainbows = [];
+      const rbBrokenEv = [];
+      for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
+        const c = mA.cells[idx];
+        if (c && !c.broken && c.suit === "rainbow") {
+          c.hp = 0; c.broken = true;
+          bottomRainbows.push(c);
+          rbBrokenEv.push({ idx: c.idx, suit: c.suit, kind: c.kind });
+        }
+      }
+      if (bottomRainbows.length === 0) break;
+      totalBrokenA += bottomRainbows.length;
+      stepsA.push({
+        kind: "rainbow_active",
+        wave: resA.waveState.wave,
+        label: `アクティブライン到達！RAINBOW獲得（${bottomRainbows.length}個）`,
+        cracked: [],
+        broken: rbBrokenEv,
+        sources: [],
+        cells: cloneShatterCells(mA.cells),
+      });
+      totalBrokenA += runShatterWaveChain(mA, bottomRainbows, stepsA, resA.waveState);
     }
   }
 
@@ -2309,9 +2354,13 @@ function applyShatterHits(suits) {
   if (totalBrokenA > 0) {
     const prevBrokenA = mA.brokenTotal || 0;
     const nextBrokenA = prevBrokenA + totalBrokenA;
-    const blockTicks = countShatterABlockTicks(nextBrokenA) - countShatterABlockTicks(prevBrokenA);
-    let gainA = round2(blockTicks * (Number(mA.blockBonusPer2) || 0.04));
-
+    const prevTicks = countShatterABlockTicks(prevBrokenA);
+    const nextTicks = countShatterABlockTicks(nextBrokenA);
+    let gainA = 0;
+    for (let t = prevTicks + 1; t <= nextTicks; t++) {
+      gainA = round2(gainA + calcShatterABlockTickRate(t));
+    }
+    mA.nextBlockBonusRate = calcShatterABlockTickRate(nextTicks + 1);
     mA.brokenTotal = nextBrokenA;
     mA.maxChain = Math.max(mA.maxChain || 0, totalBrokenA);
 
@@ -2393,7 +2442,6 @@ function applyShatterHits(suits) {
       });
     }
 
-    // 1回ごとにブロックは満杯まで補充される
     const refilled = createShatterBoardB(mB.grade || 1);
     mB.ceilingRates = refilled.ceilingRates;
     mB.cells = refilled.cells;
