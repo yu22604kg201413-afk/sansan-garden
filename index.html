@@ -5551,7 +5551,7 @@
         if (nextCard && nextCard.cells) {
           const curOpened = new Set(), newly = [];
           nextCard.cells.forEach((c, idx) => { if (c.opened && c.num > 0) { curOpened.add(idx); if (!prevBingoOpened.has(idx)) newly.push(idx); } });
-          if (curOpened.size < prevBingoOpened.size) newlyOpenedBingoCells.clear();
+          if (liteMode || curOpened.size < prevBingoOpened.size) newlyOpenedBingoCells.clear();
           else if (newly.length > 0 && serverState && serverState.phase !== "BETTING") {
             newly.forEach((i) => newlyOpenedBingoCells.add(i));
             clearTimeout(bingoFlashTimer);
