@@ -8939,12 +8939,29 @@
       }
     }
 
+    function syncScreenBgm(force = false) {
+      if (!bgmOn) {
+        bgmPlayer.stop();
+        return;
+      }
+      if (appScreen === "title") {
+        bgmPlayer.syncToServer("title", 0, 0, 1, force);
+      } else if (appScreen === "lobby") {
+        bgmPlayer.syncToServer("lobby", 0, 0, 1, force);
+      } else if (appScreen === "game") {
+        if (serverState) {
+          bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, force);
+        } else {
+          bgmPlayer.stop();
+        }
+      }
+    }
+
     function setAppScreen(nextScreen) {
       if (!["title", "lobby", "game"].includes(nextScreen)) return;
       appScreen = nextScreen;
       document.body.dataset.screen = nextScreen;
       if (nextScreen !== "game") {
-        bgmPlayer.stop();
         setConfetti(false);
         document.getElementById("cinemaBanner")?.classList.remove("show");
         document.getElementById("resultShowcase")?.classList.remove("show");
@@ -8959,11 +8976,14 @@
         } else {
           updateTitleConnStatus();
         }
+        syncScreenBgm(true);
       } else {
         lastPaneHtml = "";
         if (serverState) {
-          if (bgmOn) bgmPlayer.syncToServer(serverState.bgmScene, serverState.bgmStartedAt, serverState.bgmServerNow, serverState.bgmEpoch, true);
+          syncScreenBgm(true);
           updateUI();
+        } else {
+          bgmPlayer.stop();
         }
         window.dispatchEvent(new Event("resize"));
       }
