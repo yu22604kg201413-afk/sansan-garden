@@ -3758,6 +3758,53 @@
       color: #b7d2ce;
       letter-spacing: 0.08em;
     }
+    .title-top-actions {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 9420;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .title-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 7px;
+      min-width: 118px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(216, 178, 94, 0.58);
+      background: linear-gradient(180deg, rgba(24, 42, 46, 0.94), rgba(9, 17, 20, 0.96));
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .title-action-btn:hover {
+      border-color: var(--brass-hi);
+      background: linear-gradient(180deg, rgba(34, 58, 62, 0.96), rgba(14, 26, 30, 0.98));
+      transform: translateY(-1px);
+    }
+    .title-action-btn:active { transform: translateY(1px); }
+    .title-action-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      color: #ffe58f;
+      flex: 0 0 auto;
+    }
+    .title-only-btn { display: none; }
+    body[data-screen="title"] .title-only-btn { display: inline-flex; }
+    body[data-screen="title"] .non-title-only-btn { display: none !important; }
+    @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+      .title-top-actions { top: 8px; right: 8px; gap: 6px; }
+      .title-action-btn { min-width: 100px; padding: 6px 10px; font-size: 0.74rem; border-radius: 10px; }
+      .title-action-btn svg { width: 15px; height: 15px; }
+    }
 
     /* ===== ロビー画面 ===== */
     .lobby-screen {
