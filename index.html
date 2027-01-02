@@ -6099,7 +6099,7 @@
           clearTimeout(shatterFxTimer);
           shatterFxState = null;
         }
-        if (bgmOn) bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
+        if (bgmOn && appScreen === "game") bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
         else bgmPlayer.stop();
 
         if (Array.isArray(msg.balls) && msg.balls.length > 0) {
