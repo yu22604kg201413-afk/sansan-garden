@@ -4785,7 +4785,7 @@ wss.on("connection", (ws, req) => {
           sendError(ws, "E4006", "使用するアイテムが選択されていません");
           return;
         }
-        const def = ITEM_DEFS[itemId];
+        const def = getEffectiveItemDef(itemId);
         if (!def) {
           sendError(ws, "E4006", "存在しないアイテムです");
           return;
