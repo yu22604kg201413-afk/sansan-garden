@@ -7053,8 +7053,8 @@
               c.broken ? "broken" : `hp-${Math.min(3, Math.max(1, c.hp))}`,
               isOnPath ? "on-path" : "",
               isCracking ? "is-cracking" : "",
-              dropRows > 0 ? "is-dropping" : "",
-              isRefillStep ? "is-refilling" : "",
+              (dropRows > 0 && !isRefillStep) ? "is-dropping" : "",
+              (dropRows > 0 && isRefillStep) ? "is-refilling" : "",
             ].filter(Boolean).join(" ");
             const dropStyle = dropRows > 0 ? ` style="--drop-rows:${dropRows};"` : "";
             return `<div class="${cls}"${dropStyle}>${topTag}${showCrack ? crackSvg : ""}${!c.broken ? `<div class="shatter-cell-ico">${markSvg || gemSvg(c.suit)}</div>` : ""}${ev ? buildShardsHtml(ev) : ""}</div>`;
