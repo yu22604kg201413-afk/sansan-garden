@@ -4899,6 +4899,8 @@
 
     function getUpcomingBgmScenes(scene, pattern) {
       const suf = pattern === "B" ? "_b" : "";
+      if (scene === "title") return ["lobby"];
+      if (scene === "lobby") return ["betting", "title"];
       if (scene === "betting") return [`ball_1${suf}`, "special", "result"];
       if (scene === "ball_1" || scene === "ball_1_b") return [`ball_2${suf}`, "special", "revival_outer", "result"];
       if (scene === "ball_2" || scene === "ball_2_b") return [`ball_3${suf}`, "special", "result"];
