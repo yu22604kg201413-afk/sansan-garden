@@ -5650,8 +5650,12 @@
 
     // 演出・通知・チャット
     function showNotice(text) { const bar = document.getElementById("noticeBar"); bar.textContent = text; bar.style.display = "block"; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { bar.style.display = "none"; }, 4200); }
-    function showJpGainToast(addedSteps, addedValue, sourceLabel = "") { const el = document.getElementById("jpGainToast"); el.textContent = `${sourceLabel ? `【${sourceLabel}】 ` : ""}STEP +${addedSteps} / MY JP +${addedValue.toLocaleString()}`; el.style.display = "block"; clearTimeout(jpToastTimer); jpToastTimer = setTimeout(() => { el.style.display = "none"; }, 3400); }
+    function showJpGainToast(addedSteps, addedValue, sourceLabel = "") {
+      if (appScreen !== "game") return;
+      const el = document.getElementById("jpGainToast"); el.textContent = `${sourceLabel ? `【${sourceLabel}】 ` : ""}STEP +${addedSteps} / MY JP +${addedValue.toLocaleString()}`; el.style.display = "block"; clearTimeout(jpToastTimer); jpToastTimer = setTimeout(() => { el.style.display = "none"; }, 3400);
+    }
     function showTowerOddsToast(suits, maxStreak, addPct = 0, totalBonusPct = 0) {
+      if (appScreen !== "game") return;
       const el = document.getElementById("towerUpToast");
       el.textContent = `TOWER ${maxStreak >= 4 ? "3連+" : "3連"} ODDS +${addPct}%（累計 +${totalBonusPct}%）`;
       el.style.display = "block";
@@ -5662,7 +5666,7 @@
       }
     }
     function showCinemaBanner(text, sub = "", theme = "gold", durationMs = 2800) {
-      if (liteMode) return;
+      if (liteMode || appScreen !== "game") return;
       const el = document.getElementById("cinemaBanner"), main = document.getElementById("cinemaMain"), subEl = document.getElementById("cinemaSub");
     el.className = "cinema-banner theme-" + theme;
       main.textContent = text; subEl.textContent = sub || "";
