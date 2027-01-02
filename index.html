@@ -5734,14 +5734,19 @@
             if (cur.kind === "gravity" && Array.isArray(cur.drops)) {
               for (const d of cur.drops) dropMap.set(d.toIdx, d.dist || 1);
             }
-            if (cur.kind === "grand") playGrandShatterSound(evScale);
-            else if (cur.kind === "break" || cur.kind === "nohit") {
+            if (cur.kind === "path" || cur.kind === "gradeup") {
+              playSfx("special");
+            } else if (cur.kind === "reset") {
+              playGrandShatterSound(evScale);
+            } else if (cur.kind === "break") {
               if (Array.isArray(cur.broken) && cur.broken.length > 0) playGlassShatterSound(cur.wave || 0, evScale);
               else playGlassCrackSound(evScale);
             } else if (cur.kind === "crack") {
               playGlassCrackSound(evScale);
-            } else if (cur.kind === "gravity") {
+            } else if (cur.kind === "gravity" || cur.kind === "refill") {
               playSfx("collect");
+            } else if (cur.kind === "nohit") {
+              playSfx("rim");
             }
             shatterFxState = {
               seq: msg.seq || Date.now(),
@@ -5751,16 +5756,20 @@
               step: cur,
               dropMap,
               allShatter: Boolean(msg.allShatter),
-              grandShatter: Boolean(msg.grandShatter),
-              grandRemCount: Number(msg.grandRemCount) || 0,
+              reachedColsCount: Number(msg.reachedColsCount) || 0,
               chainCount: Number(msg.chainCount) || 0,
             };
             lastPaneHtml = "";
             updateGamePane();
             stepIdx += 1;
-            const waitMs = cur.kind === "grand" ? 900 : cur.kind === "gravity" ? 520 : cur.kind === "reset" ? 680 : 520;
-            shatterFxTimer = setTimeout(playNextStep, isLast ? 760 : waitMs);
-          };
+            const waitMs =
+              cur.kind === "path" ? 1300 :
+              cur.kind === "gradeup" ? 950 :
+              cur.kind === "reset" ? 820 :
+              cur.kind === "gravity" || cur.kind === "refill" ? 480 :
+              cur.kind === "nohit" ? 680 : 480;
+            shatterFxTimer = setTimeout(playNextStep, isLast ? 780 : waitMs);
+          }
           playNextStep();
         }
       } else if (msg.type === "towerOddsUp") {
