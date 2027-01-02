@@ -5735,16 +5735,22 @@
             lastLevelUpSeq = b.levelUpSeq;
             const snapshotNext = b.next ? JSON.parse(JSON.stringify(b.next)) : null;
             clearTimeout(lvUpDelayTimer);
-            lvUpDelayTimer = setTimeout(() => {
-              if (!serverState || !serverState.balloon || serverState.balloon.stage !== lastBalloonStage) return;
+            if (liteMode) {
               displayedNextLayer = snapshotNext;
-              showLvUpAnim = true; lvBoostActive = true;
+              showLvUpAnim = false; lvBoostActive = false;
               lastPaneHtml = ""; updateGamePane();
-              clearTimeout(lvUpTimer);
-              lvUpTimer = setTimeout(() => { showLvUpAnim = false; lastPaneHtml = ""; updateGamePane(); }, 1650);
-              clearTimeout(lvBoostTimer);
-              lvBoostTimer = setTimeout(() => { lvBoostActive = false; lastPaneHtml = ""; updateGamePane(); }, 1200);
-            }, 3000);
+            } else {
+              lvUpDelayTimer = setTimeout(() => {
+                if (!serverState || !serverState.balloon || serverState.balloon.stage !== lastBalloonStage) return;
+                displayedNextLayer = snapshotNext;
+                showLvUpAnim = true; lvBoostActive = true;
+                lastPaneHtml = ""; updateGamePane();
+                clearTimeout(lvUpTimer);
+                lvUpTimer = setTimeout(() => { showLvUpAnim = false; lastPaneHtml = ""; updateGamePane(); }, 1650);
+                clearTimeout(lvBoostTimer);
+                lvBoostTimer = setTimeout(() => { lvBoostActive = false; lastPaneHtml = ""; updateGamePane(); }, 1200);
+              }, 3000);
+            }
           }
         }
 
