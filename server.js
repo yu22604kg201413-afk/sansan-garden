@@ -1052,26 +1052,39 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
 // A: はなびら＆レインボー数でPO制御 ／ B: HP1ブロック数でPO制御（標準Lv.5で72マス中36個がHP1・36個がHP2）
 const SHATTER_SUIT_DIR = { sun: "h", drop: "v", leaf: "v", flower: "cross", rainbow: "rainbow" };
 const SHATTER_A_PO_TABLE = [
-  { flowers: 9,  rainbows: 1 }, // Lv.1
-  { flowers: 11, rainbows: 2 }, // Lv.2
-  { flowers: 13, rainbows: 2 }, // Lv.3
-  { flowers: 15, rainbows: 3 }, // Lv.4
-  { flowers: 18, rainbows: 4 }, // Lv.5（標準）
-  { flowers: 21, rainbows: 5 }, // Lv.6
-  { flowers: 24, rainbows: 6 }, // Lv.7
-  { flowers: 27, rainbows: 7 }, // Lv.8
-  { flowers: 30, rainbows: 8 }, // Lv.9
+  { flowers: 9,  rainbows: 1, stage1Hp1: 0  }, // Lv.1
+  { flowers: 11, rainbows: 2, stage1Hp1: 1  }, // Lv.2
+  { flowers: 13, rainbows: 2, stage1Hp1: 2  }, // Lv.3
+  { flowers: 15, rainbows: 3, stage1Hp1: 3  }, // Lv.4
+  { flowers: 18, rainbows: 4, stage1Hp1: 4  }, // Lv.5（標準）
+  { flowers: 21, rainbows: 5, stage1Hp1: 6  }, // Lv.6
+  { flowers: 24, rainbows: 6, stage1Hp1: 8  }, // Lv.7
+  { flowers: 27, rainbows: 7, stage1Hp1: 10 }, // Lv.8
+  { flowers: 30, rainbows: 8, stage1Hp1: 12 }, // Lv.9
 ];
 const SHATTER_B_PO_TABLE = [
   { hp1Total: 22, flowers: 17, rainbows: 4 }, // Lv.1（HP1少・HP2多）
   { hp1Total: 26, flowers: 17, rainbows: 4 }, // Lv.2
   { hp1Total: 30, flowers: 17, rainbows: 4 }, // Lv.3
   { hp1Total: 33, flowers: 17, rainbows: 4 }, // Lv.4
-  { hp1Total: 36, flowers: 17, rainbows: 4 }, // Lv.5（標準：HP1とHP2がちょうど半分ずつ）
+  { hp1Total: 36, flowers: 17, rainbows: 4 }, // Lv.5（標準：HP1とHP2が半分ずつ）
   { hp1Total: 40, flowers: 17, rainbows: 4 }, // Lv.6
   { hp1Total: 45, flowers: 17, rainbows: 4 }, // Lv.7
   { hp1Total: 51, flowers: 17, rainbows: 4 }, // Lv.8
   { hp1Total: 58, flowers: 17, rainbows: 4 }, // Lv.9（HP1多・HP2少）
+];
+// シャッターB：5連鎖以上の天井ODDSアップ加算量（初期0.04倍を抑え、UPに大きく軍配を張る9段階PO抽選）
+const SHATTER_B_ODDS_UP_VALUES = [0.08, 0.14, 0.22, 0.35, 0.55, 0.85, 1.30, 2.00];
+const SHATTER_B_ODDS_UP_WEIGHTS = [
+  [0.48, 0.30, 0.13, 0.06, 0.020, 0.007, 0.002, 0.001], // Lv.1
+  [0.36, 0.31, 0.18, 0.09, 0.040, 0.014, 0.004, 0.002], // Lv.2
+  [0.24, 0.28, 0.23, 0.14, 0.070, 0.028, 0.009, 0.003], // Lv.3
+  [0.15, 0.23, 0.24, 0.19, 0.110, 0.052, 0.020, 0.008], // Lv.4
+  [0.08, 0.16, 0.22, 0.22, 0.160, 0.095, 0.045, 0.020], // Lv.5（標準）
+  [0.04, 0.10, 0.16, 0.21, 0.210, 0.150, 0.085, 0.045], // Lv.6
+  [0.02, 0.05, 0.10, 0.16, 0.220, 0.210, 0.150, 0.090], // Lv.7
+  [0.01, 0.02, 0.05, 0.10, 0.170, 0.230, 0.240, 0.180], // Lv.8
+  [0.00, 0.01, 0.02, 0.05, 0.110, 0.210, 0.300, 0.300], // Lv.9
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
@@ -1079,7 +1092,9 @@ function getShatterAPoCfg(poLevel = rollPoLevel()) {
 function getShatterBPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_B_PO_TABLE[clampPoLevel(poLevel) - 1];
 }
-
+function rollShatterBOddsUp(poLevel = rollPoLevel()) {
+  return SHATTER_B_ODDS_UP_VALUES[pickWeightedIndex(SHATTER_B_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
+}
 const SP_NON_JPC_WEIGHTS = [
   [0.84, 0.13, 0.03],
   [0.76, 0.19, 0.05],
