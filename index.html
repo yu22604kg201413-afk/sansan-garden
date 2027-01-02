@@ -6859,10 +6859,10 @@
             <div class="split-with-odds"><div class="tower-main-col"><div class="tower-visual-box"><div class="tower-info-top"><span class="tower-target-pill">TARGET ${getTowerChoiceLabel(activeCh)} ${targetNameMap[activeCh] || ""}</span><span class="num-3d">${curSteps}F</span><span class="num-3d" style="color:#ffe07d;"><span data-roll="tower_pay"></span></span></div><div class="tower-stack">${blocksHtml}${curSteps > 0 ? `<div>${crownSvg(true)}</div>` : ""}</div><div class="tower-base"></div></div></div>${buildTowerOddsHtml(curSteps, isPair, refBet, effectiveMult, !hasBet, oddsUpCount > 0)}</div>
           `;
         }
-      } else if (activeTab === "baccarat") {
+     } else if (activeTab === "baccarat") {
         const sh = st.shatter || {
           modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0, nextStageHp1Bonus: 0, nextBlockBonusRate: 0.02, clearBonusRate: 1.00, cells: [] },
-          modeB: { stage: 1, grade: 1, totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0, hp1Count: 36, ceilingRates: [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06], cells: [] },
+          modeB: { stage: 1, grade: 1, totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0, ceilingUpTotal: 0, ceilingLevels: [1, 1, 1, 1, 1, 1, 1, 1], hp1Count: 36, ceilingRates: [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06], cells: [] },
         };
         const sType = getCurrentShatterType();
         const modeObj = sType === "B" ? sh.modeB : sh.modeA;
@@ -6880,14 +6880,10 @@
                 <div class="shatter-rule-title">Type A：全消しボーナス＆200個加速配当</div>
                 <div class="shatter-rule-desc">St.1=1.0倍から全消し毎に上昇！NOHITで次HP1追加、200個目から2個毎に加速配当</div>
               </div>
-              const isGrandFx = Boolean(curStep && (curStep.kind === "reset" || curStep.kind === "gradeup" || (curStep.kind === "path" && (curStep.paths || []).length >= 3)));
-          const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
-          const calloutText = !curStep ? ""
-            : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
-            : curStep.kind === "gradeup" ? (curStep.label || "CEILING GRADE UP!!")
-            : curStep.kind === "rainbow_active" ? "RAINBOW GET!!"
-            : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
-            : (fx && fx.chainCount >= 10 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
+              <div class="shatter-rule-card ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">
+                <div class="shatter-rule-title">Type B：HP1/HP2混在・天井通り道配当</div>
+                <div class="shatter-rule-desc">天井までの通り道で到達列の配当獲得！5れんさ以上で天井配当どれか1つUP（6れんさ〜毎UP）</div>
+              </div>
             </div>
             ${renderAddBetBarHtml("baccarat", isBetting, mySummary.baccarat.bet)}
           `;
@@ -6899,14 +6895,17 @@
           const fxMap = new Map();
           for (const ev of stepBrokenArr) if (!fxMap.has(ev.idx)) fxMap.set(ev.idx, ev);
 
-          const isGrandFx = Boolean(curStep && (curStep.kind === "reset" || curStep.kind === "gradeup" || (curStep.kind === "path" && (curStep.paths || []).length >= 3)));
+          const curChain = Number(curStep && curStep.chain) || 0;
+          const upCol = (curStep && Number.isInteger(curStep.ceilingUpCol)) ? curStep.ceilingUpCol : -1;
+          const isGrandFx = Boolean(curStep && (curStep.kind === "reset" || upCol >= 0 || (curStep.kind === "path" && (curStep.paths || []).length >= 3)));
           const boardShakeCls = curStep ? (isGrandFx ? "is-grand-shaking" : stepBrokenArr.length > 0 ? "is-shaking" : "") : "";
           const calloutText = !curStep ? ""
             : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
-            : curStep.kind === "gradeup" ? (curStep.label || "CEILING GRADE UP!!")
-            : curStep.kind === "rainbow_active" ? "RAINBOW GET!!"
+            : curStep.kind === "rainbow_active" ? `${curChain > 0 ? `${curChain}れんさ！ ` : ""}RAINBOW GET!!`
             : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
-            : (fx && fx.chainCount >= 10 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
+            : (curStep.kind === "break" && curChain >= 1)
+              ? (upCol >= 0 ? `${curChain}れんさ！ 天井UP!!` : `${curChain}れんさ！`)
+              : "";
 
           const crackSvg = `<svg class="shatter-crack-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50 L18 12 M50 50 L84 16 M50 50 L92 64 M50 50 L62 94 M50 50 L14 82 M50 50 L6 46" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
           const shardVectors = [
@@ -6933,14 +6932,14 @@
             : `${modeObj.brokenTotal || 0}/${targets.shatterStockA || 180}`;
           const m2Prog = sType === "B"
             ? `MAX ${modeObj.maxCeilingColsInOne || 0}列`
-            : `MAX ${modeObj.maxChain || 0}連鎖`;
+            : `MAX ${modeObj.maxChain || 0}れんさ`;
 
           const displayCells = (curStep && Array.isArray(curStep.cells) && curStep.cells.length === 72)
             ? curStep.cells
             : (Array.isArray(modeObj.cells) ? modeObj.cells : []);
           const remCells = displayCells.filter((c) => !c.broken).length;
 
-          // 上部ヘッダー情報（A: 特大全消しボーナス枠＋200個加速配当＆NEXT HP1表示 ／ B: HP1/HP2状況＆グレード＆天井8列配当バー）
+          // 上部ヘッダー情報（A: 特大全消しボーナス枠＋200個加速配当＆NEXT HP1表示 ／ B: 5れんさ〜天井1列UP状況＆天井8列配当バー）
           let topInfoHtml = "";
           let ceilingBarHtml = "";
           if (sType === "A") {
@@ -6964,22 +6963,27 @@
               </div>
             `;
           } else {
-            const cRates = Array.isArray(modeObj.ceilingRates) && modeObj.ceilingRates.length === 8
-              ? modeObj.ceilingRates
-              : [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06];
+            const cRates = (curStep && Array.isArray(curStep.ceilingRates) && curStep.ceilingRates.length === 8)
+              ? curStep.ceilingRates
+              : (Array.isArray(modeObj.ceilingRates) && modeObj.ceilingRates.length === 8 ? modeObj.ceilingRates : [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06]);
+            const cLevels = (curStep && Array.isArray(curStep.ceilingLevels) && curStep.ceilingLevels.length === 8)
+              ? curStep.ceilingLevels
+              : (Array.isArray(modeObj.ceilingLevels) && modeObj.ceilingLevels.length === 8 ? modeObj.ceilingLevels : [1, 1, 1, 1, 1, 1, 1, 1]);
             const reachedSet = new Set((curStep && Array.isArray(curStep.reachedCols)) ? curStep.reachedCols : []);
             const liveHp1 = displayCells.filter((c) => !c.broken && c.hp === 1).length;
             const liveHp2 = displayCells.filter((c) => !c.broken && c.hp >= 2).length;
             topInfoHtml = `
               <div class="shatter-sub-strip">
-                <span>天井への通り道で到達列の配当獲得（HP1:${liveHp1} / HP2:${liveHp2}・毎回満杯補充）</span>
-                <span class="shatter-sub-pill active num-3d">CEILING GRADE ${modeObj.grade || 1}</span>
+                <span>5れんさ〜天井1列UP（6れんさ〜毎UP） / HP1:${liveHp1}・HP2:${liveHp2}</span>
+                <span class="shatter-sub-pill active num-3d">天井UP 計${modeObj.ceilingUpTotal || 0}回</span>
               </div>
             `;
             ceilingBarHtml = `<div class="shatter-b-ceiling">${cRates.map((rt, ci) => {
               const cVal = Math.floor(refBet * rt * st.bonusMult);
               setRollTarget(`shatter_b_ceil_${ci}`, cVal, 0);
-              return `<div class="shatter-ceil-slot ${reachedSet.has(ci) ? "is-goal" : ""} num-3d"><span data-roll="shatter_b_ceil_${ci}"></span></div>`;
+              const lv = Number(cLevels[ci]) || 1;
+              const slotCls = reachedSet.has(ci) ? "is-goal" : upCol === ci ? "is-up" : lv > 1 ? "has-up" : "";
+              return `<div class="shatter-ceil-slot ${slotCls} num-3d"><span data-roll="shatter_b_ceil_${ci}"></span></div>`;
             }).join("")}</div>`;
           }
 
@@ -7025,7 +7029,7 @@
           const dropMap = (fx && fx.dropMap) ? fx.dropMap : new Map();
           const isRefillStep = Boolean(curStep && curStep.kind === "refill");
           const stepLabel = curStep
-            ? (curStep.label || (curStep.kind === "gravity" ? "重力落下" : curStep.kind === "crack" ? "ヒビ" : `${(curStep.wave || 0)}連鎖`))
+            ? (curStep.label || (curStep.kind === "gravity" ? "重力落下" : curStep.kind === "crack" ? "ヒビ" : `${curChain || curStep.wave || 1}れんさ！`))
             : "";
 
           const SUIT_DIR_SYMBOL = { sun: "━", drop: "┃", leaf: "┃", flower: "╋", rainbow: "虹" };
@@ -7035,7 +7039,6 @@
             const dropRows = dropMap.get(c.idx) || 0;
             const isBottomRow = c.idx >= 64;
             const isOnPath = pathCellSet.has(c.idx);
-            // A・B共通：HP1の通常ブロックにはヒビを表示、HP2はヒビなし（レインボーはデフォルトHP1のためヒビなし）
             const showCrack = !c.broken && c.hp === 1 && c.maxHp >= 2;
             const dSym = SUIT_DIR_SYMBOL[c.suit] || "";
             const topTag = c.broken ? "" : `<span class="shatter-tag-top">${dSym}</span>`;
@@ -7055,14 +7058,14 @@
           }).join("");
 
           html = `
-            <div class="pane-head"><span class="font-casino">${sType === "B" ? `GRADE ${modeObj.grade || 1}` : `STAGE ${modeObj.stage || 1}`}</span><span>Type ${sType}（${sType === "B" ? "PATH" : "ALL CLEAR"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
+            <div class="pane-head"><span class="font-casino">${sType === "B" ? `CEILING UP ×${modeObj.ceilingUpTotal || 0}` : `STAGE ${modeObj.stage || 1}`}</span><span>Type ${sType}（${sType === "B" ? "PATH" : "ALL CLEAR"}）</span><span class="num-3d" style="font-size:1.12rem;color:var(--neon);">+<span data-roll="shatter_pay"></span></span></div>
             ${renderStepPathsHtml(shDetail, Boolean(spSh.method1Done), m1Prog, Boolean(spSh.method2Done), m2Prog)}
             ${topInfoHtml}
             <div class="shatter-stage">
               ${ceilingBarHtml}
               <div class="shatter-board-wrap is-9x8 ${sType === "B" ? "has-ceil" : ""} ${boardShakeCls}" data-fx-seq="${fx ? fx.seq : 0}">
                 ${(stepLabel && fx) ? `<div class="shatter-step-badge num-3d">${escapeHtml(stepLabel)} (${Number(fx.stepIndex) || 1}/${Number(fx.stepTotal) || 1})</div>` : ""}
-                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}">${escapeHtml(calloutText)}</div>` : ""}
+                ${calloutText ? `<div class="shatter-callout ${isGrandFx ? "is-grand" : ""}" data-step-idx="${fx ? fx.stepIndex : 0}">${escapeHtml(calloutText)}</div>` : ""}
                 <div class="shatter-grid">${cellsHtml}</div>
                 ${shockSvg}
                 ${pathSvg}
@@ -7072,7 +7075,6 @@
           `;
         }
       }
-
       if (html !== lastPaneHtml) {
         const pane = document.getElementById("gamePane");
         pane.innerHTML = html;
