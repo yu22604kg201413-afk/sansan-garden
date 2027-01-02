@@ -37,7 +37,7 @@
     body.mode-revival { --bg-1: #240908; --border: rgba(255,116,66,0.58); --neon: #ff6b35; --neon-glow: rgba(255,107,53,0.55); }
     body.mode-jpc { --bg-1: #180b30; --border: rgba(224,170,255,0.62); --neon: #d980fa; --neon-glow: rgba(217,128,250,0.58); }
 
-- { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     html, body { height: 100%; height: 100dvh; margin: 0; }
     body {
       font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif;
@@ -3279,7 +3279,7 @@
       letter-spacing: 0.08em;
     }
 
-    /* ===== ステンドグラス・シャッター（4×4 粉砕・連鎖シェイク・破片飛散） ===== */
+    /* ===== ステンドグラス・シャッター（9×8 粉砕・連鎖シェイク・破片飛散） ===== */
     @keyframes shatterBoardShake {
       0%, 100% { transform: translate(0, 0) rotate(0deg); }
       18% { transform: translate(-5px, 3px) rotate(-0.8deg); }
@@ -3324,97 +3324,10 @@
       75%, 92% { transform: scale(0.45) rotate(18deg); opacity: 0.12; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .shatter-hud-strip {
-      flex: 0 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      padding: 4px 9px;
-      border-radius: 9px;
-      background: rgba(10, 20, 28, 0.92);
-      border: 1.5px solid rgba(216, 178, 94, 0.42);
-      font-size: 0.74rem;
-      font-weight: 900;
-      color: #e6f4f1;
-      flex-wrap: wrap;
-    }
-    .shatter-hud-strip.is-hot {
-      border-color: #ffe066;
-      background: linear-gradient(90deg, rgba(64, 34, 8, 0.94), rgba(112, 58, 12, 0.92), rgba(64, 34, 8, 0.94));
-      box-shadow: 0 0 16px rgba(255, 224, 102, 0.45);
-    }
-    .shatter-hud-pill {
-      padding: 1px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(216, 178, 94, 0.45);
-      color: #ffe07d;
-      white-space: nowrap;
-    }
-    .shatter-stage {
-      flex: 1 1 auto;
-      min-height: 0;
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      overflow: hidden;
-      container-type: size;
-      container-name: shatterstage;
-    }
-    .shatter-board-wrap {
-      position: relative;
-      width: min(100cqw, 100cqh);
-      height: min(100cqw, 100cqh);
-      max-width: 100%;
-      max-height: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 14px;
-      padding: clamp(4px, 1.4cqmin, 8px);
-      background:
-        radial-gradient(circle at 50% 45%, rgba(255, 232, 140, 0.36) 0%, rgba(57, 217, 163, 0.22) 38%, rgba(16, 28, 42, 0.94) 84%),
-        conic-gradient(from 0deg at 50% 50%, rgba(243,156,18,0.22), rgba(52,152,219,0.22), rgba(46,204,113,0.22), rgba(232,67,147,0.22), rgba(243,156,18,0.22));
-      border: 2.5px solid #d8b25e;
-      box-shadow: inset 0 0 28px rgba(255, 224, 102, 0.25), 0 10px 26px rgba(0, 0, 0, 0.65);
-      overflow: visible;
-    }
-    .shatter-board-wrap.is-shaking { animation: shatterBoardShake 0.42s ease-out; }
-    .shatter-board-wrap.is-grand-shaking { animation: shatterGrandShake 0.68s ease-out; }
     @keyframes shatterDropIn {
       0% { transform: translateY(calc(-100% * var(--drop-rows, 1))); }
       72% { transform: translateY(6%); }
       100% { transform: translateY(0); }
-    }
-    @keyframes revivalGradPulse {
-      0% { background-position: 0% 50%; box-shadow: 0 0 12px rgba(16, 185, 129, 0.55); }
-      50% { background-position: 100% 50%; box-shadow: 0 0 24px rgba(52, 211, 153, 0.95); }
-      100% { background-position: 0% 50%; box-shadow: 0 0 12px rgba(16, 185, 129, 0.55); }
-    }
-    .shatter-board-wrap.is-9x8 {
-      width: min(100cqw, calc(100cqh * 0.92));
-      height: min(100cqh, calc(100cqw * 1.08));
-      aspect-ratio: 8 / 9;
-      padding: clamp(3px, 1.1cqmin, 6px);
-    }
-    .shatter-grid {
-      display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      grid-template-rows: repeat(9, minmax(0, 1fr));
-      gap: clamp(2px, 0.7cqmin, 4px);
-      width: 100%;
-      height: 100%;
-      position: relative;
-      z-index: 2;
-    }
-    .shatter-cell.is-dropping {
-      animation: shatterDropIn 0.34s cubic-bezier(0.22, 0.85, 0.36, 1) both;
-    }
-    .shatter-cell-ico svg {
-      width: clamp(10px, 3.8cqmin, 18px);
-      height: clamp(10px, 3.8cqmin, 18px);
-      display: block;
     }
     @keyframes shatterShockBeam {
       0% { opacity: 1; transform: scale(0.35); }
@@ -3425,230 +3338,6 @@
       0% { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.65), 0 0 4px rgba(255,235,140,0.3); }
       100% { box-shadow: inset 0 0 0 2px #fffbe6, 0 0 11px rgba(255,235,140,0.85); }
     }
-    .shatter-cell.hp-1 {
-      animation: shatterHp1Pulse 1.1s ease-in-out infinite alternate;
-    }
-    .shatter-shock-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 22;
-      overflow: visible;
-    }
-    .shatter-shock-group {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: shatterShockBeam 0.42s ease-out forwards;
-    }
-    .shatter-step-badge {
-      position: absolute;
-      top: 6px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 26;
-      padding: 3px 12px;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 900;
-      white-space: nowrap;
-      background: rgba(8, 16, 22, 0.92);
-      border: 1.5px solid #ffe066;
-      color: #fff3b0;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
-      pointer-events: none;
-    }
-    .shatter-cell {
-      position: relative;
-      border-radius: clamp(6px, 2cqmin, 10px);
-      border: 2px solid rgba(15, 22, 28, 0.92);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      overflow: visible;
-      box-shadow:
-        inset 0 0 0 1.5px rgba(255, 255, 255, 0.42),
-        inset 0 10px 16px rgba(255, 255, 255, 0.22),
-        inset 0 -10px 16px rgba(0, 0, 0, 0.45),
-        0 3px 8px rgba(0, 0, 0, 0.55);
-      transition: transform 0.16s ease, opacity 0.2s ease;
-    }
-    .shatter-cell::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      pointer-events: none;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 44%, transparent 52%);
-    }
-    .shatter-cell.suit-sun { background: linear-gradient(145deg, #fbbf24, #d97706 62%, #78350f); }
-    .shatter-cell.suit-drop { background: linear-gradient(145deg, #38bdf8, #0284c7 62%, #0c4a6e); }
-    .shatter-cell.suit-leaf { background: linear-gradient(145deg, #34d399, #059669 62%, #064e3b); }
-    .shatter-cell.suit-flower { background: linear-gradient(145deg, #f472b6, #db2777 62%, #831843); }
-    .shatter-cell.hp-3 {
-      box-shadow:
-        inset 0 0 0 3px rgba(255, 255, 255, 0.72),
-        inset 0 -12px 18px rgba(0, 0, 0, 0.55),
-        0 4px 10px rgba(0, 0, 0, 0.65);
-    }
-    .shatter-cell.hp-1 {
-      filter: brightness(1.12);
-      box-shadow:
-        inset 0 0 0 1.5px rgba(255, 255, 255, 0.75),
-        inset 0 0 14px rgba(255, 255, 255, 0.45),
-        0 0 10px rgba(255, 240, 160, 0.42);
-    }
-    .shatter-cell.is-cracking { animation: shatterCrackJolt 0.38s ease; }
-    .shatter-cell.kind-gold {
-      border-color: #ffe066;
-      box-shadow: inset 0 0 0 2px #fff9db, 0 0 14px rgba(255, 224, 102, 0.78);
-    }
-    .shatter-cell.kind-bomb {
-      border-color: #e879f9;
-      box-shadow: inset 0 0 0 2px #f5d0fe, 0 0 14px rgba(232, 121, 249, 0.78);
-    }
-    .shatter-cell.kind-key {
-      border-color: #ffe066;
-      box-shadow: inset 0 0 0 2.5px #fff3b0, 0 0 16px rgba(255, 224, 102, 0.85);
-      animation: breatheGlow 1.5s ease-in-out infinite alternate;
-    }
-    .shatter-cell.broken {
-      background: rgba(5, 10, 14, 0.24) !important;
-      border: 1.5px dashed rgba(255, 243, 176, 0.28);
-      box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.62);
-      animation: none;
-    }
-    .shatter-cell.broken::before { display: none; }
-    .shatter-crack-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 4;
-      filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
-    }
-    .shatter-cell-ico {
-      position: relative;
-      z-index: 3;
-      line-height: 1;
-      font-size: clamp(0.85rem, 6.2cqmin, 1.55rem);
-    }
-    .shatter-tag-top {
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      z-index: 5;
-      padding: 0 4px;
-      border-radius: 5px;
-      font-size: clamp(0.42rem, 2.5cqmin, 0.62rem);
-      font-weight: 900;
-      line-height: 1.25;
-      background: rgba(12, 16, 24, 0.82);
-      color: #fff3b0;
-      border: 1px solid rgba(255, 224, 102, 0.65);
-    }
-    .shatter-tag-hp {
-      position: absolute;
-      right: 2px;
-      bottom: 2px;
-      z-index: 5;
-      padding: 0 4px;
-      border-radius: 5px;
-      font-size: clamp(0.42rem, 2.4cqmin, 0.6rem);
-      font-weight: 900;
-      line-height: 1.2;
-      background: rgba(6, 10, 14, 0.78);
-      color: #e2e8f0;
-    }
-    .shatter-shard-wrap {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      z-index: 18;
-      overflow: visible;
-    }
-    .shatter-flash-ring {
-      position: absolute;
-      inset: -12%;
-      border-radius: 12px;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 224, 102, 0.6) 48%, transparent 72%);
-      opacity: 0;
-      animation: shatterWaveFlash 0.36s ease-out var(--wdelay, 0s) forwards;
-    }
-    .shatter-shard {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: clamp(10px, 4.4cqmin, 20px);
-      height: clamp(10px, 4.4cqmin, 20px);
-      margin-left: -8px;
-      margin-top: -8px;
-      opacity: 0;
-      clip-path: polygon(50% 0%, 100% 78%, 12% 100%);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
-      animation: shatterShardFly 0.88s cubic-bezier(0.18, 0.72, 0.36, 1) var(--wdelay, 0s) forwards;
-    }
-    .shatter-callout {
-      position: absolute;
-      top: 44%;
-      left: 50%;
-      z-index: 25;
-      pointer-events: none;
-      padding: 6px 18px;
-      border-radius: 999px;
-      white-space: nowrap;
-      font-size: clamp(0.88rem, 4.5cqmin, 1.32rem);
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      background: linear-gradient(90deg, #b45309, #ffe066, #b45309);
-      border: 2px solid #fffbe6;
-      color: #191103;
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.75), 0 0 22px rgba(255, 224, 102, 0.9);
-      animation: shatterCalloutPop 1.25s ease-out forwards;
-    }
-    .shatter-callout.is-grand {
-      background: linear-gradient(90deg, #7e22ce, #f59e0b, #ec4899);
-      color: #fffbe6;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
-    }
-    .shatter-rule-strip {
-      flex: 0 0 auto;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-    }
-    .shatter-rule-card {
-      padding: 6px 8px;
-      border-radius: 10px;
-      background: rgba(12, 24, 30, 0.9);
-      border: 1.5px solid rgba(216, 178, 94, 0.28);
-      cursor: pointer;
-      text-align: left;
-    }
-    .shatter-rule-card.active {
-      border-color: var(--brass-hi);
-      background: rgba(24, 48, 44, 0.94);
-      animation: breatheGlow 1.9s ease-in-out infinite alternate;
-    }
-    .shatter-rule-title { font-size: 0.78rem; font-weight: 900; color: #ffe07d; margin-bottom: 2px; }
-    .shatter-rule-desc { font-size: 0.66rem; font-weight: 700; color: #d6ebe6; line-height: 1.3; }
-    .ht-glass-mini { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
-    .ht-gpane { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,0.65); background: linear-gradient(135deg,#38bdf8,#0284c7); }
-    .ht-gpane.c2 { background: linear-gradient(135deg,#fbbf24,#d97706); animation: htGlassBreak 2.2s ease-in-out infinite; }
-    .ht-gpane.c3 { background: linear-gradient(135deg,#f472b6,#db2777); animation: htGlassBreak 2.2s ease-in-out 0.28s infinite; }
-    .ht-gpane.c4 { background: linear-gradient(135deg,#34d399,#059669); animation: htGlassBreak 2.2s ease-in-out 0.56s infinite; }
-    @media (orientation: portrait), (orientation: landscape) and (max-height: 520px) {
-      .shatter-hud-strip { padding: 2px 6px; font-size: 0.6rem; gap: 3px; }
-      .shatter-rule-card { padding: 4px 6px; border-radius: 8px; }
-      .shatter-rule-title { font-size: 0.66rem; }
-      .shatter-rule-desc { font-size: 0.56rem; line-height: 1.22; }
-    }
-
-    /* ===== 新シャッターA（全消し特大強調・累計200）・B（天井8列配当・光ルート進行・満杯補充） ===== */
     @keyframes rainbowPaneShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
     @keyframes pathDrawAnim { 0% { stroke-dashoffset: 2200; opacity: 0.85; } 100% { stroke-dashoffset: 0; opacity: 1; } }
     @keyframes ceilingGoalPulse { 0% { transform: scale(1); filter: brightness(1.1); } 50% { transform: scale(1.12); filter: brightness(1.75); } 100% { transform: scale(1.04); filter: brightness(1.35); } }
@@ -3675,7 +3364,11 @@
     .shatter-sub-pill { padding: 1px 8px; border-radius: 999px; background: rgba(255, 224, 102, 0.16); border: 1px solid rgba(255, 224, 102, 0.55); color: #ffe07d; white-space: nowrap; }
     .shatter-sub-pill.active { background: linear-gradient(90deg, #10b981, #34d399); color: #052e16; border-color: #d1fae5; }
 
-    .shatter-stage { flex-direction: column; gap: 4px; }
+    .shatter-stage {
+      flex: 1 1 auto; min-height: 0; width: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      position: relative; overflow: hidden; container-type: size; container-name: shatterstage;
+    }
     .shatter-b-ceiling {
       flex: 0 0 auto; width: min(100cqw, calc((100cqh - 32px) * 0.92));
       display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(2px, 0.7cqmin, 4px);
@@ -3693,32 +3386,117 @@
       box-shadow: 0 0 18px rgba(255, 224, 102, 0.98);
       animation: ceilingGoalPulse 0.42s ease-in-out infinite alternate;
     }
+    .shatter-board-wrap {
+      position: relative;
+      width: min(100cqw, calc(100cqh * 0.92));
+      height: min(100cqh, calc(100cqw * 1.08));
+      max-width: 100%; max-height: 100%; aspect-ratio: 8 / 9;
+      border-radius: 14px; padding: clamp(3px, 1.1cqmin, 6px);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 232, 140, 0.36) 0%, rgba(57, 217, 163, 0.22) 38%, rgba(16, 28, 42, 0.94) 84%),
+        conic-gradient(from 0deg at 50% 50%, rgba(243,156,18,0.22), rgba(52,152,219,0.22), rgba(46,204,113,0.22), rgba(232,67,147,0.22), rgba(243,156,18,0.22));
+      border: 2.5px solid #d8b25e;
+      box-shadow: inset 0 0 28px rgba(255, 224, 102, 0.25), 0 10px 26px rgba(0, 0, 0, 0.65);
+      overflow: visible;
+    }
     .shatter-board-wrap.is-9x8.has-ceil {
       width: min(100cqw, calc((100cqh - 32px) * 0.92));
       height: min(calc(100cqh - 32px), calc(100cqw * 1.08));
     }
+    .shatter-board-wrap.is-shaking { animation: shatterBoardShake 0.42s ease-out; }
+    .shatter-board-wrap.is-grand-shaking { animation: shatterGrandShake 0.68s ease-out; }
+    .shatter-grid {
+      display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(9, minmax(0, 1fr));
+      gap: clamp(2px, 0.7cqmin, 4px); width: 100%; height: 100%; position: relative; z-index: 2;
+    }
+    .shatter-cell {
+      position: relative; border-radius: clamp(6px, 2cqmin, 10px); border: 2px solid rgba(15, 22, 28, 0.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: visible;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.42), inset 0 10px 16px rgba(255, 255, 255, 0.22), inset 0 -10px 16px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 0.16s ease, opacity 0.2s ease;
+    }
+    .shatter-cell::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 44%, transparent 52%);
+    }
+    .shatter-cell.suit-sun { background: linear-gradient(145deg, #fbbf24, #d97706 62%, #78350f); }
+    .shatter-cell.suit-drop { background: linear-gradient(145deg, #38bdf8, #0284c7 62%, #0c4a6e); }
+    .shatter-cell.suit-leaf { background: linear-gradient(145deg, #34d399, #059669 62%, #064e3b); }
+    .shatter-cell.suit-flower { background: linear-gradient(145deg, #f472b6, #db2777 62%, #831843); }
     .shatter-cell.suit-rainbow {
       background: linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6, #38bdf8, #10b981, #fde047);
       background-size: 260% 260%; border-color: #fffbe6;
       box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 14px rgba(255, 224, 102, 0.8);
       animation: rainbowPaneShift 2.8s linear infinite;
     }
+    .shatter-cell.hp-1 { filter: brightness(1.12); animation: shatterHp1Pulse 1.1s ease-in-out infinite alternate; }
     .shatter-cell.is-bottom-row:not(.broken) {
       border-color: #ffe066;
       box-shadow: inset 0 0 0 2px rgba(255, 248, 210, 0.9), 0 0 12px rgba(255, 224, 102, 0.72);
     }
+    .shatter-cell.is-cracking { animation: shatterCrackJolt 0.38s ease; }
+    .shatter-cell.is-dropping { animation: shatterDropIn 0.34s cubic-bezier(0.22, 0.85, 0.36, 1) both; }
     .shatter-cell.is-refilling { animation: shatterRefillIn 0.34s ease-out both; }
+    .shatter-cell.broken {
+      background: rgba(5, 10, 14, 0.24) !important;
+      border: 1.5px dashed rgba(255, 243, 176, 0.28);
+      box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.62); animation: none;
+    }
+    .shatter-cell.broken::before { display: none; }
     .shatter-cell.broken.on-path {
       background: rgba(255, 224, 102, 0.32) !important;
       border: 1.5px solid #ffe066;
       box-shadow: inset 0 0 16px rgba(255, 224, 102, 0.82), 0 0 10px rgba(57, 217, 163, 0.65);
     }
+    .shatter-crack-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4;
+      filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
+    }
+    .shatter-cell-ico { position: relative; z-index: 3; line-height: 1; font-size: clamp(0.85rem, 6.2cqmin, 1.55rem); }
+    .shatter-cell-ico svg { width: clamp(10px, 3.8cqmin, 18px); height: clamp(10px, 3.8cqmin, 18px); display: block; }
+    .shatter-tag-top {
+      position: absolute; top: 2px; left: 2px; z-index: 5; padding: 0 4px; border-radius: 5px;
+      font-size: clamp(0.42rem, 2.5cqmin, 0.62rem); font-weight: 900; line-height: 1.25;
+      background: rgba(12, 16, 24, 0.82); color: #fff3b0; border: 1px solid rgba(255, 224, 102, 0.65);
+    }
+    .shatter-shard-wrap { position: absolute; inset: 0; pointer-events: none; z-index: 18; overflow: visible; }
+    .shatter-flash-ring {
+      position: absolute; inset: -12%; border-radius: 12px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 224, 102, 0.6) 48%, transparent 72%);
+      opacity: 0; animation: shatterWaveFlash 0.36s ease-out var(--wdelay, 0s) forwards;
+    }
+    .shatter-shard {
+      position: absolute; left: 50%; top: 50%; width: clamp(10px, 4.4cqmin, 20px); height: clamp(10px, 4.4cqmin, 20px);
+      margin-left: -8px; margin-top: -8px; opacity: 0; clip-path: polygon(50% 0%, 100% 78%, 12% 100%);
+      border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 8px rgba(255, 255, 255, 0.75);
+      animation: shatterShardFly 0.88s cubic-bezier(0.18, 0.72, 0.36, 1) var(--wdelay, 0s) forwards;
+    }
+    .shatter-shock-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 22; overflow: visible; }
+    .shatter-shock-group { transform-box: fill-box; transform-origin: center; animation: shatterShockBeam 0.42s ease-out forwards; }
     .shatter-path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 23; overflow: visible; }
     .shatter-path-line {
       fill: none; stroke: #fff3b0; stroke-width: 18; stroke-linecap: round; stroke-linejoin: round;
       stroke-dasharray: 2200; stroke-dashoffset: 2200;
       filter: drop-shadow(0 0 10px #ffe066) drop-shadow(0 0 20px #39d9a3);
       animation: pathDrawAnim 0.78s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+    }
+    .shatter-step-badge {
+      position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 26;
+      padding: 3px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 900; white-space: nowrap;
+      background: rgba(8, 16, 22, 0.92); border: 1.5px solid #ffe066; color: #fff3b0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75); pointer-events: none;
+    }
+    .shatter-callout {
+      position: absolute; top: 44%; left: 50%; z-index: 25; pointer-events: none;
+      padding: 6px 18px; border-radius: 999px; white-space: nowrap;
+      font-size: clamp(0.88rem, 4.5cqmin, 1.32rem); font-weight: 900; letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #b45309, #ffe066, #b45309); border: 2px solid #fffbe6; color: #191103;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.75), 0 0 22px rgba(255, 224, 102, 0.9);
+      animation: shatterCalloutPop 1.25s ease-out forwards;
+    }
+    .shatter-callout.is-grand {
+      background: linear-gradient(90deg, #7e22ce, #f59e0b, #ec4899); color: #fffbe6;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
     }
     .shatter-active-line-bar {
       position: absolute; left: 3px; right: 3px; bottom: -2px; z-index: 20; text-align: center;
@@ -3727,14 +3505,33 @@
       background: linear-gradient(90deg, rgba(180, 83, 9, 0.95), rgba(245, 158, 11, 0.98), rgba(180, 83, 9, 0.95));
       border: 1px solid #fffbe6; color: #191103; pointer-events: none; box-shadow: 0 2px 10px rgba(255, 224, 102, 0.75);
     }
+    .shatter-rule-strip { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .shatter-rule-card {
+      padding: 6px 8px; border-radius: 10px; background: rgba(12, 24, 30, 0.9);
+      border: 1.5px solid rgba(216, 178, 94, 0.28); cursor: pointer; text-align: left;
+    }
+    .shatter-rule-card.active {
+      border-color: var(--brass-hi); background: rgba(24, 48, 44, 0.94);
+      animation: breatheGlow 1.9s ease-in-out infinite alternate;
+    }
+    .shatter-rule-title { font-size: 0.78rem; font-weight: 900; color: #ffe07d; margin-bottom: 2px; }
+    .shatter-rule-desc { font-size: 0.66rem; font-weight: 700; color: #d6ebe6; line-height: 1.3; }
+    .ht-glass-mini { display: grid; grid-template-columns: repeat(3, 18px); gap: 3px; }
+    .ht-gpane { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,0.65); background: linear-gradient(135deg,#38bdf8,#0284c7); }
+    .ht-gpane.c2 { background: linear-gradient(135deg,#fbbf24,#d97706); animation: htGlassBreak 2.2s ease-in-out infinite; }
+    .ht-gpane.c3 { background: linear-gradient(135deg,#f472b6,#db2777); animation: htGlassBreak 2.2s ease-in-out 0.28s infinite; }
+    .ht-gpane.c4 { background: linear-gradient(135deg,#34d399,#059669); animation: htGlassBreak 2.2s ease-in-out 0.56s infinite; }
     @media (orientation: portrait), (orientation: landscape) and (max-height: 520px) {
       .shatter-clear-hero { padding: 3px 8px; border-radius: 9px; }
       .shatter-sub-strip { padding: 2px 6px; font-size: 0.56rem; }
+      .shatter-rule-card { padding: 4px 6px; border-radius: 8px; }
+      .shatter-rule-title { font-size: 0.66rem; }
+      .shatter-rule-desc { font-size: 0.56rem; line-height: 1.22; }
     }
   </style>
 </head>
 
-  <body>
+<body>
   <canvas id="confettiCanvas"></canvas>
   <div id="ytSjpPlayerWrap"><div id="ytSjpPlayer"></div></div>
 
@@ -3908,9 +3705,9 @@
               <input class="auto-input num-3d" id="autoBetBaccarat" type="number" min="10" max="1000" step="10" value="50" />
             </label>
             <label class="auto-field">タイプ設定
-             <select class="auto-select" id="autoChoiceBaccarat">
-                <option value="A">Type A（全消しボーナス＆200個配当）</option>
-                <option value="B">Type B（全HP1・天井通り道配当）</option>
+              <select class="auto-select" id="autoChoiceBaccarat">
+                <option value="A">Type A（全消しボーナス＆加速配当）</option>
+                <option value="B">Type B（HP1/HP2・天井通り道配当）</option>
                 <option value="random">ランダム（A/B）</option>
               </select>
             </label>
@@ -4634,7 +4431,7 @@
     })();
   </script>
 
-    <script>
+  <script>
     if (typeof window.showAppError !== "function" || !window.__sansanBootState) {
       window.__sansanBootState = { scriptStarted: true, connected: false, joined: false, stateReceived: false, step: "監視スクリプト異常" };
       window.showAppError = function (code, text, detail = "") {
@@ -4838,7 +4635,7 @@
     };
     const calcTowerSingleRate = (s) => { const t = [0,0.02,0.06,0.14,0.25,0.40,0.58,0.80,1.05,1.35,1.70]; return s < t.length ? t[s] : Math.round((1.70 + (s - 10) * 0.35) * 100) / 100; };
     const calcTowerPairRate = (s) => { const t = [0,1.2,4.5,12.0,28.0]; return s < t.length ? t[s] : Math.round((28.0 + (s - 4) * 18.0) * 100) / 100; };
-      const BINGO_RATE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
+    const BINGO_RATE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
     const BINGO_RATE_B = [0,0.5,0.8,1.2,1.8,2.5,3.5,5.0,7.0,10.0,14.0,20.0,30.0];
     const calcBingoLineRate = (l, type = "A") => (type === "B" ? BINGO_RATE_B : BINGO_RATE_A)[Math.max(0, Math.min(12, l))];
 
@@ -4858,7 +4655,7 @@
       if (kind === "key") return `<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="8" cy="12" r="4.5" fill="none" stroke="#fef08a" stroke-width="2.2"/><path d="M12.5 12 H21 M18 12 V16 M21 12 V15.5" stroke="#fef08a" stroke-width="2.2" stroke-linecap="round"/></svg>`;
       return "";
     }
-      function suitHtml(key, large = false) { if (PAIR_MAP[key]) { const [s1, s2] = PAIR_MAP[key].suits; return `<span class="pair-ico">${gemSvg(s1, large)}${gemSvg(s2, large)}</span>`; } return gemSvg(key, large); }
+    function suitHtml(key, large = false) { if (PAIR_MAP[key]) { const [s1, s2] = PAIR_MAP[key].suits; return `<span class="pair-ico">${gemSvg(s1, large)}${gemSvg(s2, large)}</span>`; } return gemSvg(key, large); }
 
     // はみ出し自動横スライド計測
     function refreshMarquees(root = document) {
@@ -4931,6 +4728,7 @@
         showAppError("E5005", "音量リセットに失敗しました", err && err.message ? err.message : "");
       }
     });
+
     // Web Audio API（SFX＋AudioBuffer BGMエンジン）
     let audioCtx = null, sfxBus = null, reverbNode = null, synthBgmBus = null;
     let soundOn = true, bgmOn = true, clockOffsetMs = 0, audioResuming = false;
@@ -5249,7 +5047,7 @@
     let myId = "", discordAuthToken = null, authDone = !isDiscordActivity, wsOpened = false, hasJoined = false;
     let me = { id: "", publicId: "", userId: "", nameChangedAt: 0, nextNameChangeAt: 0, name: "", medals: 1000, tickets: 0, isDiscord: false, jpSteps: 0, jpValue: 0, stationNo: 1, bingoType: "A", balloonType: "A", shatterType: "A", hasLastBets: false };
     let activeTab = "balloon", selectedTowerChoice = "sun", selectedBaccaratChoice = "player", selectedMiniStation = 1;
-      let serverState = null, myBingoCard = null, myBalloonA = null;
+    let serverState = null, myBingoCard = null, myBalloonA = null;
     let mySummary = {
       totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: 0, hasLastBets: false,
       balloon: { bet: 0, type: "A", payout: 0 }, bingo: { bet: 0, type: "A", payout: 0, lines: 0 },
@@ -5270,7 +5068,7 @@
     function getCurrentShatterType() {
       return (mySummary.baccarat && mySummary.baccarat.bet > 0) ? (mySummary.baccarat.type || "A") : (me.shatterType || "A");
     }
-      let lastPaneHtml = "", lastResultHtml = "", lastSjpHtml = "", lastStatusMsg = "", betLockUntil = 0;
+    let lastPaneHtml = "", lastResultHtml = "", lastSjpHtml = "", lastStatusMsg = "", betLockUntil = 0;
     let bingoOddsSwapTimer = null, bingoOddsSwapping = false;
 
     // 動的スピード数値ロール（少ないとゆっくり・多いと高速）
@@ -5425,7 +5223,7 @@
         showCinemaBanner(`TOWER +${addPct}%!!`, `3連超ODDS BOOST（累計 +${totalBonusPct}%）`, "gold", 3200);
       }
     }
-      function showCinemaBanner(text, sub = "", theme = "gold", durationMs = 2800) {
+    function showCinemaBanner(text, sub = "", theme = "gold", durationMs = 2800) {
       const el = document.getElementById("cinemaBanner"), main = document.getElementById("cinemaMain"), subEl = document.getElementById("cinemaSub");
       el.className = "cinema-banner theme-" + theme;
       main.textContent = text; subEl.textContent = sub || "";
@@ -5734,7 +5532,7 @@
             if (cur.kind === "gravity" && Array.isArray(cur.drops)) {
               for (const d of cur.drops) dropMap.set(d.toIdx, d.dist || 1);
             }
-            if (cur.kind === "path" || cur.kind === "gradeup") {
+            if (cur.kind === "path" || cur.kind === "gradeup" || cur.kind === "rainbow_active") {
               playSfx("special");
             } else if (cur.kind === "reset") {
               playGrandShatterSound(evScale);
@@ -5765,11 +5563,12 @@
             const waitMs =
               cur.kind === "path" ? 1300 :
               cur.kind === "gradeup" ? 950 :
+              cur.kind === "rainbow_active" ? 720 :
               cur.kind === "reset" ? 820 :
               cur.kind === "gravity" || cur.kind === "refill" ? 480 :
               cur.kind === "nohit" ? 680 : 480;
             shatterFxTimer = setTimeout(playNextStep, isLast ? 780 : waitMs);
-          }
+          };
           playNextStep();
         }
       } else if (msg.type === "towerOddsUp") {
@@ -5836,7 +5635,7 @@
           }
         }
 
-       if (msg.phase === "BETTING" && shatterFxState) {
+        if (msg.phase === "BETTING" && shatterFxState) {
           clearTimeout(shatterFxTimer);
           shatterFxState = null;
         }
@@ -5891,7 +5690,7 @@
       }
     });
 
-      // インフォメーション欄：通常ゲーム（内周・外周抽選）中のみ、実況更新の4.5秒後にHISTORY（最新順）へ切替
+    // インフォメーション欄：通常ゲーム（内周・外周抽選）中のみ、実況更新の4.5秒後にHISTORY（最新順）へ切替
     const INFO_TO_HISTORY_MS = 4500;
     let latestStatusText = "サーバーに接続中…";
     let latestHistoryText = "";
@@ -6323,7 +6122,7 @@
               txt = guarded ? "GUARD" : "OUT";
               txtColor = guarded ? "#82e0aa" : "#ff8e88";
               font = guarded ? "bold 7.5px sans-serif" : "bold 9.5px sans-serif";
-            }else if (key === "rev_ok") {
+            } else if (key === "rev_ok") {
               fill = "#e67e22"; txt = "復活"; font = "bold 10px sans-serif";
             } else if (key === "rev_ng") {
               fill = "#3b444b"; txt = "戻"; txtColor = "#cbd5e1"; font = "bold 10px sans-serif";
@@ -6754,7 +6553,7 @@
           <div class="res-card ${s.bingo.bet > 0 ? (s.bingo.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>BINGO 25 (${s.bingo.type})</span><span>${s.bingo.lines}L</span></div><div class="res-amount num-3d">+<span data-roll="res_bingo"></span></div></div>
           <div class="res-card ${s.tower.bet > 0 ? (s.tower.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>TOWER</span><span>${s.tower.steps}F</span></div><div class="res-amount num-3d">+<span data-roll="res_tower"></span></div></div>
           <div class="res-card ${s.baccarat.bet > 0 ? (s.baccarat.payout > 0 ? "won" : "") : "dim"}"><div class="res-head"><span>SHATTER (${s.baccarat.type || "A"})</span><span>St.${s.baccarat.stage || 1}</span></div><div class="res-amount num-3d">+<span data-roll="res_baccarat"></span></div></div>
-          </div>
+        </div>
         <div class="res-jpc-bar"><strong class="font-casino">JACKPOT & MINI</strong><div class="num-3d" style="font-size:1.35rem;font-weight:900;color:#ffe07d;">+<span data-roll="res_jpc"></span></div></div>
         <div class="res-grand-total"><span class="num-3d">BET ${grandBet.toLocaleString()}</span><div class="res-total-num num-3d"><span class="text-3d-neon">+</span><span class="text-3d-neon" data-roll="res_grand"></span></div></div>
       `;
@@ -6826,18 +6625,18 @@
       return [
         {
           visual: `<div class="ht-glass-mini"><div class="ht-gpane"></div><div class="ht-gpane c2"></div><div class="ht-gpane"></div><div class="ht-gpane c3"></div><div class="ht-gpane c4"></div><div class="ht-gpane c2"></div></div>`,
-          title: "AB共通：一番下の段のみ作動！色ごとに方向固定",
-          desc: "太陽━・しずく┃・わかば┃・はなびら╋。虹は抽選色で作動せず、連鎖で壊すとレーザー等を発動！",
+          title: "AB共通：最下段のみ作動！虹はHP1・到達or連鎖で獲得",
+          desc: "太陽━・しずく┃・わかば┃・はなびら╋。虹は最下段到達か連鎖破壊でレーザー等を発動！",
         },
         {
-          visual: `<div class="ht-pop-wrap"><span class="ht-pill">全消し 特大配当</span><span>＋</span><span class="ht-pill neon">200個〜2個毎配当</span></div>`,
-          title: "Type A：全消しクリアごとにボーナス上昇！",
-          desc: "NOHITでNEXTステージにHP1ブロック追加。累計200個目からは2個破壊ごとに追加配当！",
+          visual: `<div class="ht-pop-wrap"><span class="ht-pill">全消し 1.0倍〜UP</span><span>＋</span><span class="ht-pill neon">200個〜加速配当</span></div>`,
+          title: "Type A：全消しクリアごとに上昇＆200個〜加速配当！",
+          desc: "NOHITで次ステージHP1追加。累計200個目からは2個破壊ごとに配当が加速的に伸びていく！",
         },
         {
-          visual: `<div class="ht-pop-wrap"><span class="ht-pill">全HP1 通り道開通</span><span>➡</span><span class="ht-pill neon">天井配当GET!</span></div>`,
+          visual: `<div class="ht-pop-wrap"><span class="ht-pill">HP1/HP2混在 通り道</span><span>➡</span><span class="ht-pill neon">天井配当GET!</span></div>`,
           title: "Type B：天井までの通り道を作って配当獲得！",
-          desc: "全ブロックHP1＆毎回満杯補充。通り道が天井に届くとその列の配当獲得、全消しで天井配当UP！",
+          desc: "HP1とHP2が混在（毎回満杯補充）。通り道が天井に届くとその列の配当獲得、全消しでUP！",
         },
       ];
     }
@@ -7049,8 +6848,8 @@
         }
       } else if (activeTab === "baccarat") {
         const sh = st.shatter || {
-          modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0, nextStageHp1Bonus: 0, blockBonusPer2: 0.04, clearBonusRate: 1.20, cells: [] },
-          modeB: { stage: 1, grade: 1, totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0, ceilingRates: [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06], cells: [] },
+          modeA: { stage: 1, totalRate: 0, brokenTotal: 0, maxChain: 0, allShatterCount: 0, nextStageHp1Bonus: 0, nextBlockBonusRate: 0.02, clearBonusRate: 1.00, cells: [] },
+          modeB: { stage: 1, grade: 1, totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0, hp1Count: 36, ceilingRates: [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06], cells: [] },
         };
         const sType = getCurrentShatterType();
         const modeObj = sType === "B" ? sh.modeB : sh.modeA;
@@ -7065,11 +6864,11 @@
             ${renderHowToGuideHtml("baccarat")}
             <div class="shatter-rule-strip">
               <div class="shatter-rule-card ${sType === "A" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="A">
-                <div class="shatter-rule-title">Type A：全消しボーナス＆累計200個配当</div>
-                <div class="shatter-rule-desc">全消しごとにクリア配当UP！NOHITで次ステージHP1追加、累計200個目から2個ごと配当</div>
+                <div class="shatter-rule-title">Type A：全消しボーナス＆200個加速配当</div>
+                <div class="shatter-rule-desc">St.1=1.0倍から全消し毎に上昇！NOHITで次HP1追加、200個目から2個毎に加速配当</div>
               </div>
               <div class="shatter-rule-card ${sType === "B" ? "active" : ""}" data-action="setType" data-game="baccarat" data-val="B">
-                <div class="shatter-rule-title">Type B：全HP1・天井通り道配当</div>
+                <div class="shatter-rule-title">Type B：HP1/HP2混在・天井通り道配当</div>
                 <div class="shatter-rule-desc">天井までの通り道を作ると到達列の配当獲得！毎回満杯補充・全消しで天井配当UP</div>
               </div>
             </div>
@@ -7088,6 +6887,7 @@
           const calloutText = !curStep ? ""
             : curStep.kind === "reset" ? (curStep.label || "ALL SHATTER CLEAR!!")
             : curStep.kind === "gradeup" ? (curStep.label || "CEILING GRADE UP!!")
+            : curStep.kind === "rainbow_active" ? "RAINBOW GET!!"
             : curStep.kind === "path" ? `CEILING REACHED!! (${(curStep.paths || []).length}列獲得)`
             : (fx && fx.chainCount >= 10 && curStep.kind === "break") ? `${fx.chainCount} CHAIN SHATTER!!` : "";
 
@@ -7123,26 +6923,26 @@
             : (Array.isArray(modeObj.cells) ? modeObj.cells : []);
           const remCells = displayCells.filter((c) => !c.broken).length;
 
-          // 上部ヘッダー情報（A: 特大全消しボーナス枠＋200個配当＆NEXT HP1表示 ／ B: グレード表示＆天井8列配当バー）
+          // 上部ヘッダー情報（A: 特大全消しボーナス枠＋200個加速配当＆NEXT HP1表示 ／ B: HP1/HP2状況＆グレード＆天井8列配当バー）
           let topInfoHtml = "";
           let ceilingBarHtml = "";
           if (sType === "A") {
-            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 1.20) * st.bonusMult);
-            const block2Medals = Math.floor(refBet * (Number(modeObj.blockBonusPer2) || 0.04) * st.bonusMult);
+            const clrMedals = Math.floor(refBet * (Number(modeObj.clearBonusRate) || 1.00) * st.bonusMult);
+            const nextRate2 = Number(modeObj.nextBlockBonusRate) || 0.02;
+            const block2Medals = Math.floor(refBet * nextRate2 * st.bonusMult);
             setRollTarget("shatter_a_clear_val", clrMedals, 0);
-            setRollTarget("shatter_a_block2_val", block2Medals, 0);
             const bTot = modeObj.brokenTotal || 0;
             const unlocked200 = bTot >= 200;
             topInfoHtml = `
               <div class="shatter-clear-hero ${remCells <= 18 ? "is-reach" : ""}">
                 <div class="shatter-clear-hero-left">
                   <span class="shatter-clear-hero-title font-casino">STAGE ${modeObj.stage || 1} ALL CLEAR BONUS${!hasBet ? " (100換算)" : ""}</span>
-                  <span class="shatter-clear-hero-sub">残${remCells}/72個（太陽━ / しずく・わかば┃ / はなびら╋ / 虹は連鎖発動）</span>
+                  <span class="shatter-clear-hero-sub">残${remCells}/72個（太陽━ / しずく・わかば┃ / はなびら╋ / 虹HP1・最下段or連鎖で獲得）</span>
                 </div>
                 <div class="shatter-clear-hero-val num-3d"><span class="text-3d-gold">+<span data-roll="shatter_a_clear_val"></span></span></div>
               </div>
               <div class="shatter-sub-strip">
-                <span class="shatter-sub-pill ${unlocked200 ? "active" : ""} num-3d">${unlocked200 ? `2個毎 +${block2Medals.toLocaleString()} 発動中（計${bTot}個）` : `累計 ${bTot}/200個（200個〜2個毎 +${block2Medals.toLocaleString()}）`}</span>
+                <span class="shatter-sub-pill ${unlocked200 ? "active" : ""} num-3d">${unlocked200 ? `加速配当 次の2個 +${block2Medals.toLocaleString()}（計${bTot}個）` : `累計 ${bTot}/200個（200個〜2個毎 加速配当）`}</span>
                 <span class="shatter-sub-pill num-3d">NEXT HP1追加：+${modeObj.nextStageHp1Bonus || 0}個</span>
               </div>
             `;
@@ -7151,9 +6951,11 @@
               ? modeObj.ceilingRates
               : [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06];
             const reachedSet = new Set((curStep && Array.isArray(curStep.reachedCols)) ? curStep.reachedCols : []);
+            const liveHp1 = displayCells.filter((c) => !c.broken && c.hp === 1).length;
+            const liveHp2 = displayCells.filter((c) => !c.broken && c.hp >= 2).length;
             topInfoHtml = `
               <div class="shatter-sub-strip">
-                <span>天井への通り道で到達列の配当獲得（全HP1・毎回満杯補充）</span>
+                <span>天井への通り道で到達列の配当獲得（HP1:${liveHp1} / HP2:${liveHp2}・毎回満杯補充）</span>
                 <span class="shatter-sub-pill active num-3d">CEILING GRADE ${modeObj.grade || 1}</span>
               </div>
             `;
@@ -7216,7 +7018,8 @@
             const dropRows = dropMap.get(c.idx) || 0;
             const isBottomRow = c.idx >= 64;
             const isOnPath = pathCellSet.has(c.idx);
-            const showCrack = !c.broken && (sType === "B" || (c.hp === 1 && c.maxHp >= 2));
+            // A・B共通：HP1の通常ブロックにはヒビを表示、HP2はヒビなし（レインボーはデフォルトHP1のためヒビなし）
+            const showCrack = !c.broken && c.hp === 1 && c.maxHp >= 2;
             const dSym = SUIT_DIR_SYMBOL[c.suit] || "";
             const topTag = c.broken ? "" : `<span class="shatter-tag-top">${dSym}</span>`;
             const markSvg = !c.broken && c.suit === "rainbow" ? shatterMarkSvg("rainbow") : "";
@@ -7330,7 +7133,7 @@
         if (mySummary.tower.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "tower", choice: selectedTowerChoice }));
         lastPaneHtml = ""; updateGamePane();
       } else if (act === "selectBac") {
-        if (serverState && serverState.phase !== "BETTING") { showAppError("E2001", "ベット受付時間外のためバカラ選択を変更できません"); return; }
+        if (serverState && serverState.phase !== "BETTING") { showAppError("E2001", "ベット受付時間外のため選択を変更できません"); return; }
         selectedBaccaratChoice = el.dataset.val;
         if (mySummary.baccarat.bet > 0) ws.send(JSON.stringify({ type: "changeChoice", game: "baccarat", choice: selectedBaccaratChoice }));
         lastPaneHtml = ""; updateGamePane();
@@ -8735,6 +8538,3 @@
   </script>
 </body>
 </html>
-
-画面スクリプトでエラーが発生しました
-Uncaught SyntaxError: Unexpected token '}' (line:7406:5)
