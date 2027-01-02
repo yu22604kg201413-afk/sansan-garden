@@ -4863,7 +4863,7 @@ wss.on("connection", (ws, req) => {
         if (Array.isArray(def.rewards.items)) {
           for (const it of def.rewards.items) {
             addPlayerItem(player, it.itemId, it.amount);
-            const idef = ITEM_DEFS[it.itemId];
+            const idef = getEffectiveItemDef(it.itemId);
             rewardTexts.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
           }
         }
