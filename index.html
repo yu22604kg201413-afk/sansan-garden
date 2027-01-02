@@ -10097,6 +10097,28 @@
       autoPlayModal.classList.remove("show");
     });
 
+    if (window.LiveOpsUI) {
+      window.LiveOpsUI.init({
+        escapeHtml,
+        showAppError,
+        sendDevAction(payload) {
+          if (!devUnlocked || !devVerifiedPass) {
+            showAppError("E4099", "先に開発用パスワードを解除してください");
+            return;
+          }
+          ws.send(JSON.stringify({ type: "devAction", password: devVerifiedPass, ...payload }));
+        },
+        onNoticeBadgeChange() {
+          if (typeof renderLevelAndMissions === "function") renderLevelAndMissions();
+        },
+        onSelectRankingPeriod(periodId, defaultSort) {
+          rankingPeriod = periodId || "all";
+          if (defaultSort) rankingSort = defaultSort;
+          requestRanking();
+        },
+      });
+    }
+
     requestAnimationFrame(drawWheel);
   </script>
 </body>
