@@ -5,6 +5,8 @@ const fs = require("fs");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 const esbuild = require("esbuild");
+const createLiveOps = require("./liveops");
+let liveOps = null;
 
 const INQUIRY_WEBHOOK_URL = process.env.INQUIRY_WEBHOOK_URL || "";
 const INQUIRY_CATEGORY_LABELS = {
