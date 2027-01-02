@@ -6312,9 +6312,9 @@
         }
       } else if (msg.type === "inquiryResult") {
         if (typeof handleInquiryResult === "function") handleInquiryResult(msg);
+      } else if (msg.type === "devInquiriesData") {
+        if (typeof renderDevInquiries === "function") renderDevInquiries(msg.inquiries);
       } else if (msg.type === "rankingData") {
-        renderRankingData(msg);
-      } else if (msg.type === "playerStatsData") {
         renderPlayerStatsData(msg);
       } else if (msg.type === "compensationNotice") {
         document.getElementById("compMsg").innerHTML = `進行中にサーバーが停止したため、<br>当選したメダルを補填しました。<span class="comp-amount">+${Number(msg.amount || 0).toLocaleString()}</span>`;
