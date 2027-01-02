@@ -266,6 +266,15 @@ function addPlayerExp(p, amount) {
   }
   return { gainedExp: gain, leveledUp, level: p.level };
 }
+function getEffectiveItemDef(itemId) {
+  return (liveOps && liveOps.getItemDef(itemId)) || ITEM_DEFS[itemId] || null;
+}
+function getEffectiveMissionDefs() {
+  return liveOps ? liveOps.getAllMissionDefs() : MISSION_DEFS;
+}
+function getActiveMissionDefs(p) {
+  return liveOps ? liveOps.getActiveMissionDefsForPlayer(p) : MISSION_DEFS;
+}
 function normalizePlayerMissions(raw, nowMs = Date.now()) {
   const todayKey = getJstMissionDayKey(nowMs);
   const base = { dailyDayKey: todayKey, progress: {}, claimed: {} };
@@ -273,11 +282,16 @@ function normalizePlayerMissions(raw, nowMs = Date.now()) {
   const isSameDaily = raw.dailyDayKey === todayKey;
   const rawProg = (raw.progress && typeof raw.progress === "object") ? raw.progress : {};
   const rawClaim = (raw.claimed && typeof raw.claimed === "object") ? raw.claimed : {};
-  for (const def of MISSION_DEFS) {
-    if (def.category === "daily" && !isSameDaily) continue;
-    const v = Math.max(0, Math.floor(Number(rawProg[def.id]) || 0));
-    if (v > 0) base.progress[def.id] = v;
-    if (rawClaim[def.id]) base.claimed[def.id] = true;
+  const defs = getEffectiveMissionDefs();
+  const dailyIds = new Set(defs.filter((d) => d.category === "daily").map((d) => d.id));
+  for (const [id, val] of Object.entries(rawProg)) {
+    if (dailyIds.has(id) && !isSameDaily) continue;
+    const v = Math.max(0, Math.floor(Number(val) || 0));
+    if (v > 0) base.progress[id] = v;
+  }
+  for (const [id, flag] of Object.entries(rawClaim)) {
+    if (dailyIds.has(id) && !isSameDaily) continue;
+    if (flag) base.claimed[id] = true;
   }
   return base;
 }
@@ -292,7 +306,7 @@ function ensurePlayerMissions(p, nowMs = Date.now()) {
     p.missions.dailyDayKey = todayKey;
     if (!p.missions.progress || typeof p.missions.progress !== "object") p.missions.progress = {};
     if (!p.missions.claimed || typeof p.missions.claimed !== "object") p.missions.claimed = {};
-    for (const def of MISSION_DEFS) {
+    for (const def of getEffectiveMissionDefs()) {
       if (def.category === "daily") {
         delete p.missions.progress[def.id];
         delete p.missions.claimed[def.id];
@@ -306,7 +320,7 @@ function addMissionProgress(p, metric, delta) {
   const add = Math.max(0, Math.floor(Number(delta) || 0));
   if (!p || add <= 0) return;
   ensurePlayerMissions(p);
-  for (const def of MISSION_DEFS) {
+  for (const def of getActiveMissionDefs(p)) {
     if (def.metric !== metric) continue;
     if (p.missions.claimed[def.id]) continue;
     const prev = Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0));
@@ -328,18 +342,18 @@ function getNextDailyMissionResetMs(nowMs = Date.now()) {
 function buildClientMissionsList(p) {
   ensurePlayerMissions(p);
   const dailyResetAt = getNextDailyMissionResetMs();
-  return MISSION_DEFS.map((def) => {
+  return getActiveMissionDefs(p).map((def) => {
     const progress = Math.min(def.target, Math.max(0, Math.floor(Number(p.missions.progress[def.id]) || 0)));
     const claimed = Boolean(p.missions.claimed[def.id]);
     const rewardLabels = [];
     const rewardsList = [];
-    if (def.rewards.exp) {
+    if (def.rewards && def.rewards.exp) {
       rewardLabels.push(`${def.rewards.exp} EXP`);
       rewardsList.push({ kind: "exp", itemId: "exp", name: "EXP", image: "/assets/exp.jpg", bgMode: "light", amount: def.rewards.exp });
     }
-    if (Array.isArray(def.rewards.items)) {
+    if (def.rewards && Array.isArray(def.rewards.items)) {
       for (const it of def.rewards.items) {
-        const idef = ITEM_DEFS[it.itemId];
+        const idef = getEffectiveItemDef(it.itemId);
         rewardLabels.push(`${idef ? idef.name : it.itemId} ×${it.amount}`);
         rewardsList.push({
           kind: "item",
@@ -351,7 +365,7 @@ function buildClientMissionsList(p) {
         });
       }
     }
-    const expiresAt = def.category === "daily" ? dailyResetAt : (Number(def.expiresAt) || 0);
+    const expiresAt = def.category === "daily" ? dailyResetAt : (Number(def.endAt || def.expiresAt) || 0);
     return {
       id: def.id,
       category: def.category,
@@ -361,12 +375,12 @@ function buildClientMissionsList(p) {
       completed: progress >= def.target,
       claimed,
       expiresAt,
+      testOnly: Boolean(def.testOnly),
       rewardText: rewardLabels.join(" ＆ "),
       rewardsList,
     };
   });
 }
-
 function normalizePlayerItems(raw) {
   const out = {};
   if (!raw || typeof raw !== "object") return out;
