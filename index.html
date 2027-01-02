@@ -5175,9 +5175,18 @@
     let currentSyncBucket = null;
     const pendingBucketRolls = {};
 
-    function popElement(el) { if (!el) return; el.classList.remove("num-pop"); void el.offsetWidth; el.classList.add("num-pop"); }
+    function popElement(el) { if (liteMode || !el) return; el.classList.remove("num-pop"); void el.offsetWidth; el.classList.add("num-pop"); }
     function setAnimatedText(id, val) { const el = document.getElementById(id); if (!el) return; const s = String(val); if (el.textContent !== s) { el.textContent = s; popElement(el); } }
     function applyRollTargetNow(key, n) {
+      if (liteMode) {
+        const ch = rollCur[key] !== n;
+        rollCur[key] = n; rollFloat[key] = n; rollTarget[key] = n;
+        if (ch) {
+          const formatted = n.toLocaleString();
+          document.querySelectorAll(`[data-roll="${key}"]`).forEach((el) => { el.textContent = formatted; });
+        }
+        return;
+      }
       if (rollCur[key] === undefined) { rollCur[key] = n; rollFloat[key] = n; }
       const ch = rollTarget[key] !== n;
       rollTarget[key] = n;
