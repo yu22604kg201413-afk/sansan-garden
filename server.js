@@ -1048,7 +1048,8 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・POはなびら＆レインボー数依存）
+// ステンドグラス・シャッター（9×8・最下段作動・色別固定方向）
+// A: はなびら＆レインボー数でPO制御 ／ B: HP1ブロック数でPO制御（標準Lv.5で72マス中36個がHP1・36個がHP2）
 const SHATTER_SUIT_DIR = { sun: "h", drop: "v", leaf: "v", flower: "cross", rainbow: "rainbow" };
 const SHATTER_A_PO_TABLE = [
   { flowers: 9,  rainbows: 1 }, // Lv.1
@@ -1062,15 +1063,15 @@ const SHATTER_A_PO_TABLE = [
   { flowers: 30, rainbows: 8 }, // Lv.9
 ];
 const SHATTER_B_PO_TABLE = [
-  { flowers: 8,  rainbows: 1 }, // Lv.1
-  { flowers: 10, rainbows: 1 }, // Lv.2
-  { flowers: 12, rainbows: 2 }, // Lv.3
-  { flowers: 14, rainbows: 3 }, // Lv.4
-  { flowers: 17, rainbows: 4 }, // Lv.5（標準）
-  { flowers: 20, rainbows: 5 }, // Lv.6
-  { flowers: 23, rainbows: 6 }, // Lv.7
-  { flowers: 26, rainbows: 7 }, // Lv.8
-  { flowers: 30, rainbows: 8 }, // Lv.9
+  { hp1Total: 22, flowers: 17, rainbows: 4 }, // Lv.1（HP1少・HP2多）
+  { hp1Total: 26, flowers: 17, rainbows: 4 }, // Lv.2
+  { hp1Total: 30, flowers: 17, rainbows: 4 }, // Lv.3
+  { hp1Total: 33, flowers: 17, rainbows: 4 }, // Lv.4
+  { hp1Total: 36, flowers: 17, rainbows: 4 }, // Lv.5（標準：HP1とHP2がちょうど半分ずつ）
+  { hp1Total: 40, flowers: 17, rainbows: 4 }, // Lv.6
+  { hp1Total: 45, flowers: 17, rainbows: 4 }, // Lv.7
+  { hp1Total: 51, flowers: 17, rainbows: 4 }, // Lv.8
+  { hp1Total: 58, flowers: 17, rainbows: 4 }, // Lv.9（HP1多・HP2少）
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
@@ -1958,7 +1959,7 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
   scheduleSaveAll();
 }
 
-// ===== ステンドグラス・シャッター（縦9×横8＝72マス・最下段作動・色別固定方向・レインボー連鎖） =====
+// ===== ステンドグラス・シャッター（縦9×横8＝72マス・最下段作動・色別固定方向・レインボーHP1＆到達獲得） =====
 const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER_COLS;
 
 function buildShatterColumnSuits(flowerCount = 18, rainbowCount = 4) {
@@ -1979,7 +1980,7 @@ function buildShatterColumnSuits(flowerCount = 18, rainbowCount = 4) {
     const colArr = [...SUITS];
     for (let k = 0; k < SHATTER_ROWS - 4; k++) colArr.push(shuffledExtra[cursor++]);
     const colShuffled = shuffleArray(colArr);
-    // 最下段(row=8)がレインボーになった場合は上段の通常色と入れ替え（作動しやすさ保証）
+    // 初期配置の最下段(row=8)にレインボーが来た場合は上段の通常色と入れ替え
     if (colShuffled[SHATTER_ROWS - 1] === "rainbow") {
       const swapR = colShuffled.findIndex((s, r) => r < SHATTER_ROWS - 1 && s !== "rainbow");
       if (swapR >= 0) {
@@ -2044,16 +2045,30 @@ function createShatterBoardA(stage = 1, carryHp1Bonus = 0, poLevel = null) {
 function createShatterBoardB(grade = 1, poLevel = null) {
   const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
   const suits72 = buildShatterColumnSuits(cfg.flowers, cfg.rainbows);
+  const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
+  const upperNormal = [];
+  let fixedHp1Count = 0;
+  for (let i = 0; i < SHATTER_TOTAL; i++) {
+    // 最下段8マス＋レインボーブロックはHP1固定、残りの上段通常ブロックでHP1/HP2比率をPO制御
+    if (suits72[i] === "rainbow" || i >= bottomStart) fixedHp1Count += 1;
+    else upperNormal.push(i);
+  }
+  const targetHp1 = Math.max(fixedHp1Count, Math.min(SHATTER_TOTAL, Math.floor(Number(cfg.hp1Total) || 36)));
+  const extraHp1Count = Math.max(0, Math.min(upperNormal.length, targetHp1 - fixedHp1Count));
+  const hp1Set = new Set(shuffleArray(upperNormal).slice(0, extraHp1Count));
   const cells = suits72.map((suit, idx) => {
     const isRainbow = suit === "rainbow";
+    const isBottom = idx >= bottomStart;
     const dir = SHATTER_SUIT_DIR[suit] || "h";
-    return { idx, suit, hp: 1, maxHp: isRainbow ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
+    const hp = (isRainbow || isBottom || hp1Set.has(idx)) ? 1 : 2;
+    return { idx, suit, hp, maxHp: isRainbow ? 1 : 2, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
   });
   return {
     grade,
     rows: SHATTER_ROWS,
     cols: SHATTER_COLS,
     ceilingRates: buildShatterBCeilingRates(grade),
+    hp1Count: fixedHp1Count + extraHp1Count,
     cells,
   };
 }
@@ -2071,7 +2086,7 @@ function createInitialShatterState() {
     modeB: {
       stage: 1, grade: 1, rows: SHATTER_ROWS, cols: SHATTER_COLS,
       totalRate: 0, brokenTotal: 0, ceilingHitsTotal: 0, maxCeilingColsInOne: 0, allShatterCount: 0,
-      fxSeq: 0, ceilingRates: bB.ceilingRates, cells: bB.cells,
+      hp1Count: bB.hp1Count, fxSeq: 0, ceilingRates: bB.ceilingRates, cells: bB.cells,
     },
   };
 }
@@ -2249,7 +2264,6 @@ function runShatterChainSteps(modeObj, suits, isModeB) {
     const c = modeObj.cells[idx];
     if (!c || c.broken) continue;
     if (c.suit === "rainbow") {
-      // アクティブラインにあるレインボーを即獲得＆発動
       c.hp = 0; c.broken = true;
       justBroken.push(c);
       startBrokenIndices.push(c.idx);
@@ -2324,7 +2338,6 @@ function applyShatterHits(suits) {
       if (dropsA.length > 0) {
         stepsA.push({ kind: "gravity", label: "重力落下：新しい最下段がセット！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
       }
-      // 重力落下でアクティブライン（最下段）に到達したレインボーを自動獲得＆発動
       const bottomRainbows = [];
       const rbBrokenEv = [];
       for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
@@ -2395,7 +2408,7 @@ function applyShatterHits(suits) {
     broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, steps: stepsA, allShatter: allShatterA, chainCount: totalBrokenA });
   }
 
-  // --- Type B：全ブロックHP1・天井への通り道で配当獲得・毎回満杯補充・全消しで天井配当グレードアップ ---
+  // --- Type B：HP1/HP2混在（POはHP1数で調整）・天井通り道配当・毎回満杯補充・全消しで天井配当グレードアップ ---
   const mB = game.shatter.modeB;
   if (!Array.isArray(mB.ceilingRates) || mB.ceilingRates.length !== SHATTER_COLS) {
     mB.ceilingRates = buildShatterBCeilingRates(mB.grade || 1);
@@ -2444,6 +2457,7 @@ function applyShatterHits(suits) {
 
     const refilled = createShatterBoardB(mB.grade || 1);
     mB.ceilingRates = refilled.ceilingRates;
+    mB.hp1Count = refilled.hp1Count;
     mB.cells = refilled.cells;
     stepsB.push({
       kind: "refill",
@@ -2463,6 +2477,7 @@ function applyShatterHits(suits) {
     broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, allShatter: allShatterB, reachedColsCount, chainCount: totalBrokenB });
   }
 }
+
 function calcBalloonSlotValues(role, initHp, stage, levelUps) {
   const stageMult = 1 + (stage - 1) * 0.06, lvMultA = 1 + levelUps * 0.28 + levelUps * levelUps * 0.015, lvMultB = 1 + levelUps * 0.95 + levelUps * levelUps * 0.26;
   if (role === "prize") { const baseA = initHp === 1 ? 0.15 : initHp === 2 ? 0.24 : 0.34, baseB = initHp === 1 ? 0.03 : initHp === 2 ? 0.05 : 0.08; return { rateA: round2(baseA * stageMult * lvMultA), rateB: round2(baseB * stageMult * lvMultB), jpMult: 0 }; }
@@ -2868,7 +2883,8 @@ function calcPlayerBetsSummary(pid) {
     balloon: { method1Done: track.balloon.method1, method2Done: track.balloon.method2, method1Cur: (rec && rec.balloon && rec.balloon.type === "B") ? game.balloon.stage : (myModeA.stage || 1), method1Target: STEP_TARGETS.balloonStockStage },
     bingo: { method1Done: track.bingo.method1, method2Done: track.bingo.method2, method1Cur: openedCount, method1Target: card && card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA, method2Stars: starOpenedCount, method2LineTarget: card && card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA },
     tower: { method1Done: track.tower.method1, method2Done: track.tower.method2, method1Cur: towerCh ? (towerIsPair ? towerPairSum : (game.suitHits[towerCh] || 0)) : 0, method1Target: towerIsPair ? STEP_TARGETS.towerPairStockSum : STEP_TARGETS.towerSingleStock, method2Cur: towerCh ? (towerIsPair ? (game.pairHits[towerCh] || 0) : (game.suitCombos[towerCh] || 0)) : 0, method2Target: towerIsPair ? 1 : STEP_TARGETS.towerSingleLuckCombo },
-    baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: shType === "B" ? (sh.modeB.ceilingHitsTotal || 0) : (sh.modeA.brokenTotal || 0), method1Target: shType === "B" ? STEP_TARGETS.shatterStockB : STEP_TARGETS.shatterStockA },  };
+    baccarat: { method1Done: track.baccarat.method1, method2Done: track.baccarat.method2, method1Cur: shType === "B" ? (sh.modeB.ceilingHitsTotal || 0) : (sh.modeA.brokenTotal || 0), method1Target: shType === "B" ? STEP_TARGETS.shatterStockB : STEP_TARGETS.shatterStockA },
+  };
   const myJpcPayoutInfo = (game.jpc.stationPayouts && game.jpc.stationPayouts[pid]) ? game.jpc.stationPayouts[pid] : null;
   const res = { totalBet: 0, totalPayout: 0, returnBonus: 0, jpcPayout: 0, miniJpPayout: 0, miniJpTotalBet: game.roundMiniTotalBets.get(pid) || 0, hasLastBets: Boolean(pl && pl.lastRoundBets), balloon: { bet: 0, type: (pl && pl.balloonType) || "A", payout: 0 }, bingo: { bet: 0, type: (pl && pl.bingoType) || "A", payout: 0, lines: 0 }, tower: { bet: 0, choice: null, steps: 0, payout: 0 }, baccarat: { bet: 0, type: (pl && pl.shatterType) || "A", stage: 1, broken: 0, payout: 0 }, myMiniBet: mb, myMiniResult, myJpcPayoutInfo, stepProgress };
   if (card) { res.bingo.lines = card.lines; res.bingo.type = card.type; }
@@ -4695,3 +4711,4 @@ async function startServer() {
   server.listen(PORT, () => console.log(`さんさんガーデン 起動`));
 }
 startServer();
+　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　　
