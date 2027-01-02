@@ -6083,6 +6083,7 @@
         setRollTarget("total_payout", mySummary.totalPayout, shouldDelayPayout() ? PAYOUT_DELAY_MS : 0);
         updateBulkBar(); updateGamePane();
       } else if (msg.type === "balloonPop") {
+        if (appScreen !== "game") return;
         playSfx("balloon_pop");
         if (liteMode) { lastPaneHtml = ""; updateGamePane(); return; }
         activePopCols = new Map();
@@ -6093,6 +6094,7 @@
         popAnimTimer = setTimeout(() => { activePopCols = new Map(); lastPaneHtml = ""; updateGamePane(); }, 720);
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "balloonAPop") {
+        if (appScreen !== "game") return;
         playSfx("balloon_pop");
         if (liteMode) { lastPaneHtml = ""; updateGamePane(); return; }
         activePopColsA = new Set(msg.cols || []);
@@ -6102,7 +6104,12 @@
       } else if (msg.type === "balloonASlotBatch") {
         // サーバー更新時刻同期（myRound.balloonA.slotPhase）で処理
       } else if (msg.type === "balloonAChance") {
+        if (appScreen !== "game") return;
         playSfx("special");
+        showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
+        lastPaneHtml = ""; updateGamePane();
+      } else if (msg.type === "shatterFx") {
+        if (appScreen !== "game" || liteMode) {
         showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "shatterFx") {
