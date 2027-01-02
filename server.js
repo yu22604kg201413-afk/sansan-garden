@@ -4645,35 +4645,10 @@ wss.on("connection", (ws, req) => {
         const now = Date.now();
         if (ws.lastRankReqAt && now - ws.lastRankReqAt < 100) return;
         ws.lastRankReqAt = now;
-        const sortBy = ["medals", "totalWin", "maxRoundWin", "roundsPlayed", "jpcTotalWin"].includes(msg.sortBy) ? msg.sortBy : "medals";
-        const q = String(msg.query || "").trim().toLowerCase().slice(0, 20);
-        const onlineIds = getOnlinePlayerIdSet();
-        const myPub = getPublicPlayerId(player.id);
-        const all = Array.from(players.values()).map((p) => {
-          const st = ensurePlayerStats(p);
-          return {
-            publicId: getPublicPlayerId(p.id),
-            name: p.name,
-            medals: p.medals,
-            totalWin: st.totalWin,
-            maxRoundWin: st.maxRoundWin,
-            roundsPlayed: st.roundsPlayed,
-            jpcTotalWin: st.jpcTotalWin,
-            sansanJpTotalWin: st.sansanJpTotalWin,
-            isOnline: onlineIds.has(p.id),
-            stationNo: onlineIds.has(p.id) ? (p.stationNo || null) : null,
-            isMe: p.id === player.id,
-          };
-        });
-        all.sort((a, b) => (b[sortBy] - a[sortBy]) || (b.medals - a.medals) || String(a.name).localeCompare(String(b.name), "ja"));
-        let myRank = null;
-        all.forEach((row, idx) => { row.rank = idx + 1; if (row.isMe) myRank = row.rank; });
-        const filtered = q ? all.filter((r) => String(r.name || "").toLowerCase().includes(q)) : all;
-        ws.send(JSON.stringify({
-          type: "rankingData", sortBy, query: String(msg.query || "").trim().slice(0, 20),
-          totalCount: all.length, matchCount: filtered.length, myRank, myPublicId: myPub,
-          rows: filtered.slice(0, 100),
-        }));
+        if (liveOps) {
+          const tester = liveOps.isTesterClient(ws, player);
+          ws.send(JSON.stringify(liveOps.buildRankingResponse(player, msg.periodId || "all", msg.sortBy || "medals", msg.query || "", now, tester)));
+        }
         return;
       }
 
