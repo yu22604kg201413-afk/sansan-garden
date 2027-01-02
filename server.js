@@ -1054,28 +1054,29 @@ function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// 7. ステンドグラス・シャッター（9×8＝72マス専用）：横/縦メイン＋十字枚数で連鎖率を制御
+// 7. ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・レインボー対応）
+const SHATTER_SUIT_DIR = { sun: "h", drop: "v", leaf: "v", flower: "cross", rainbow: "rainbow" };
 const SHATTER_A_PO_TABLE = [
-  { cracked: 4,  crosses: 4,  bombs: 1, golds: 1, rateScale: 0.72 }, // Lv.1
-  { cracked: 6,  crosses: 5,  bombs: 1, golds: 2, rateScale: 0.80 }, // Lv.2
-  { cracked: 8,  crosses: 7,  bombs: 1, golds: 2, rateScale: 0.88 }, // Lv.3
-  { cracked: 9,  crosses: 9,  bombs: 1, golds: 2, rateScale: 0.94 }, // Lv.4
-  { cracked: 10, crosses: 11, bombs: 2, golds: 3, rateScale: 1.00 }, // Lv.5（標準）
-  { cracked: 12, crosses: 14, bombs: 2, golds: 3, rateScale: 1.08 }, // Lv.6
-  { cracked: 14, crosses: 17, bombs: 2, golds: 3, rateScale: 1.18 }, // Lv.7
-  { cracked: 16, crosses: 20, bombs: 3, golds: 4, rateScale: 1.28 }, // Lv.8
-  { cracked: 18, crosses: 24, bombs: 3, golds: 4, rateScale: 1.40 }, // Lv.9
+  { hp2Count: 44, rainbows: 2, rateScale: 0.72, clearBase: 1.80 }, // Lv.1
+  { hp2Count: 40, rainbows: 2, rateScale: 0.80, clearBase: 2.00 }, // Lv.2
+  { hp2Count: 36, rainbows: 3, rateScale: 0.88, clearBase: 2.20 }, // Lv.3
+  { hp2Count: 33, rainbows: 3, rateScale: 0.94, clearBase: 2.35 }, // Lv.4
+  { hp2Count: 30, rainbows: 4, rateScale: 1.00, clearBase: 2.50 }, // Lv.5（標準）
+  { hp2Count: 26, rainbows: 4, rateScale: 1.08, clearBase: 2.75 }, // Lv.6
+  { hp2Count: 22, rainbows: 5, rateScale: 1.18, clearBase: 3.00 }, // Lv.7
+  { hp2Count: 18, rainbows: 5, rateScale: 1.28, clearBase: 3.30 }, // Lv.8
+  { hp2Count: 14, rainbows: 6, rateScale: 1.40, clearBase: 3.60 }, // Lv.9
 ];
 const SHATTER_B_PO_TABLE = [
-  { keyHp1: 0, keyHp3: 3, chargePerBreak: 0.005, grandBase: 0.22 }, // Lv.1
-  { keyHp1: 0, keyHp3: 2, chargePerBreak: 0.006, grandBase: 0.25 }, // Lv.2
-  { keyHp1: 0, keyHp3: 2, chargePerBreak: 0.006, grandBase: 0.28 }, // Lv.3
-  { keyHp1: 0, keyHp3: 1, chargePerBreak: 0.007, grandBase: 0.30 }, // Lv.4
-  { keyHp1: 0, keyHp3: 0, chargePerBreak: 0.008, grandBase: 0.32 }, // Lv.5（標準）
-  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.009, grandBase: 0.36 }, // Lv.6
-  { keyHp1: 1, keyHp3: 0, chargePerBreak: 0.010, grandBase: 0.40 }, // Lv.7
-  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.011, grandBase: 0.46 }, // Lv.8
-  { keyHp1: 2, keyHp3: 0, chargePerBreak: 0.013, grandBase: 0.52 }, // Lv.9
+  { hp2Count: 46, keyHp3: 3, rainbows: 2, chargePerBreak: 0.004, grandBase: 0.24 }, // Lv.1
+  { hp2Count: 42, keyHp3: 2, rainbows: 2, chargePerBreak: 0.005, grandBase: 0.28 }, // Lv.2
+  { hp2Count: 38, keyHp3: 2, rainbows: 3, chargePerBreak: 0.005, grandBase: 0.31 }, // Lv.3
+  { hp2Count: 35, keyHp3: 1, rainbows: 3, chargePerBreak: 0.006, grandBase: 0.34 }, // Lv.4
+  { hp2Count: 32, keyHp3: 0, rainbows: 4, chargePerBreak: 0.006, grandBase: 0.38 }, // Lv.5（標準）
+  { hp2Count: 28, keyHp3: 0, rainbows: 4, chargePerBreak: 0.007, grandBase: 0.43 }, // Lv.6
+  { hp2Count: 24, keyHp3: 0, rainbows: 5, chargePerBreak: 0.008, grandBase: 0.48 }, // Lv.7
+  { hp2Count: 20, keyHp3: 0, rainbows: 5, chargePerBreak: 0.009, grandBase: 0.55 }, // Lv.8
+  { hp2Count: 16, keyHp3: 0, rainbows: 6, chargePerBreak: 0.011, grandBase: 0.62 }, // Lv.9
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
