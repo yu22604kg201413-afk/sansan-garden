@@ -6104,8 +6104,10 @@
           clearTimeout(shatterFxTimer);
           shatterFxState = null;
         }
-        if (bgmOn && appScreen === "game") bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
-        else bgmPlayer.stop();
+        if (appScreen === "game") {
+          if (bgmOn) bgmPlayer.syncToServer(msg.bgmScene, msg.bgmStartedAt, msg.bgmServerNow, msg.bgmEpoch);
+          else bgmPlayer.stop();
+        }
 
         if (Array.isArray(msg.balls) && msg.balls.length > 0) {
           const aliveIds = new Set();
