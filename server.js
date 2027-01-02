@@ -298,7 +298,7 @@ function normalizePlayerItems(raw) {
 function getDefaultItemExpiresAt(itemId, nowMs = Date.now()) {
   const def = ITEM_DEFS[itemId];
   if (def && def.defaultExpireDays > 0) return nowMs + def.defaultExpireDays * 24 * 60 * 60 * 1000;
-  return 0; // 0 = 無期限
+  return 0;
 }
 function normalizePlayerItemLots(rawLots, legacyItems, nowMs = Date.now()) {
   const lots = {};
@@ -493,7 +493,6 @@ const stripeConfig = {
   webhookSecret: cleanEnv(process.env.STRIPE_WEBHOOK_SECRET || localConfig.STRIPE_WEBHOOK_SECRET),
   publicBaseUrl: cleanEnv(process.env.PUBLIC_BASE_URL || localConfig.PUBLIC_BASE_URL).replace(/\/+$/, ""),
 };
-// さんさんチケット販売パック（7段階：100円〜15,000円）
 const TICKET_SHOP_PACKS = [
   { id: "ticket_100", tickets: 10, priceYen: 100, label: "ミニ" },
   { id: "ticket_500", tickets: 60, priceYen: 500, label: "ライト" },
@@ -882,6 +881,7 @@ const JP_STEP_DETAIL = {
   tower:    { method1: "1色:8段到達 / ペア:2色合計13段で +1", method2: "1色:外周単色3連続 / ペア:直撃1段で +1" },
   baccarat: { method1: "A:累計85枚粉砕 / B:大崩壊2回で +1", method2: "A:1球15枚連鎖or全消し / B:残45枚以上同時大崩壊で +1" },
 };
+
 const SUITS = ["sun", "drop", "leaf", "flower"];
 const SUIT_INFO = { sun: { name: "太陽", emoji: "sun" }, drop: { name: "しずく", emoji: "drop" }, leaf: { name: "わかば", emoji: "leaf" }, flower: { name: "はなびら", emoji: "flower" }, special: { name: "スペシャルタイム", emoji: "SP" }, out: { name: "枯れ葉OUT", emoji: "OUT" } };
 const TWO_SUIT_PAIRS = [
@@ -938,7 +938,7 @@ function buildJpcInnerPockets(jpcState) {
         id: `jpc_empty_${i}`,
         isJpUp: false,
         stationNum: null,
-        emoji: i === JPC_MAX_ENTRIES - 1 ? "🔥LAST" : `枠${i + 1}`,
+        emoji: i === JPC_MAX_ENTRIES - 1 ? "LAST" : `枠${i + 1}`,
         color: "#334155",
       });
     }
@@ -948,7 +948,7 @@ function buildJpcInnerPockets(jpcState) {
     id: "jpc_up",
     isJpUp: true,
     stationNum: null,
-    emoji: `⬆JP×${nextMult}`,
+    emoji: `JP×${nextMult}`,
     color: "#f59e0b",
   });
   return pockets;
@@ -971,112 +971,106 @@ function clampPoLevel(lv) {
   return Math.max(1, Math.min(9, Math.floor(Number(lv) || 5)));
 }
 
-// 9段階（Lv.1〜Lv.9）各ゲームのペイアウト調整テーブル（個人ごと・項目ごとに独立抽選）
-// 1. リバイバル発生率（最低40% 〜 最高100%）
 const REVIVAL_TRIGGER_RATES = [0.40, 0.45, 0.51, 0.58, 0.66, 0.74, 0.83, 0.92, 1.00];
 
-// 2. リバイバル内周7枠パターン（Lv.1〜7）の9段階別出現重み
 const REVIVAL_INNER_WEIGHTS_BY_PO = [
-  [0.44, 0.30, 0.15, 0.07, 0.028, 0.010, 0.002], // PO Lv.1
-  [0.34, 0.28, 0.19, 0.11, 0.052, 0.022, 0.006], // PO Lv.2
-  [0.24, 0.26, 0.22, 0.15, 0.080, 0.038, 0.012], // PO Lv.3
-  [0.18, 0.22, 0.24, 0.18, 0.105, 0.055, 0.020], // PO Lv.4
-  [0.12, 0.19, 0.24, 0.21, 0.130, 0.075, 0.035], // PO Lv.5（標準）
-  [0.07, 0.13, 0.20, 0.23, 0.190, 0.120, 0.060], // PO Lv.6
-  [0.04, 0.08, 0.14, 0.22, 0.240, 0.180, 0.100], // PO Lv.7
-  [0.02, 0.04, 0.08, 0.16, 0.250, 0.260, 0.190], // PO Lv.8
-  [0.01, 0.02, 0.05, 0.10, 0.200, 0.300, 0.320], // PO Lv.9
+  [0.44, 0.30, 0.15, 0.07, 0.028, 0.010, 0.002],
+  [0.34, 0.28, 0.19, 0.11, 0.052, 0.022, 0.006],
+  [0.24, 0.26, 0.22, 0.15, 0.080, 0.038, 0.012],
+  [0.18, 0.22, 0.24, 0.18, 0.105, 0.055, 0.020],
+  [0.12, 0.19, 0.24, 0.21, 0.130, 0.075, 0.035],
+  [0.07, 0.13, 0.20, 0.23, 0.190, 0.120, 0.060],
+  [0.04, 0.08, 0.14, 0.22, 0.240, 0.180, 0.100],
+  [0.02, 0.04, 0.08, 0.16, 0.250, 0.260, 0.190],
+  [0.01, 0.02, 0.05, 0.10, 0.200, 0.300, 0.320],
 ];
 function pickRevivalPatternIdx(poLevel = rollPoLevel()) {
   return pickWeightedIndex(REVIVAL_INNER_WEIGHTS_BY_PO[clampPoLevel(poLevel) - 1]);
 }
 
-// 3. バルーンA：NOHIT時さんさんスロット割合 [miss, hit, odds_up, chance_time, jp_step]
 const BALLOON_A_SLOT_WEIGHTS = [
-  [0.76, 0.11, 0.09, 0.025, 0.015], // Lv.1
-  [0.71, 0.13, 0.11, 0.030, 0.020], // Lv.2
-  [0.66, 0.15, 0.13, 0.035, 0.025], // Lv.3
-  [0.61, 0.18, 0.14, 0.045, 0.025], // Lv.4
-  [0.56, 0.20, 0.16, 0.050, 0.030], // Lv.5（標準）
-  [0.49, 0.23, 0.18, 0.065, 0.035], // Lv.6
-  [0.42, 0.26, 0.20, 0.080, 0.040], // Lv.7
-  [0.34, 0.29, 0.22, 0.100, 0.050], // Lv.8
-  [0.25, 0.33, 0.24, 0.120, 0.060], // Lv.9
+  [0.76, 0.11, 0.09, 0.025, 0.015],
+  [0.71, 0.13, 0.11, 0.030, 0.020],
+  [0.66, 0.15, 0.13, 0.035, 0.025],
+  [0.61, 0.18, 0.14, 0.045, 0.025],
+  [0.56, 0.20, 0.16, 0.050, 0.030],
+  [0.49, 0.23, 0.18, 0.065, 0.035],
+  [0.42, 0.26, 0.20, 0.080, 0.040],
+  [0.34, 0.29, 0.22, 0.100, 0.050],
+  [0.25, 0.33, 0.24, 0.120, 0.060],
 ];
 
-// 4. バルーンB：NOHIT時オッズ上昇量（ランダム倍率）
 const BALLOON_B_BOOST_VALUES = [0.35, 0.55, 0.75, 1.00, 1.35, 1.80, 2.40];
 const BALLOON_B_BOOST_WEIGHTS = [
-  [0.44, 0.32, 0.15, 0.06, 0.02, 0.008, 0.002], // Lv.1
-  [0.32, 0.32, 0.20, 0.10, 0.04, 0.015, 0.005], // Lv.2
-  [0.20, 0.28, 0.26, 0.16, 0.07, 0.022, 0.008], // Lv.3
-  [0.12, 0.22, 0.27, 0.23, 0.11, 0.038, 0.012], // Lv.4
-  [0.06, 0.14, 0.24, 0.30, 0.17, 0.065, 0.025], // Lv.5（標準）
-  [0.03, 0.09, 0.17, 0.28, 0.24, 0.130, 0.060], // Lv.6
-  [0.015, 0.05, 0.11, 0.22, 0.27, 0.215, 0.120], // Lv.7
-  [0.008, 0.025, 0.065, 0.15, 0.25, 0.282, 0.220], // Lv.8
-  [0.003, 0.012, 0.035, 0.09, 0.20, 0.310, 0.350], // Lv.9
+  [0.44, 0.32, 0.15, 0.06, 0.02, 0.008, 0.002],
+  [0.32, 0.32, 0.20, 0.10, 0.04, 0.015, 0.005],
+  [0.20, 0.28, 0.26, 0.16, 0.07, 0.022, 0.008],
+  [0.12, 0.22, 0.27, 0.23, 0.11, 0.038, 0.012],
+  [0.06, 0.14, 0.24, 0.30, 0.17, 0.065, 0.025],
+  [0.03, 0.09, 0.17, 0.28, 0.24, 0.130, 0.060],
+  [0.015, 0.05, 0.11, 0.22, 0.27, 0.215, 0.120],
+  [0.008, 0.025, 0.065, 0.15, 0.25, 0.282, 0.220],
+  [0.003, 0.012, 0.035, 0.09, 0.20, 0.310, 0.350],
 ];
 function rollBalloonBLevelUpBoost(poLevel = rollPoLevel()) {
   return BALLOON_B_BOOST_VALUES[pickWeightedIndex(BALLOON_B_BOOST_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// 5. ビンゴA・B：初期FREEマス数（0〜9個 ランダム出現）
 const BINGO_FREE_WEIGHTS = [
-  [0.440, 0.340, 0.140, 0.050, 0.020, 0.007, 0.002, 0.0007, 0.0002, 0.0001], // Lv.1
-  [0.260, 0.340, 0.230, 0.100, 0.045, 0.015, 0.006, 0.0025, 0.0010, 0.0005], // Lv.2
-  [0.140, 0.250, 0.280, 0.180, 0.090, 0.038, 0.014, 0.0050, 0.0020, 0.0010], // Lv.3
-  [0.080, 0.180, 0.260, 0.240, 0.130, 0.065, 0.028, 0.0110, 0.0040, 0.0020], // Lv.4
-  [0.040, 0.120, 0.220, 0.280, 0.180, 0.090, 0.040, 0.0200, 0.0070, 0.0030], // Lv.5（標準）
-  [0.020, 0.060, 0.140, 0.230, 0.240, 0.150, 0.090, 0.0450, 0.0180, 0.0070], // Lv.6
-  [0.008, 0.025, 0.070, 0.140, 0.210, 0.230, 0.160, 0.0950, 0.0420, 0.0200], // Lv.7
-  [0.003, 0.010, 0.030, 0.070, 0.120, 0.180, 0.220, 0.1800, 0.1170, 0.0700], // Lv.8
-  [0.001, 0.004, 0.012, 0.030, 0.060, 0.100, 0.160, 0.2200, 0.2330, 0.1800], // Lv.9
+  [0.440, 0.340, 0.140, 0.050, 0.020, 0.007, 0.002, 0.0007, 0.0002, 0.0001],
+  [0.260, 0.340, 0.230, 0.100, 0.045, 0.015, 0.006, 0.0025, 0.0010, 0.0005],
+  [0.140, 0.250, 0.280, 0.180, 0.090, 0.038, 0.014, 0.0050, 0.0020, 0.0010],
+  [0.080, 0.180, 0.260, 0.240, 0.130, 0.065, 0.028, 0.0110, 0.0040, 0.0020],
+  [0.040, 0.120, 0.220, 0.280, 0.180, 0.090, 0.040, 0.0200, 0.0070, 0.0030],
+  [0.020, 0.060, 0.140, 0.230, 0.240, 0.150, 0.090, 0.0450, 0.0180, 0.0070],
+  [0.008, 0.025, 0.070, 0.140, 0.210, 0.230, 0.160, 0.0950, 0.0420, 0.0200],
+  [0.003, 0.010, 0.030, 0.070, 0.120, 0.180, 0.220, 0.1800, 0.1170, 0.0700],
+  [0.001, 0.004, 0.012, 0.030, 0.060, 0.100, 0.160, 0.2200, 0.2330, 0.1800],
 ];
 function rollBingoFreeCount(poLevel = rollPoLevel()) {
   return pickWeightedIndex(BINGO_FREE_WEIGHTS[clampPoLevel(poLevel) - 1]);
 }
 
-// 6. タワー：3連ODDSアップ時の上昇量（+5%〜+1000%・PO内部調整の主軸）
+// タワー：3連ODDSアップ時の上昇量（+5%〜+1000%・PO内部調整の主軸）
 const TOWER_ODDS_UP_VALUES = [0.05, 0.10, 0.20, 0.50, 1.00, 2.00, 5.00, 10.00];
 const TOWER_ODDS_UP_WEIGHTS = [
-  [0.520, 0.310, 0.110, 0.042, 0.013, 0.004, 0.0008, 0.0002], // Lv.1（超回収）
-  [0.400, 0.320, 0.160, 0.078, 0.028, 0.010, 0.0030, 0.0010], // Lv.2
-  [0.280, 0.300, 0.210, 0.125, 0.055, 0.021, 0.0065, 0.0025], // Lv.3
-  [0.180, 0.250, 0.230, 0.175, 0.098, 0.045, 0.0160, 0.0060], // Lv.4
-  [0.100, 0.180, 0.220, 0.210, 0.145, 0.085, 0.0420, 0.0180], // Lv.5（標準）
-  [0.050, 0.110, 0.160, 0.200, 0.200, 0.150, 0.0900, 0.0400], // Lv.6
-  [0.020, 0.055, 0.100, 0.160, 0.215, 0.205, 0.1550, 0.0900], // Lv.7
-  [0.008, 0.022, 0.050, 0.100, 0.170, 0.230, 0.2400, 0.1800], // Lv.8
-  [0.002, 0.008, 0.020, 0.050, 0.110, 0.210, 0.3000, 0.3000], // Lv.9（超放出）
+  [0.520, 0.310, 0.110, 0.042, 0.013, 0.004, 0.0008, 0.0002],
+  [0.400, 0.320, 0.160, 0.078, 0.028, 0.010, 0.0030, 0.0010],
+  [0.280, 0.300, 0.210, 0.125, 0.055, 0.021, 0.0065, 0.0025],
+  [0.180, 0.250, 0.230, 0.175, 0.098, 0.045, 0.0160, 0.0060],
+  [0.100, 0.180, 0.220, 0.210, 0.145, 0.085, 0.0420, 0.0180],
+  [0.050, 0.110, 0.160, 0.200, 0.200, 0.150, 0.0900, 0.0400],
+  [0.020, 0.055, 0.100, 0.160, 0.215, 0.205, 0.1550, 0.0900],
+  [0.008, 0.022, 0.050, 0.100, 0.170, 0.230, 0.2400, 0.1800],
+  [0.002, 0.008, 0.020, 0.050, 0.110, 0.210, 0.3000, 0.3000],
 ];
 function rollTowerOddsUp(poLevel = rollPoLevel()) {
   return TOWER_ODDS_UP_VALUES[pickWeightedIndex(TOWER_ODDS_UP_WEIGHTS[clampPoLevel(poLevel) - 1])];
 }
 
-// 7. ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・レインボー対応）
+// ステンドグラス・シャッター（9×8・最下段作動・色別固定方向・レインボー対応）
 const SHATTER_SUIT_DIR = { sun: "h", drop: "v", leaf: "v", flower: "cross", rainbow: "rainbow" };
 const SHATTER_A_PO_TABLE = [
-  { hp2Count: 44, rainbows: 2, rateScale: 0.72, clearBase: 1.80 }, // Lv.1
-  { hp2Count: 40, rainbows: 2, rateScale: 0.80, clearBase: 2.00 }, // Lv.2
-  { hp2Count: 36, rainbows: 3, rateScale: 0.88, clearBase: 2.20 }, // Lv.3
-  { hp2Count: 33, rainbows: 3, rateScale: 0.94, clearBase: 2.35 }, // Lv.4
-  { hp2Count: 30, rainbows: 4, rateScale: 1.00, clearBase: 2.50 }, // Lv.5（標準）
-  { hp2Count: 26, rainbows: 4, rateScale: 1.08, clearBase: 2.75 }, // Lv.6
-  { hp2Count: 22, rainbows: 5, rateScale: 1.18, clearBase: 3.00 }, // Lv.7
-  { hp2Count: 18, rainbows: 5, rateScale: 1.28, clearBase: 3.30 }, // Lv.8
-  { hp2Count: 14, rainbows: 6, rateScale: 1.40, clearBase: 3.60 }, // Lv.9
+  { hp2Count: 44, rainbows: 2, rateScale: 0.72, clearBase: 1.80 },
+  { hp2Count: 40, rainbows: 2, rateScale: 0.80, clearBase: 2.00 },
+  { hp2Count: 36, rainbows: 3, rateScale: 0.88, clearBase: 2.20 },
+  { hp2Count: 33, rainbows: 3, rateScale: 0.94, clearBase: 2.35 },
+  { hp2Count: 30, rainbows: 4, rateScale: 1.00, clearBase: 2.50 },
+  { hp2Count: 26, rainbows: 4, rateScale: 1.08, clearBase: 2.75 },
+  { hp2Count: 22, rainbows: 5, rateScale: 1.18, clearBase: 3.00 },
+  { hp2Count: 18, rainbows: 5, rateScale: 1.28, clearBase: 3.30 },
+  { hp2Count: 14, rainbows: 6, rateScale: 1.40, clearBase: 3.60 },
 ];
 const SHATTER_B_PO_TABLE = [
-  { hp2Count: 46, keyHp3: 3, rainbows: 2, chargePerBreak: 0.004, grandBase: 0.24 }, // Lv.1
-  { hp2Count: 42, keyHp3: 2, rainbows: 2, chargePerBreak: 0.005, grandBase: 0.28 }, // Lv.2
-  { hp2Count: 38, keyHp3: 2, rainbows: 3, chargePerBreak: 0.005, grandBase: 0.31 }, // Lv.3
-  { hp2Count: 35, keyHp3: 1, rainbows: 3, chargePerBreak: 0.006, grandBase: 0.34 }, // Lv.4
-  { hp2Count: 32, keyHp3: 0, rainbows: 4, chargePerBreak: 0.006, grandBase: 0.38 }, // Lv.5（標準）
-  { hp2Count: 28, keyHp3: 0, rainbows: 4, chargePerBreak: 0.007, grandBase: 0.43 }, // Lv.6
-  { hp2Count: 24, keyHp3: 0, rainbows: 5, chargePerBreak: 0.008, grandBase: 0.48 }, // Lv.7
-  { hp2Count: 20, keyHp3: 0, rainbows: 5, chargePerBreak: 0.009, grandBase: 0.55 }, // Lv.8
-  { hp2Count: 16, keyHp3: 0, rainbows: 6, chargePerBreak: 0.011, grandBase: 0.62 }, // Lv.9
+  { hp2Count: 46, keyHp3: 3, rainbows: 2, chargePerBreak: 0.004, grandBase: 0.24 },
+  { hp2Count: 42, keyHp3: 2, rainbows: 2, chargePerBreak: 0.005, grandBase: 0.28 },
+  { hp2Count: 38, keyHp3: 2, rainbows: 3, chargePerBreak: 0.005, grandBase: 0.31 },
+  { hp2Count: 35, keyHp3: 1, rainbows: 3, chargePerBreak: 0.006, grandBase: 0.34 },
+  { hp2Count: 32, keyHp3: 0, rainbows: 4, chargePerBreak: 0.006, grandBase: 0.38 },
+  { hp2Count: 28, keyHp3: 0, rainbows: 4, chargePerBreak: 0.007, grandBase: 0.43 },
+  { hp2Count: 24, keyHp3: 0, rainbows: 5, chargePerBreak: 0.008, grandBase: 0.48 },
+  { hp2Count: 20, keyHp3: 0, rainbows: 5, chargePerBreak: 0.009, grandBase: 0.55 },
+  { hp2Count: 16, keyHp3: 0, rainbows: 6, chargePerBreak: 0.011, grandBase: 0.62 },
 ];
 function getShatterAPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_A_PO_TABLE[clampPoLevel(poLevel) - 1];
@@ -1085,44 +1079,42 @@ function getShatterBPoCfg(poLevel = rollPoLevel()) {
   return SHATTER_B_PO_TABLE[clampPoLevel(poLevel) - 1];
 }
 
-// 8. スペシャルタイム（非JPC時の内訳）[+10%, +50%, SANSAN TIME]
 const SP_NON_JPC_WEIGHTS = [
-  [0.84, 0.13, 0.03], // Lv.1
-  [0.76, 0.19, 0.05], // Lv.2
-  [0.68, 0.24, 0.08], // Lv.3
-  [0.60, 0.29, 0.11], // Lv.4
-  [0.52, 0.34, 0.14], // Lv.5（標準）
-  [0.42, 0.39, 0.19], // Lv.6
-  [0.32, 0.43, 0.25], // Lv.7
-  [0.22, 0.46, 0.32], // Lv.8
-  [0.12, 0.48, 0.40], // Lv.9
+  [0.84, 0.13, 0.03],
+  [0.76, 0.19, 0.05],
+  [0.68, 0.24, 0.08],
+  [0.60, 0.29, 0.11],
+  [0.52, 0.34, 0.14],
+  [0.42, 0.39, 0.19],
+  [0.32, 0.43, 0.25],
+  [0.22, 0.46, 0.32],
+  [0.12, 0.48, 0.40],
 ];
 
 const REVIVAL_CONTINUE_PATTERNS = [
-  ["p10",  "miss", "miss", "miss", "miss", "miss", "miss"], // Lv.1: +10%×1, MISS×6
-  ["p10",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.2: +10%×2, MISS×5
-  ["p50",  "miss", "miss", "p10",  "miss", "miss", "miss"], // Lv.3: +50%×1, +10%×1, MISS×5
-  ["p50",  "miss", "p10",  "miss", "p10",  "miss", "miss"], // Lv.4: +50%×1, +10%×2, MISS×4
-  ["p50",  "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.5: +50%×2, +10%×2, MISS×3
-  ["p100", "miss", "p10",  "p50",  "miss", "p10",  "miss"], // Lv.6: +100%×1, +50%×1, +10%×2, MISS×3
-  ["p100", "p10",  "p50",  "p100", "p10",  "p50",  "p100"], // Lv.7: +100%×3, +50%×2, +10%×2 (MISSなし)
+  ["p10",  "miss", "miss", "miss", "miss", "miss", "miss"],
+  ["p10",  "miss", "miss", "p10",  "miss", "miss", "miss"],
+  ["p50",  "miss", "miss", "p10",  "miss", "miss", "miss"],
+  ["p50",  "miss", "p10",  "miss", "p10",  "miss", "miss"],
+  ["p50",  "miss", "p10",  "p50",  "miss", "p10",  "miss"],
+  ["p100", "miss", "p10",  "p50",  "miss", "p10",  "miss"],
+  ["p100", "p10",  "p50",  "p100", "p10",  "p50",  "p100"],
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rc_${pIdx}_${i}`, ...RC_ITEM[k] })));
 const RR_ITEM = { r20: { retMult: 2.0, emoji: "×2.0", label: "BETの2.0倍 返還！！", color: "#f1c40f" }, r10: { retMult: 1.0, emoji: "×1.0", label: "BETの1.0倍 返還！", color: "#2ecc71" }, r05: { retMult: 0.5, emoji: "×0.5", label: "BETの0.5倍 返還！", color: "#3498db" }, miss: { retMult: 0.0, emoji: "MISS", label: "返還なし（MISS）", color: "#576574" } };
 const REVIVAL_RETURN_PATTERNS = [
-  ["r05", "miss", "miss", "miss", "miss", "miss", "miss"], // Lv.1: ×0.5×1, MISS×6
-  ["r05", "miss", "miss", "r05",  "miss", "miss", "miss"], // Lv.2: ×0.5×2, MISS×5
-  ["r10", "miss", "miss", "r05",  "miss", "miss", "miss"], // Lv.3: ×1.0×1, ×0.5×1, MISS×5
-  ["r10", "miss", "r05",  "miss", "r05",  "miss", "miss"], // Lv.4: ×1.0×1, ×0.5×2, MISS×4
-  ["r10", "miss", "r05",  "r10",  "miss", "r05",  "miss"], // Lv.5: ×1.0×2, ×0.5×2, MISS×3
-  ["r20", "miss", "r05",  "r10",  "miss", "r05",  "miss"], // Lv.6: ×2.0×1, ×1.0×1, ×0.5×2, MISS×3
-  ["r20", "r05",  "r10",  "r20",  "r05",  "r10",  "r20"],  // Lv.7: ×2.0×3, ×1.0×2, ×0.5×2 (MISSなし)
+  ["r05", "miss", "miss", "miss", "miss", "miss", "miss"],
+  ["r05", "miss", "miss", "r05",  "miss", "miss", "miss"],
+  ["r10", "miss", "miss", "r05",  "miss", "miss", "miss"],
+  ["r10", "miss", "r05",  "miss", "r05",  "miss", "miss"],
+  ["r10", "miss", "r05",  "r10",  "miss", "r05",  "miss"],
+  ["r20", "miss", "r05",  "r10",  "miss", "r05",  "miss"],
+  ["r20", "r05",  "r10",  "r20",  "r05",  "r10",  "r20"],
 ].map((arr, pIdx) => arr.map((k, i) => ({ id: `rr_${pIdx}_${i}`, ...RR_ITEM[k] })));
 
 function calcTowerSingleRate(steps) { const t = [0,0.02,0.06,0.14,0.25,0.40,0.58,0.80,1.05,1.35,1.70]; return steps < t.length ? t[steps] : round2(1.70 + (steps - 10) * 0.35); }
 function calcTowerPairRate(steps) { const t = [0,1.2,4.5,12.0,28.0]; return steps < t.length ? t[steps] : round2(28.0 + (steps - 4) * 18.0); }
 const BINGO_MAX_NUM = 25;
 const BINGO_B_SLOT_MAX = 6;
-// ビンゴA/B：フリー3個時仕様・1LINE 0.5倍スタート（切りのいいODDS）
 const BINGO_RATE_TABLE_A = [0,0.5,1.0,2.0,3.0,5.0,8.0,12.0,18.0,25.0,35.0,50.0,80.0];
 const BINGO_RATE_TABLE_B = [0,0.5,0.8,1.2,1.8,2.5,3.5,5.0,7.0,10.0,14.0,20.0,30.0];
 const calcBingoLineRate = (lines, type = "A") => (type === "B" ? BINGO_RATE_TABLE_B : BINGO_RATE_TABLE_A)[Math.max(0, Math.min(12, lines))];
@@ -1302,7 +1294,7 @@ function syncServerBgmScene(scene, nowMs = Date.now()) {
     bgmClockWasActive = Boolean(scene !== "silence" && Array.from(wss.clients).some((c) => c.readyState === 1 && c.playerId));
   } else {
     if (scene === "sansan_jp" && game.sansanJp && game.sansanJp.active) {
-      activeBgmStartedAt = game.sansanJp.startedAt
+      activeBgmStartedAt = game.sansanJp.startedAt;
     } else {
       const savedElapsed = sceneElapsedMsMap.get(scene) || 0;
       activeBgmStartedAt = nowMs - savedElapsed;
@@ -1575,7 +1567,7 @@ function restoreActiveRound(saved) {
   game.bingoCalledA = Array.isArray(saved.bingoCalledA) ? saved.bingoCalledA.slice() : [];
   game.bingoCalledB = Array.isArray(saved.bingoCalledB) ? saved.bingoCalledB.slice() : [];
   game.bingoQueueB = Array.isArray(saved.bingoQueueB) ? saved.bingoQueueB.slice() : [];
-  game.shatter = (saved.shatter && saved.shatter.modeA && saved.shatter.modeB) ? saved.shatter : createInitialShatterState();
+  game.shatter = (saved.shatter && saved.shatter.modeA && saved.shatter.modeB && (saved.shatter.modeA.cells || []).length === SHATTER_TOTAL) ? saved.shatter : createInitialShatterState();
   game.history = Array.isArray(saved.history) ? saved.history.slice(-60) : [];
   game.roundJpcLogs = Array.isArray(saved.roundJpcLogs) ? saved.roundJpcLogs.slice() : [];
 
@@ -1814,7 +1806,7 @@ async function loadAllData() {
   }
   if (savedRound && restoreActiveRound(savedRound)) {
     roundRestored = true;
-    console.log(`♻️ 停止時点の状態を完全復元（phase: ${game.phase} / 第 ${game.ballCount} 球 / BET記録: ${game.bets.size}名）`);
+    console.log(`停止時点の状態を完全復元（phase: ${game.phase} / 第 ${game.ballCount} 球 / BET記録: ${game.bets.size}名）`);
   }
 }
 
@@ -1873,7 +1865,6 @@ setInterval(() => {
 const TARGET_PO = 0.96;
 const getServerActualPo = () => (7680 + serverStats.recentOut) / (8000 + serverStats.recentIn);
 
-// サーバー共有の実測ペイアウト率に応じて 9段階（Lv.1〜Lv.9）を確率抽選（96%へ強制収束）
 function rollPoLevel() {
   const po = getServerActualPo();
   const diff = TARGET_PO - po;
@@ -1888,7 +1879,6 @@ function rollPoLevel() {
   return pickWeightedIndex(weights) + 1;
 }
 
-// 現在のサーバー共有POを参照し、個人ごと・項目ごとに毎回独立して段階（Lv.1〜9）を抽選
 function rollPoLevelFor(itemKey, pid = null) {
   const lv = rollPoLevel();
   if (game && game.lastPoLevels) {
@@ -1900,7 +1890,6 @@ function rollPoLevelFor(itemKey, pid = null) {
 
 const getDynamicRevivalTriggerRate = (poLevel = rollPoLevelFor("revival_trigger")) => REVIVAL_TRIGGER_RATES[clampPoLevel(poLevel) - 1];
 
-// SP枠：JPCのみ累計球数依存、残りは独立抽選した9段階POレベルで +10% / +50% / SS 比率を変動
 function rollDynamicSpVariant(poLevel = rollPoLevelFor("special")) {
   const b = serverStats.ballsSinceLastJpc;
   if (b >= 180) return "jpc";
@@ -1962,85 +1951,123 @@ function enterSansanTime(subText = "18枠2色スート＆BALL消費なし！") {
   game.spVariant = "hidden";
   game.spRevealed = false;
   game.spTeasing = false;
-  game.history.push("🌻SS");
+  game.history.push("SS");
   sendSfx("special");
   sendBanner("SANSAN TIME", subText, "sansan", 3800);
-  game.statusMessage = `🌻 SANSAN TIME 突入！！（${subText}）`;
+  game.statusMessage = `SANSAN TIME 突入！！（${subText}）`;
   scheduleSaveAll();
 }
 
-// ===== ステンドグラス・シャッター（縦9×横8＝72マス・重力落下・段階ステップ・NOHIT恩恵） =====
+// ===== ステンドグラス・シャッター（縦9×横8＝72マス・最下段作動・色別固定方向・レインボー連鎖） =====
 const SHATTER_ROWS = 9, SHATTER_COLS = 8, SHATTER_TOTAL = SHATTER_ROWS * SHATTER_COLS;
 
-if (stepsB.length > 0) {
-    mB.fxSeq = (mB.fxSeq || 0) + 1;
-    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: brokenB.length + grandRemCount });
+function buildShatterColumnSuits(rainbowCount = 4) {
+  const grid = new Array(SHATTER_TOTAL);
+  const colExtraPos = [];
+  for (let c = 0; c < SHATTER_COLS; c++) {
+    // 各縦列（9マス）に必ず太陽・しずく・わかば・はなびらの4色を1個以上配置
+    const extras = Array.from({ length: SHATTER_ROWS - 4 }, () => SUITS[Math.floor(Math.random() * 4)]);
+    const colSuits = shuffleArray([...SUITS, ...extras]);
+    const counts = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+    for (let r = 0; r < SHATTER_ROWS; r++) {
+      const s = colSuits[r];
+      grid[r * SHATTER_COLS + c] = s;
+      counts[s] += 1;
+    }
+    // 最下段(r=8)以外で、置き換えても4色すべて残る位置だけをレインボー候補にする
+    for (let r = 0; r < SHATTER_ROWS - 1; r++) {
+      const idx = r * SHATTER_COLS + c;
+      if (counts[grid[idx]] > 1) colExtraPos.push({ idx, col: c });
+    }
   }
+  const cand = shuffleArray(colExtraPos);
+  const colCounts = Array.from({ length: SHATTER_COLS }, (_, c) => {
+    const cnt = { sun: 0, drop: 0, leaf: 0, flower: 0 };
+    for (let r = 0; r < SHATTER_ROWS; r++) cnt[grid[r * SHATTER_COLS + c]] += 1;
+    return cnt;
+  });
+  let placed = 0;
+  for (const item of cand) {
+    if (placed >= rainbowCount) break;
+    const s = grid[item.idx];
+    if (colCounts[item.col][s] > 1) {
+      grid[item.idx] = "rainbow";
+      colCounts[item.col][s] -= 1;
+      placed += 1;
+    }
+  }
+  return grid;
 }
-  const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
-  const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
-  const crackedCount = Math.min(20, Math.max(4, Math.floor(cfg.cracked)));
-  const crossCount = Math.min(28, Math.max(4, Math.floor(cfg.crosses || 10)));
-  const bombCount = Math.min(3, Math.max(1, Math.floor(cfg.bombs)));
-  const goldCount = Math.min(5, Math.max(1, Math.floor(cfg.golds)));
-  const indices = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
-  const crackedSet = new Set(indices.slice(0, crackedCount));
-  const spOrder = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => i));
-  const bombSet = new Set(spOrder.slice(0, bombCount));
-  const goldSet = new Set(spOrder.slice(bombCount, bombCount + goldCount));
-  const nonBomb = spOrder.slice(bombCount);
-  const crossSet = new Set(nonBomb.slice(0, crossCount));
-  const dirPool = shuffleArray(nonBomb.slice(crossCount).map((_, i) => (i % 2 === 0 ? "h" : "v")));
-  let dirCursor = 0;
 
+function createShatterBoardA(stage = 1, poLevel = null) {
+  const cfg = getShatterAPoCfg(poLevel === null ? rollPoLevelFor("shatter_a") : poLevel);
+  const suits72 = buildShatterColumnSuits(cfg.rainbows || 4);
+  const upperNormal = [];
+  for (let i = 0; i < (SHATTER_ROWS - 1) * SHATTER_COLS; i++) {
+    if (suits72[i] !== "rainbow") upperNormal.push(i);
+  }
+  const hp2Set = new Set(shuffleArray(upperNormal).slice(0, Math.min(upperNormal.length, cfg.hp2Count || 30)));
   const cells = suits72.map((suit, idx) => {
-    const kind = bombSet.has(idx) ? "bomb" : goldSet.has(idx) ? "gold" : "normal";
-    const dir = kind === "bomb" ? "bomb" : crossSet.has(idx) ? "cross" : (dirPool[dirCursor++] || "h");
-    const hp = (kind === "normal" && dir !== "cross" && crackedSet.has(idx)) ? 1 : 2;
-    return { idx, suit, hp, maxHp: 2, kind, dir, broken: false };
+    const isRainbow = suit === "rainbow";
+    const kind = isRainbow ? "rainbow" : "normal";
+    const dir = SHATTER_SUIT_DIR[suit] || "h";
+    const hp = isRainbow ? 2 : hp2Set.has(idx) ? 2 : 1;
+    return { idx, suit, hp, maxHp: Math.max(1, hp), kind, dir, broken: false };
   });
   return {
     stage,
     rows: SHATTER_ROWS,
     cols: SHATTER_COLS,
     rateScale: cfg.rateScale,
-    clearBonusRate: round2((0.30 + (stage - 1) * 0.10) * cfg.rateScale),
+    clearBonusRate: round2((cfg.clearBase + (stage - 1) * 0.50)),
     cells,
   };
 }
+
 function createShatterBoardB(stage = 1, poLevel = null) {
   const cfg = getShatterBPoCfg(poLevel === null ? rollPoLevelFor("shatter_b") : poLevel);
-  const suits72 = shuffleArray(Array.from({ length: SHATTER_TOTAL }, (_, i) => SUITS[i % 4]));
+  const suits72 = buildShatterColumnSuits(cfg.rainbows || 4);
   const keyIndices = [];
   for (const s of SUITS) {
-    const same = [];
-    suits72.forEach((su, i) => { if (su === s) same.push(i); });
-    keyIndices.push(same[Math.floor(Math.random() * same.length)]);
+    const sameUpper = [];
+    for (let i = 0; i < (SHATTER_ROWS - 1) * SHATTER_COLS; i++) {
+      if (suits72[i] === s) sameUpper.push(i);
+    }
+    const pool = sameUpper.length > 0 ? sameUpper : suits72.map((su, i) => (su === s ? i : -1)).filter((i) => i >= 0);
+    keyIndices.push(pool[Math.floor(Math.random() * pool.length)]);
   }
   const keyShuffled = shuffleArray(keyIndices);
   const keyHpMap = new Map();
   keyShuffled.forEach((kIdx, pos) => {
-    const hp = pos < cfg.keyHp1 ? 1 : pos < cfg.keyHp1 + cfg.keyHp3 ? 3 : 2;
+    const hp = pos < (cfg.keyHp3 || 0) ? 3 : 2;
     keyHpMap.set(kIdx, hp);
   });
+  const upperNormal = [];
+  for (let i = 0; i < (SHATTER_ROWS - 1) * SHATTER_COLS; i++) {
+    if (suits72[i] !== "rainbow" && !keyHpMap.has(i)) upperNormal.push(i);
+  }
+  const hp2Set = new Set(shuffleArray(upperNormal).slice(0, Math.min(upperNormal.length, cfg.hp2Count || 32)));
   const cells = suits72.map((suit, idx) => {
+    const isRainbow = suit === "rainbow";
+    const dir = SHATTER_SUIT_DIR[suit] || "h";
     if (keyHpMap.has(idx)) {
       const hp = keyHpMap.get(idx);
-      return { idx, suit, hp, maxHp: Math.max(2, hp), kind: "key", dir: "none", broken: false };
+      return { idx, suit, hp, maxHp: hp, kind: "key", dir, broken: false };
     }
-    const hp = Math.random() < 0.38 ? 3 : 2;
-    return { idx, suit, hp, maxHp: hp, kind: "normal", dir: "none", broken: false };
+    const hp = isRainbow ? 2 : hp2Set.has(idx) ? 2 : 1;
+    return { idx, suit, hp, maxHp: hp, kind: isRainbow ? "rainbow" : "normal", dir, broken: false };
   });
   return {
     stage,
     rows: SHATTER_ROWS,
     cols: SHATTER_COLS,
     chargePerBreak: cfg.chargePerBreak,
-    grandBase: round2(cfg.grandBase + (stage - 1) * 0.10),
-    grandBonusPerRem: 0.010,
+    grandBase: round2(cfg.grandBase + (stage - 1) * 0.15),
+    grandBonusPerRem: 0.015,
     cells,
   };
 }
+
 function createInitialShatterState() {
   const bA = createShatterBoardA(1);
   const bB = createShatterBoardB(1);
@@ -2058,7 +2085,8 @@ function createInitialShatterState() {
     },
   };
 }
-function getShatterNeighbors(idx, dirMode = "cross") {
+
+function getShatterNeighbors(idx, dirMode = "h") {
   const r = Math.floor(idx / SHATTER_COLS), c = idx % SHATTER_COLS, out = [];
   const dirs =
     dirMode === "bomb"  ? [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]] :
@@ -2072,10 +2100,11 @@ function getShatterNeighbors(idx, dirMode = "cross") {
   }
   return out;
 }
+
 function applyShatterGravity(cells) {
   const drops = [];
   const next = Array.from({ length: SHATTER_TOTAL }, (_, idx) => ({
-    idx, suit: "sun", hp: 0, maxHp: 2, kind: "normal", broken: true,
+    idx, suit: "sun", hp: 0, maxHp: 1, kind: "normal", dir: "h", broken: true,
   }));
   for (let c = 0; c < SHATTER_COLS; c++) {
     let writeR = SHATTER_ROWS - 1;
@@ -2092,23 +2121,54 @@ function applyShatterGravity(cells) {
   for (let i = 0; i < SHATTER_TOTAL; i++) cells[i] = next[i];
   return drops;
 }
+
 function cloneShatterCells(cells) {
   return (cells || []).map((c) => ({ ...c }));
 }
 
-function applyShatterHits(suits) {
-  if (!game.shatter || !game.shatter.modeA || !game.shatter.modeB || (game.shatter.modeA.cells || []).length !== SHATTER_TOTAL) {
-    game.shatter = createInitialShatterState();
+function triggerRainbowEffect(cells, srcIdx, dmgMap, onBonusBoost) {
+  const r = Math.floor(srcIdx / SHATTER_COLS), c = srcIdx % SHATTER_COLS;
+  const roll = Math.random();
+  if (roll < 0.24) {
+    for (let cc = 0; cc < SHATTER_COLS; cc++) {
+      const ti = r * SHATTER_COLS + cc;
+      if (ti !== srcIdx) dmgMap.set(ti, (dmgMap.get(ti) || 0) + 2);
+    }
+    return { effect: "row_clear", label: "RAINBOW：横1列レーザー！" };
   }
+  if (roll < 0.48) {
+    for (let rr = 0; rr < SHATTER_ROWS; rr++) {
+      const ti = rr * SHATTER_COLS + c;
+      if (ti !== srcIdx) dmgMap.set(ti, (dmgMap.get(ti) || 0) + 2);
+    }
+    return { effect: "col_clear", label: "RAINBOW：縦1列レーザー！" };
+  }
+  if (roll < 0.72) {
+    for (const ti of getShatterNeighbors(srcIdx, "bomb")) dmgMap.set(ti, (dmgMap.get(ti) || 0) + 2);
+    return { effect: "bomb_8", label: "RAINBOW：周囲8方向大爆発！" };
+  }
+  if (roll < 0.88) {
+    const pickSuit = SUITS[Math.floor(Math.random() * 4)];
+    const same = shuffleArray(cells.filter((x) => !x.broken && x.suit === pickSuit)).slice(0, 8);
+    for (const x of same) dmgMap.set(x.idx, (dmgMap.get(x.idx) || 0) + 1);
+    return { effect: "color_burst", label: `RAINBOW：${(SUIT_INFO[pickSuit] && SUIT_INFO[pickSuit].name) || pickSuit}一斉共鳴！` };
+  }
+  if (onBonusBoost) onBonusBoost();
+  for (const ti of getShatterNeighbors(srcIdx, "cross")) dmgMap.set(ti, (dmgMap.get(ti) || 0) + 2);
+  return { effect: "bonus_up", label: "RAINBOW：全消しボーナスUP＆十字炸裂！" };
+}
 
-  // --- Type A：ひび割れ → 連鎖粉砕 → 重力落下（全過程をステップ配列で送信） ---
-  const mA = game.shatter.modeA;
-  const stepsA = [];
-  let totalBrokenA = 0, waveA = 0;
+function runShatterModeTurn(modeObj, suits, isModeB) {
+  const steps = [];
+  const bottomStart = (SHATTER_ROWS - 1) * SHATTER_COLS;
   let justBroken = [];
   const cracked0 = [], broken0 = [];
-  for (const c of mA.cells) {
-    if (c.broken || !suits.includes(c.suit)) continue;
+  let totalBroken = 0;
+
+  // 有効ラインは一番下（row=8）のみ作動・レインボーは抽選の色では作動しない
+  for (let idx = bottomStart; idx < SHATTER_TOTAL; idx++) {
+    const c = modeObj.cells[idx];
+    if (!c || c.broken || c.suit === "rainbow" || !suits.includes(c.suit)) continue;
     c.hp -= 1;
     if (c.hp <= 0) {
       c.hp = 0; c.broken = true;
@@ -2119,10 +2179,11 @@ function applyShatterHits(suits) {
     }
   }
 
-  // NOHIT恩恵（Type A）：対象ガラスが0枚ならランダム3枚に共鳴ダメージ＋全消しボーナス+0.05
   if (broken0.length === 0 && cracked0.length === 0) {
-    const alive = mA.cells.filter((c) => !c.broken);
-    const picked = shuffleArray(alive).slice(0, 3);
+    const bottomAlive = modeObj.cells.slice(bottomStart).filter((c) => !c.broken);
+    const nonRainbowBottom = bottomAlive.filter((c) => c.suit !== "rainbow");
+    const targetPool = nonRainbowBottom.length > 0 ? nonRainbowBottom : bottomAlive;
+    const picked = shuffleArray(targetPool).slice(0, 1);
     const nhCracked = [], nhBroken = [];
     for (const tc of picked) {
       tc.hp -= 1;
@@ -2134,34 +2195,58 @@ function applyShatterHits(suits) {
         nhCracked.push(tc.idx);
       }
     }
-    mA.clearBonusRate = round2((mA.clearBonusRate || 0.45) + 0.05);
-    stepsA.push({ kind: "nohit", label: "NO HIT恩恵：ランダム共鳴＆全消しUP", cracked: nhCracked, broken: nhBroken, sources: [], cells: cloneShatterCells(mA.cells) });
-    totalBrokenA += nhBroken.length;
+    if (isModeB) modeObj.chargeRate = round2((modeObj.chargeRate || modeObj.grandBase) + 0.02);
+    else modeObj.clearBonusRate = round2((modeObj.clearBonusRate || 2.50) + 0.05);
+    steps.push({
+      kind: "nohit",
+      wave: 0,
+      label: isModeB ? "NO HIT恩恵：最下段共鳴＆チャージUP" : "NO HIT恩恵：最下段共鳴＆全消しUP",
+      cracked: nhCracked,
+      broken: nhBroken,
+      sources: [],
+      cells: cloneShatterCells(modeObj.cells),
+    });
+    totalBroken += nhBroken.length;
   } else {
-    if (cracked0.length > 0 && broken0.length === 0) {
-      stepsA.push({ kind: "crack", wave: 0, label: `直接HIT：${cracked0.length}枚にヒビが入った！`, cracked: cracked0, broken: [], sources: [], cells: cloneShatterCells(mA.cells) });
-    } else {
-      stepsA.push({ kind: "break", wave: 0, label: `直接HIT：${broken0.length}枚粉砕！隣へ衝撃波！`, cracked: cracked0, broken: broken0, sources: [], cells: cloneShatterCells(mA.cells) });
-      totalBrokenA += broken0.length;
-    }
+    const lbl0 = broken0.length > 0
+      ? `最下段ヒット：${broken0.length}枚作動！方向衝撃波！`
+      : `最下段ヒット：${cracked0.length}枚にヒビ！`;
+    steps.push({
+      kind: broken0.length > 0 ? "break" : "crack",
+      wave: 0,
+      label: lbl0,
+      cracked: cracked0,
+      broken: broken0,
+      sources: [],
+      cells: cloneShatterCells(modeObj.cells),
+    });
+    totalBroken += broken0.length;
   }
 
-  while (justBroken.length > 0 && waveA < 10) {
-    waveA += 1;
-    const nextBroken = [], dmgMap = new Map();
-    const waveSources = justBroken.map((src) => ({
-      idx: src.idx,
-      dir: src.kind === "bomb" ? "bomb" : (src.dir || "cross"),
-    }));
+  let wave = 0;
+  while (justBroken.length > 0 && wave < 12) {
+    wave += 1;
+    const nextBroken = [], dmgMap = new Map(), waveSources = [];
+    let rainbowLabel = "";
     for (const src of justBroken) {
-      const dirMode = src.kind === "bomb" ? "bomb" : (src.dir || "cross");
-      const nbs = getShatterNeighbors(src.idx, dirMode);
-      const dmg = dirMode === "bomb" ? 2 : 1;
-      for (const nIdx of nbs) dmgMap.set(nIdx, (dmgMap.get(nIdx) || 0) + dmg);
+      if (src.suit === "rainbow" || src.kind === "rainbow") {
+        const rb = triggerRainbowEffect(modeObj.cells, src.idx, dmgMap, () => {
+          if (isModeB) modeObj.chargeRate = round2((modeObj.chargeRate || modeObj.grandBase) + 0.12);
+          else modeObj.clearBonusRate = round2((modeObj.clearBonusRate || 2.50) + 0.30);
+        });
+        waveSources.push({ idx: src.idx, dir: rb.effect });
+        if (!rainbowLabel) rainbowLabel = rb.label;
+      } else {
+        const dMode = SHATTER_SUIT_DIR[src.suit] || src.dir || "h";
+        waveSources.push({ idx: src.idx, dir: dMode });
+        for (const nIdx of getShatterNeighbors(src.idx, dMode)) {
+          dmgMap.set(nIdx, (dmgMap.get(nIdx) || 0) + 1);
+        }
+      }
     }
     const wCracked = [], wBroken = [];
     for (const [nIdx, dmg] of dmgMap.entries()) {
-      const target = mA.cells[nIdx];
+      const target = modeObj.cells[nIdx];
       if (!target || target.broken) continue;
       target.hp -= dmg;
       if (target.hp <= 0) {
@@ -2172,32 +2257,55 @@ function applyShatterHits(suits) {
         wCracked.push(nIdx);
       }
     }
-    if (wBroken.length > 0 || wCracked.length > 0) {
-      const wLabel = wBroken.length > 0
-        ? `方向衝撃波 ${waveA}連鎖：${wBroken.length}枚が連鎖粉砕！`
-        : `方向衝撃波：${wCracked.length}枚にヒビ！`;
-      stepsA.push({ kind: wBroken.length > 0 ? "break" : "crack", wave: waveA, label: wLabel, cracked: wCracked, broken: wBroken, sources: waveSources, cells: cloneShatterCells(mA.cells) });
-      totalBrokenA += wBroken.length;
+    if (wBroken.length > 0 || wCracked.length > 0 || rainbowLabel) {
+      const wLabel = rainbowLabel
+        ? `${rainbowLabel}（${wBroken.length}枚粉砕）`
+        : wBroken.length > 0
+          ? `${wave}連鎖：衝撃波で${wBroken.length}枚粉砕！`
+          : `衝撃波波及：${wCracked.length}枚にヒビ！`;
+      steps.push({
+        kind: wBroken.length > 0 ? "break" : "crack",
+        wave,
+        label: wLabel,
+        cracked: wCracked,
+        broken: wBroken,
+        sources: waveSources,
+        cells: cloneShatterCells(modeObj.cells),
+      });
+      totalBroken += wBroken.length;
     }
     justBroken = nextBroken;
   }
 
+  return { steps, totalBroken };
+}
+
+function applyShatterHits(suits) {
+  if (!game.shatter || !game.shatter.modeA || !game.shatter.modeB || (game.shatter.modeA.cells || []).length !== SHATTER_TOTAL) {
+    game.shatter = createInitialShatterState();
+  }
+
+  // --- Type A：最下段作動 → 色別固定方向＆レインボー連鎖 → 全消し特大ボーナス ---
+  const mA = game.shatter.modeA;
+  const resA = runShatterModeTurn(mA, suits, false);
+  const stepsA = resA.steps, totalBrokenA = resA.totalBroken;
+
   if (totalBrokenA > 0) {
     const dropsA = applyShatterGravity(mA.cells);
     if (dropsA.length > 0) {
-      stepsA.push({ kind: "gravity", label: "重力落下：上のガラスが崩落！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "gravity", label: "重力落下：新しい最下段がセット！", drops: dropsA, cells: cloneShatterCells(mA.cells) });
     }
   }
 
   let allShatterA = false;
   if (totalBrokenA > 0) {
-    const unitBase = (0.0038 + (mA.stage - 1) * 0.0010) * (mA.rateScale || 1.0);
+    const unitBase = (0.0040 + (mA.stage - 1) * 0.0010) * (mA.rateScale || 1.0);
     let gainA = 0;
     for (const stp of stepsA) {
       if (!Array.isArray(stp.broken)) continue;
-      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.12 : stp.wave === 2 ? 1.25 : 1.40;
+      const wMult = (stp.wave || 0) === 0 ? 1.0 : stp.wave === 1 ? 1.15 : stp.wave === 2 ? 1.30 : 1.50;
       for (const b of stp.broken) {
-        const kMult = b.kind === "gold" ? 2.5 : b.kind === "bomb" ? 1.35 : 1.0;
+        const kMult = b.kind === "rainbow" ? 2.0 : 1.0;
         gainA += unitBase * kMult * wMult;
       }
     }
@@ -2206,19 +2314,20 @@ function applyShatterHits(suits) {
     if (mA.cells.every((c) => c.broken)) {
       allShatterA = true;
       mA.allShatterCount = (mA.allShatterCount || 0) + 1;
-      gainA += (mA.clearBonusRate || 0.30);
+      const clrRate = Number(mA.clearBonusRate) || 2.50;
+      gainA += clrRate;
       mA.stage += 1;
       const nextB = createShatterBoardA(mA.stage);
       mA.rateScale = nextB.rateScale;
       mA.clearBonusRate = nextB.clearBonusRate;
       mA.cells = nextB.cells;
-      stepsA.push({ kind: "reset", label: `全画面ブレイク！STAGE ${mA.stage}`, cells: cloneShatterCells(mA.cells) });
+      stepsA.push({ kind: "reset", label: `全消しボーナス獲得！！STAGE ${mA.stage}`, cells: cloneShatterCells(mA.cells) });
     }
     mA.totalRate = round2((mA.totalRate || 0) + gainA);
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || (rec.baccarat.type || "A") !== "A") continue;
-      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計110枚粉砕");
-      if (totalBrokenA >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "シャッター全画面ブレイク" : `シャッター${totalBrokenA}枚連鎖粉砕`);
+      if (mA.brokenTotal >= STEP_TARGETS.shatterStockA) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター累計85枚粉砕");
+      if (totalBrokenA >= STEP_TARGETS.shatterChainA || allShatterA) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, allShatterA ? "シャッター全消し達成" : `シャッター${totalBrokenA}枚連鎖粉砕`);
     }
   }
   if (stepsA.length > 0) {
@@ -2226,49 +2335,22 @@ function applyShatterHits(suits) {
     broadcast({ type: "shatterFx", mode: "A", seq: mA.fxSeq, steps: stepsA, allShatter: allShatterA, chainCount: totalBrokenA });
   }
 
-  // --- Type B：4つの封印ガラス解除で残り盤面ごと一斉大崩壊 ＋ 重力落下 ＋ NOHIT恩恵 ---
+  // --- Type B：最下段作動＆連鎖でKEY4つ解除 → 残り全ガラス一斉大崩壊 ---
   const mB = game.shatter.modeB;
-  const stepsB = [];
-  const crackedB = [], brokenB = [];
-  for (const c of mB.cells) {
-    if (c.broken || !suits.includes(c.suit)) continue;
-    c.hp -= 1;
-    if (c.hp <= 0) {
-      c.hp = 0; c.broken = true;
-      mB.brokenTotal += 1;
-      brokenB.push({ idx: c.idx, suit: c.suit, kind: c.kind });
-      if (c.kind === "key") {
-        mB.keysBroken = (mB.keysBroken || 0) + 1;
-        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.04);
-      } else {
-        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.008));
-      }
-    } else {
-      crackedB.push(c.idx);
-    }
-  }
+  const resB = runShatterModeTurn(mB, suits, true);
+  const stepsB = resB.steps, totalBrokenB = resB.totalBroken;
 
-  // NOHIT恩恵（Type B）：対象ガラス0枚なら未破壊の封印ガラス1枚に共鳴ダメージ＋チャージ+0.15
-  if (brokenB.length === 0 && crackedB.length === 0) {
-    const aliveKeys = mB.cells.filter((c) => !c.broken && c.kind === "key");
-    const nhC = [], nhB = [];
-    if (aliveKeys.length > 0) {
-      const tk = aliveKeys[Math.floor(Math.random() * aliveKeys.length)];
-      tk.hp -= 1;
-      if (tk.hp <= 0) {
-        tk.hp = 0; tk.broken = true;
-        mB.brokenTotal += 1;
+  for (const stp of stepsB) {
+    if (!Array.isArray(stp.broken)) continue;
+    for (const b of stp.broken) {
+      mB.brokenTotal += 1;
+      if (b.kind === "key") {
         mB.keysBroken = (mB.keysBroken || 0) + 1;
-        nhB.push({ idx: tk.idx, suit: tk.suit, kind: tk.kind });
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.05);
       } else {
-        nhC.push(tk.idx);
+        mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + (mB.chargePerBreak || 0.006));
       }
     }
-    mB.chargeRate = round2((mB.chargeRate || mB.grandBase) + 0.06);
-    stepsB.push({ kind: "nohit", label: "NO HIT恩恵：封印に共鳴ダメージ＆チャージUP", cracked: nhC, broken: nhB, cells: cloneShatterCells(mB.cells) });
-  } else {
-    const bLbl = brokenB.length > 0 ? `直接HIT：${brokenB.length}枚粉砕（チャージUP）` : `直接HIT：${crackedB.length}枚にヒビ`;
-    stepsB.push({ kind: brokenB.length > 0 ? "break" : "crack", wave: 0, label: bLbl, cracked: crackedB, broken: brokenB, cells: cloneShatterCells(mB.cells) });
   }
 
   let grandShatterB = false, grandRemCount = 0;
@@ -2282,8 +2364,8 @@ function applyShatterHits(suits) {
       mB.brokenTotal += 1;
       grandEvs.push({ idx: rc.idx, suit: rc.suit, kind: rc.kind, grand: true });
     });
-    stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], label: `封印全解除！残り${grandRemCount}枚一斉大崩壊！`, cells: cloneShatterCells(mB.cells) });
-    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.010));
+    stepsB.push({ kind: "grand", wave: 1, broken: grandEvs, cracked: [], sources: [], label: `封印全解除！残り${grandRemCount}枚一斉大崩壊！`, cells: cloneShatterCells(mB.cells) });
+    const remMult = round2(1.0 + grandRemCount * (mB.grandBonusPerRem || 0.015));
     const payoutRateB = round2((mB.chargeRate || mB.grandBase) * remMult);
     mB.totalRate = round2((mB.totalRate || 0) + payoutRateB);
     mB.grandShatterCount = (mB.grandShatterCount || 0) + 1;
@@ -2300,21 +2382,21 @@ function applyShatterHits(suits) {
     for (const rec of game.bets.values()) {
       if (!rec.baccarat || rec.baccarat.type !== "B") continue;
       if (mB.grandShatterCount >= STEP_TARGETS.shatterStockB) grantGameJpStep(rec.id, "baccarat", "method1", rec.baccarat.bet, 1.0, "シャッター大崩壊2回達成");
-      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB || mB.grandShatterCount >= 3) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, grandRemCount >= STEP_TARGETS.shatterGrandRemB ? `シャッター残り${grandRemCount}枚大崩壊` : "シャッター大崩壊3回達成");
+      if (grandRemCount >= STEP_TARGETS.shatterGrandRemB) grantGameJpStep(rec.id, "baccarat", "method2", rec.baccarat.bet, 1.0, `シャッター残り${grandRemCount}枚大崩壊`);
     }
-  }
-    else if (brokenB.length > 0) {
+  } else if (totalBrokenB > 0) {
     const dropsB = applyShatterGravity(mB.cells);
     if (dropsB.length > 0) {
-      stepsB.push({ kind: "gravity", drops: dropsB, cells: cloneShatterCells(mB.cells) });
+      stepsB.push({ kind: "gravity", label: "重力落下：新しい最下段がセット！", drops: dropsB, cells: cloneShatterCells(mB.cells) });
     }
   }
 
   if (stepsB.length > 0) {
     mB.fxSeq = (mB.fxSeq || 0) + 1;
-    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: brokenB.length + grandRemCount });
+    broadcast({ type: "shatterFx", mode: "B", seq: mB.fxSeq, steps: stepsB, grandShatter: grandShatterB, grandRemCount, chainCount: totalBrokenB + grandRemCount });
   }
 }
+
 function calcBalloonSlotValues(role, initHp, stage, levelUps) {
   const stageMult = 1 + (stage - 1) * 0.06, lvMultA = 1 + levelUps * 0.28 + levelUps * levelUps * 0.015, lvMultB = 1 + levelUps * 0.95 + levelUps * levelUps * 0.26;
   if (role === "prize") { const baseA = initHp === 1 ? 0.15 : initHp === 2 ? 0.24 : 0.34, baseB = initHp === 1 ? 0.03 : initHp === 2 ? 0.05 : 0.08; return { rateA: round2(baseA * stageMult * lvMultA), rateB: round2(baseB * stageMult * lvMultB), jpMult: 0 }; }
@@ -2817,7 +2899,7 @@ function finalizeSansanJpWinner(nowMs) {
   serverStats.sansanJpPool = SANSAN_JP_START; serverStats.sansanJpCarry = 0;
   sj.winnerId = winPid; sj.winnerName = winPs ? winPs.name : "プレイヤー"; sj.winnerStation = winPs ? winPs.stationNo : 1; sj.winnerPrize = prize; sj.subPhase = "WINNER"; sj.winnerEndAt = nowMs + SANSAN_JP_WINNER_HOLD_SEC * 1000;
   sendSfx("special"); sendBanner("SANSAN JACKPOT!!", `ST.${sj.winnerStation} ${sj.winnerName} が ${prize.toLocaleString()} 獲得！！`, "jpc", 6000);
-  pushSystemChat(`👑 【SANSAN JACKPOT】 ST.${sj.winnerStation} ${sj.winnerName} さんが ${prize.toLocaleString()} を獲得しました！！`);
+  pushSystemChat(`【SANSAN JACKPOT】 ST.${sj.winnerStation} ${sj.winnerName} さんが ${prize.toLocaleString()} を獲得しました！！`);
   syncAllPlayers(); scheduleSaveAll();
 }
 function stepSansanJp() {
@@ -2870,7 +2952,6 @@ function buildSnapshot() {
     betsList.push({ id: rec.id, name: rec.name, gamesText: g, totalBet: sum.totalBet, payout: sum.totalPayout });
   }
 
-  // 現在接続中の参加プレイヤー一覧（ST順）
   const onlinePlayersMap = new Map();
   for (const c of wss.clients) {
     if (c.readyState !== 1 || !c.playerId || onlinePlayersMap.has(c.playerId)) continue;
@@ -2958,9 +3039,9 @@ function resetForNextRound() {
   game.bingoFreeCounts.clear(); game.balloonACards.clear();
   game.bingoCalledA = []; game.bingoCalledB = []; game.bingoQueueB = []; initBingoNextNums(true); game.bingoCards.clear();
   for (const c of wss.clients) if (c.playerId) { getOrCreateBingoCard(c.playerId); getOrCreateBalloonA(c.playerId); }
-  console.log(`🎯 新ラウンド開始（サーバー共有実測PO=${(getServerActualPo() * 100).toFixed(1)}% / 個人・項目別独立抽選）`);
+  console.log(`新ラウンド開始（サーバー共有実測PO=${(getServerActualPo() * 100).toFixed(1)}% / 個人・項目別独立抽選）`);
   game.shatter = createInitialShatterState();
-  game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
+  game.jpc = { active: false, stations: [], innerEntries: [], isLastBall: false, jpMult: 1, wcRound: 1, wcBurstTarget: WC_BURST_COUNT, wcLaunchedCount: 0, wcBurstTimer: 0, wcMultiActive: false, challengerNum: null, miniBets: new Map(), miniWinners: [], stationPayouts: {}, winnerStation: null, winnerName: "", winnerJpMult: 1 };
   game.history = []; game.bets.clear(); game.roundStepTrack.clear(); game.roundMiniTotalBets.clear(); game.roundJpcLogs = []; game.lastReturnMult = 0; game.lastResults = []; game.pendingHit = null; game.nextAction = null; ball.active = false; ball.lockedIndex = null; wcBalls = [];
   const onlineSet = getOnlinePlayerIdSet();
   for (const [stNo, pid] of Array.from(stationSeats.entries())) {
@@ -2988,8 +3069,8 @@ function lockBetsForRoundStart() {
 }
 function onPocketLanded(isOuter, idx) {
   game.phase = "COLLECTING"; game.pendingHit = { isOuter, idx }; ball.lockAge = 0; sendSfx("pocket_lock");
-  if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "🔥 リバイバル【成功】ポケットに入賞！" : "🍂 リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `🌟 WONDERFUL CHALLENGE【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！${game.jpc.isLastBall ? "（ラスト1球・3HIT扱い！）" : ""}` : game.outerMode === "sansan" ? (key === "special" ? "🌻 SANSAN TIME：🌈 スペシャル抽選ポケットに入賞！" : key === "out" ? "🌻 SANSAN TIME：🍂 OUTに入賞！通常ゲームへ戻ります！" : `🌻 SANSAN TIME：${(PAIR_BY_ID[key] && PAIR_BY_ID[key].emoji) || "🌻"} 2色スートに入賞！（OUTへ変化）`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).emoji}${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
-  else { const res = getCurrentInnerPockets()[idx]; const label = res && res.stationNum ? `ST.${res.stationNum}` : (res ? res.emoji : ""); game.statusMessage = `${game.innerMode === "jpc" ? "👑 JACKPOT CHANCE" : game.innerMode === "sansan_continue" ? "🌻 SANSANスペシャル" : game.innerMode === "special" ? "🌈 スペシャル" : "🔥 リバイバル"}【${label}】に入賞！`; }
+  if (isOuter) { const key = getCurrentOuterPockets()[idx]; game.statusMessage = game.outerMode === "revival" ? (key === "rev_ok" ? "リバイバル【成功】ポケットに入賞！" : "リバイバル【失敗】ポケットに入賞！") : game.outerMode === "jpc" ? `WONDERFUL CHALLENGE【ST.${parseInt(key.replace("st_", ""), 10)}】に入賞！${game.jpc.isLastBall ? "（ラスト1球・3HIT扱い！）" : ""}` : game.outerMode === "sansan" ? (key === "special" ? "SANSAN TIME：スペシャル抽選ポケットに入賞！" : key === "out" ? "SANSAN TIME：OUTに入賞！通常ゲームへ戻ります！" : `SANSAN TIME：${(PAIR_BY_ID[key] && PAIR_BY_ID[key].label) || "2色スート"}に入賞！（OUTへ変化）`) : `第 ${game.ballCount} 球：${(SUIT_INFO[key] || SUIT_INFO.sun).name} に入賞！`; }
+  else { const res = getCurrentInnerPockets()[idx]; const label = res && res.stationNum ? `ST.${res.stationNum}` : (res ? res.emoji : ""); game.statusMessage = `${game.innerMode === "jpc" ? "JACKPOT CHANCE" : game.innerMode === "sansan_continue" ? "SANSANスペシャル" : game.innerMode === "special" ? "スペシャル" : "リバイバル"}【${label}】に入賞！`; }
 }
 
 function onBallCollected() { ball.active = false; ball.lockedIndex = null; collectFlash = 0.35; sendSfx("collect"); const hit = game.pendingHit; game.pendingHit = null; if (!hit) return; if (hit.isOuter) resolveOuterHit(hit.idx); else resolveInnerHit(hit.idx); }
@@ -3000,16 +3081,16 @@ function launchOuterBall(mode = "normal") {
       game.outerMode = "sansan";
       game.innerMode = "sansan_continue";
       const outCnt = game.sansanOuterPockets.filter((k) => k === "out").length;
-      game.statusMessage = `🌻 SANSAN TIME 抽選中！（残り2色枠 ${18 - outCnt}/18・BALL消費なし）`;
+      game.statusMessage = `SANSAN TIME 抽選中！（残り2色枠 ${18 - outCnt}/18・BALL消費なし）`;
     } else {
       if (game.ballCount > 0 && game.ballCount % 10 === 0 && game.ballCount < MAX_BALLS) sendBanner(`${game.ballCount}ラウンド突破！`, "STAGE UP", "milestone", 3000);
       game.ballCount += 1; serverStats.ballsSinceLastJpc += 1;
       game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false;
       if (game.ballCount === 4) game.patternIndex = pickRandomPattern(game.patternIndex);
-    game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;  
+      game.statusMessage = `第 ${game.ballCount} 球：外周フィールド抽選中…`;
     }
     game.phase = "ROLLING_OUTER";
-  } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "🔥 リバイバル外周抽選！"; }
+  } else if (mode === "revival") { game.outerMode = "revival"; game.phase = "ROLLING_REVIVAL_OUTER"; game.statusMessage = "リバイバル外周抽選！"; }
   else if (mode === "jpc") {
     game.outerMode = "jpc"; game.phase = "ROLLING_JPC_OUTER";
     const curFilled = (game.jpc.innerEntries || []).length;
@@ -3045,7 +3126,8 @@ function launchOuterBall(mode = "normal") {
       : `WONDERFUL CHALLENGE 抽選中（進出枠 ${curFilled}/${JPC_MAX_ENTRIES}）`;
   }
   ball.active = true; ball.mode = "outer"; ball.age = 0; ball.lockedIndex = null; ball.stickScale = 1.0; ball.stickDuration = pickBallStickDuration();
-  const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.7 ? -1 : 1, speed = 11.4 + Math.random() * 2.6;
+  // ワンダフルチャレンジ（mode === "jpc"）中は常に同じ方向へ発射
+  const a0 = Math.random() * Math.PI * 2, dir = mode === "jpc" ? -1 : (Math.random() < 0.7 ? -1 : 1), speed = 11.4 + Math.random() * 2.6;
   ball.x = CX + Math.cos(a0) * 211; ball.y = CY + Math.sin(a0) * 211;
   ball.vx = -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.15 + Math.random() * 0.25); ball.vy = Math.cos(a0) * speed * dir - Math.sin(a0) * (0.15 + Math.random() * 0.25);
   sendSfx("launch");
@@ -3062,7 +3144,7 @@ function launchInnerBall(kind) {
   else if (kind === "revival") game.phase = "ROLLING_REVIVAL_INNER";
   else if (kind === "jpc") {
     game.innerMode = "jpc"; game.phase = "ROLLING_JPC_INNER";
-    game.statusMessage = `👑 JACKPOT CHANCE 1球勝負！（当選時JP配当 ×${game.jpc.jpMult || 1}）`;
+    game.statusMessage = `JACKPOT CHANCE 1球勝負！（当選時JP配当 ×${game.jpc.jpMult || 1}）`;
   }
   sendSfx("launch");
 }
@@ -3083,7 +3165,7 @@ function startJpcPrep() {
   const seatedMap = new Map();
   for (const c of wss.clients) { if (c.readyState !== 1 || !c.playerId) continue; const p = players.get(c.playerId); if (p && p.stationNo && !seatedMap.has(p.stationNo)) { seatedMap.set(p.stationNo, p); if (p.jpSteps >= JPC_ENTRY_STEPS) { p.jpcEnteredThisRound = true; ensurePlayerStats(p).jpcEntries += 1; } } }
   const stations = []; for (let i = 1; i <= 10; i++) { const p = seatedMap.get(i) || null, eligible = Boolean(p && p.jpSteps >= JPC_ENTRY_STEPS); stations.push({ num: i, ownerId: eligible ? p.id : null, ownerName: p ? p.name : "未着席", seated: Boolean(p), eligible, count: 0 }); }
-  game.jpc.stations = stations; game.outerMode = "jpc"; game.innerMode = "jpc"; game.phase = "JPC_PREP"; game.countdown = JPC_PREP_SEC; game.statusMessage = "🌟 WONDERFUL CHALLENGE 開幕！3HITでJACKPOT CHANCE進出！"; syncAllPlayers();
+  game.jpc.stations = stations; game.outerMode = "jpc"; game.innerMode = "jpc"; game.phase = "JPC_PREP"; game.countdown = JPC_PREP_SEC; game.statusMessage = "WONDERFUL CHALLENGE 開幕！3HITでJACKPOT CHANCE進出！"; syncAllPlayers();
 }
 function resumeMainRoundAfterJpc() {
   game.jpc.active = false; game.jpc.wcMultiActive = false; wcBalls = [];
@@ -3106,9 +3188,9 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     game.towerOddsUpSeq += 1;
     const addPct = Math.round(totalAdd * 100), maxStreak = Math.max(...triggered.map((s) => game.towerSuitStreaks[s]));
     const ev = { seq: game.towerOddsUpSeq, suits: triggered, addPct, totalBonusPct: Math.round((game.towerOddsMult - 1.0) * 100), newMult: game.towerOddsMult, maxStreak };
-    game.lastTowerOddsUp = ev; broadcast({ type: "towerOddsUp", ...ev }); sendSfx("special"); logs.push(`🗼ODDSUP(+${addPct}%)`);
+    game.lastTowerOddsUp = ev; broadcast({ type: "towerOddsUp", ...ev }); sendSfx("special"); logs.push(`TOWER ODDSUP(+${addPct}%)`);
   }
-  for (const rec of game.bets.values()) { if (!rec.tower) continue; const ch = rec.tower.choice, isPair = PAIR_IDS.includes(ch); if (!isPair) { if ((game.suitHits[ch] || 0) >= STEP_TARGETS.towerSingleStock) grantGameJpStep(rec.id, "tower", "method1", rec.tower.bet, 1.0, "🗼8段到達"); if (outerSingleSuit === ch && (game.suitCombos[ch] || 0) >= STEP_TARGETS.towerSingleLuckCombo) grantGameJpStep(rec.id, "tower", "method2", rec.tower.bet, 1.0, "🗼3連続HIT"); } else if (PAIR_BY_ID[ch]) { const p = PAIR_BY_ID[ch].suits; if ((game.suitHits[p[0]] || 0) + (game.suitHits[p[1]] || 0) >= STEP_TARGETS.towerPairStockSum) grantGameJpStep(rec.id, "tower", "method1", rec.tower.bet, 1.0, "🗼合算13段"); if (pairId === ch) grantGameJpStep(rec.id, "tower", "method2", rec.tower.bet, 1.0, "🗼2色直撃"); } }
+  for (const rec of game.bets.values()) { if (!rec.tower) continue; const ch = rec.tower.choice, isPair = PAIR_IDS.includes(ch); if (!isPair) { if ((game.suitHits[ch] || 0) >= STEP_TARGETS.towerSingleStock) grantGameJpStep(rec.id, "tower", "method1", rec.tower.bet, 1.0, "タワー8段到達"); if (outerSingleSuit === ch && (game.suitCombos[ch] || 0) >= STEP_TARGETS.towerSingleLuckCombo) grantGameJpStep(rec.id, "tower", "method2", rec.tower.bet, 1.0, "タワー3連続HIT"); } else if (PAIR_BY_ID[ch]) { const p = PAIR_BY_ID[ch].suits; if ((game.suitHits[p[0]] || 0) + (game.suitHits[p[1]] || 0) >= STEP_TARGETS.towerPairStockSum) grantGameJpStep(rec.id, "tower", "method1", rec.tower.bet, 1.0, "タワー合算13段"); if (pairId === ch) grantGameJpStep(rec.id, "tower", "method2", rec.tower.bet, 1.0, "タワー2色直撃"); } }
 
   const popEvents = [];
   if (pairId && game.balloon.current) for (const sl of game.balloon.current.slots) if (sl.role === "pair" && !sl.popped && sl.pairId === pairId) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB); game.balloon.poppedCount += 1; } popEvents.push({ col: sl.col, role: sl.role, suit: sl.suit, pairId: sl.pairId, poppedAll: sl.popped, remainHp: sl.hp }); }
@@ -3116,12 +3198,11 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
     const cur = game.balloon.current; if (!cur) continue; const matching = cur.slots.filter((sl) => !sl.popped && sl.hp > 0 && sl.suit === s);
     if (matching.length === 0) { upgradeBalloonNextLayer(game.balloon.next); game.balloon.levelUpSeq += 1; continue; }
     let nextPopped = false;
-    for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; game.balloon.poppedCount += 1; if (sl.role === "next") nextPopped = true; else if (sl.role === "prize") { game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB); } else if (sl.role === "jp") for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, sl.jpMult, "🎈JPバルーン"); } popEvents.push({ col: sl.col, role: sl.role, suit: sl.suit, pairId: sl.pairId, poppedAll: sl.popped, remainHp: sl.hp }); }
-    if (nextPopped) { game.balloon.current = game.balloon.next; game.balloon.stage = game.balloon.current.stage; game.balloon.next = createBalloonLayer(game.balloon.stage + 1); if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "🎈St.7到達"); }
+    for (const sl of matching) { sl.hp -= 1; if (sl.hp <= 0) { sl.popped = true; game.balloon.poppedCount += 1; if (sl.role === "next") nextPopped = true; else if (sl.role === "prize") { game.balloon.totalRateB = round2(game.balloon.totalRateB + sl.rateB); } else if (sl.role === "jp") for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method2", rec.balloon.bet, sl.jpMult, "JPバルーン"); } popEvents.push({ col: sl.col, role: sl.role, suit: sl.suit, pairId: sl.pairId, poppedAll: sl.popped, remainHp: sl.hp }); }
+    if (nextPopped) { game.balloon.current = game.balloon.next; game.balloon.stage = game.balloon.current.stage; game.balloon.next = createBalloonLayer(game.balloon.stage + 1); if (game.balloon.stage >= STEP_TARGETS.balloonStockStage) for (const rec of game.bets.values()) if (rec.balloon && rec.balloon.type === "B") grantGameJpStep(rec.id, "balloon", "method1", rec.balloon.bet, 1.0, "バルーンSt.7到達"); }
   }
   if (popEvents.length > 0) { game.balloon.popSeq += 1; game.balloon.lastPopEvents = popEvents; broadcast({ type: "balloonPop", popSeq: game.balloon.popSeq, events: popEvents, stage: game.balloon.stage }); }
 
-  // バルーン Type A（プレイヤー個別管理＋個人別PO独立抽選＋スロット回転後の画面進行をサーバー更新時間に同期）
   const balloonAPids = new Set([...game.balloonACards.keys(), ...game.bets.keys()]);
   for (const c of wss.clients) if (c.readyState === 1 && c.playerId) balloonAPids.add(c.playerId);
 
@@ -3159,7 +3240,7 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
             modeA.lastChanceAdd = BALLOON_A_CHANCE_ADD;
             modeA.lastChanceSource = "slot";
           } else if (slotRes.kind === "jp_step" && myBalloonABet > 0) {
-            grantGameJpStep(pid, "balloon", "method2", myBalloonABet, 1.0, "🎰SANSAN SLOT");
+            grantGameJpStep(pid, "balloon", "method2", myBalloonABet, 1.0, "SANSAN SLOT");
           }
           if (slotPopCols.length > 0) {
             modeA.popSeq += 1;
@@ -3179,7 +3260,7 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
       sendToPlayer(pid, { type: "balloonAChance", seq: modeA.chanceTimeSeq, add: BALLOON_A_CHANCE_ADD, totalLeft: modeA.chanceTimeLeft, source: "sp_pair", pairId });
     }
     if (modeA.stage >= STEP_TARGETS.balloonStockStage && myBalloonABet > 0) {
-      grantGameJpStep(pid, "balloon", "method1", myBalloonABet, 1.0, "🎈St.7到達");
+      grantGameJpStep(pid, "balloon", "method1", myBalloonABet, 1.0, "バルーンSt.7到達");
     }
     if (directPopColsA.length > 0) {
       modeA.popSeq += 1;
@@ -3217,7 +3298,7 @@ function applySuitHits(suits, pairId = null, outerSingleSuit = null) {
       const rec = game.bets.get(pid), bingoBet = rec && rec.bingo ? rec.bingo.bet : 0;
       for (const cell of card.cells) if (cell.num > 0 && drawnNums.includes(cell.num)) cell.opened = true;
       const prevLines = card.lines, winLines = getWinningBingoLines(card.cells), nl = winLines.length; card.lines = nl; card.winningLines = winLines;
-      if (bingoBet > 0) { const openedCount = card.cells.filter((c) => c.opened).length; if (openedCount >= (card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA)) grantGameJpStep(pid, "bingo", "method1", bingoBet, 1.0, `🔢${openedCount}マス開放`); const starCells = card.cells.filter((c) => c.star); if (starCells.length > 0 && starCells.every((c) => c.opened) && nl >= (card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA)) grantGameJpStep(pid, "bingo", "method2", bingoBet, 1.0, `🔢⭐達成＆${nl}LINE`); }
+      if (bingoBet > 0) { const openedCount = card.cells.filter((c) => c.opened).length; if (openedCount >= (card.type === "B" ? STEP_TARGETS.bingoStockCellsB : STEP_TARGETS.bingoStockCellsA)) grantGameJpStep(pid, "bingo", "method1", bingoBet, 1.0, `ビンゴ${openedCount}マス開放`); const starCells = card.cells.filter((c) => c.star); if (starCells.length > 0 && starCells.every((c) => c.opened) && nl >= (card.type === "B" ? STEP_TARGETS.bingoLuckLinesB : STEP_TARGETS.bingoLuckLinesA)) grantGameJpStep(pid, "bingo", "method2", bingoBet, 1.0, `STAR達成＆${nl}LINE`); }
       if (nl > prevLines) for (const c of wss.clients) if (c.readyState === 1 && c.playerId === pid) c.send(JSON.stringify({ type: "bingoEvent", lines: nl, winningLines: winLines }));
     }
   }
@@ -3231,7 +3312,7 @@ function resolveOuterHit(idx) {
   if (game.outerMode === "sansan") {
     if (key === "special") {
       game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
-      game.history.push("🌈");
+      game.history.push("SP");
       game.innerMode = "sansan_continue";
       sendSfx("special");
       game.nextAction = "sansan_inner";
@@ -3241,7 +3322,7 @@ function resolveOuterHit(idx) {
     }
     if (key === "out") {
       if (devOutDisabled) {
-        game.history.push("🛡️");
+        game.history.push("GUARD");
         sendSfx("guard");
         game.statusMessage = "OUT無効中（SANSAN TIME継続）";
         game.nextAction = "outer";
@@ -3260,12 +3341,12 @@ function resolveOuterHit(idx) {
       game.spTeasing = false;
       game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
       game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
-      game.history.push("🔚SS");
+      game.history.push("END_SS");
       sendSfx("out");
       sendBanner("SANSAN TIME END", "通常ゲームを再開します！", "gold", 2800);
-      game.statusMessage = "🌻 SANSAN TIME 終了！通常ゲームを再開します…";
+      game.statusMessage = "SANSAN TIME 終了！通常ゲームを再開します…";
       if (game.ballCount >= MAX_BALLS) {
-        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.pendingEndText = "50球完全制覇！PERFECT GAME！！";
         game.isPerfectRound = true;
         game.phase = "PERFECT_HOLD";
         game.countdown = PERFECT_HOLD_SEC;
@@ -3314,7 +3395,7 @@ function resolveOuterHit(idx) {
         game.jpc.challengerNum = stNum;
         sendSfx("special");
         sendBanner("JACKPOT CHANCE!!", `ラスト球 ST.${stNum} 進出確定！6枠揃い1球勝負へ！`, "jpc", 3400);
-        game.statusMessage = `🌟 ラスト球 ST.${stNum} が3HIT扱いで進出！全6枠確定、JACKPOT CHANCEへ！`;
+        game.statusMessage = `ラスト球 ST.${stNum} が3HIT扱いで進出！全6枠確定、JACKPOT CHANCEへ！`;
         game.nextAction = "jpc_inner";
         game.phase = "INNER_DELAY";
         game.countdown = INNER_DELAY_SEC;
@@ -3329,11 +3410,11 @@ function resolveOuterHit(idx) {
         const stSlots = game.jpc.innerEntries.filter((n) => Number(n) === stNum).length;
         sendSfx("special");
         game.statusMessage = stObj.count === 3
-          ? `🎉 ST.${stNum} ${stObj.ownerName} が JACKPOT CHANCE 進出！（枠 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`
-          : `🔥 ST.${stNum} ${stObj.ownerName} が進出枠追加！（計${stSlots}枠 / 全体 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`;
+          ? `ST.${stNum} ${stObj.ownerName} が JACKPOT CHANCE 進出！（枠 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`
+          : `ST.${stNum} ${stObj.ownerName} が進出枠追加！（計${stSlots}枠 / 全体 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`;
       } else {
         sendSfx("hit");
-        game.statusMessage = `🌟 WONDERFUL CHALLENGE：ST.${stNum} ${stObj.count}HIT！（JP ${Math.round(calcWonderfulChallengeRate(stObj.count) * 100)}%確定）`;
+        game.statusMessage = `WONDERFUL CHALLENGE：ST.${stNum} ${stObj.count}HIT！（JP ${Math.round(calcWonderfulChallengeRate(stObj.count) * 100)}%確定）`;
       }
 
       if (game.jpc.innerEntries.length >= JPC_MAX_ENTRIES - 1) {
@@ -3357,17 +3438,17 @@ function resolveOuterHit(idx) {
     game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
     if (game.ballCount <= 3) {
       game.firstThreeOuts += 1;
-      game.history.push("🌱");
+      game.history.push("GUARD");
       if (game.firstThreeOuts === 3) { enterSansanTime("3球連続OUT達成！さんさんタイム突入！"); game.nextAction = "outer"; game.phase = "OUTER_DELAY"; game.countdown = 3.2; }
       else { sendSfx("guard"); game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; }
       return;
     }
     if (devOutDisabled) {
-      game.history.push("🛡️");
+      game.history.push("GUARD");
       sendSfx("guard");
       game.statusMessage = "OUT無効中（ガード）";
       if (game.ballCount >= MAX_BALLS) {
-        game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！";
+        game.pendingEndText = "50球完全制覇！PERFECT GAME！！";
         game.isPerfectRound = true;
         game.phase = "PERFECT_HOLD";
         game.countdown = PERFECT_HOLD_SEC;
@@ -3382,22 +3463,22 @@ function resolveOuterHit(idx) {
       return;
     }
     if (game.ballCount <= 10 && !game.revivalUsed) {
-      game.history.push("🍂");
-      game.pendingEndText = `第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`;
+      game.history.push("OUT");
+      game.pendingEndText = `第 ${game.ballCount} 球：枯れ葉OUTで終了`;
       game.pendingReturnMult = 0;
       sendSfx("out");
       game.phase = "REVIVAL_SILENCE";
       game.countdown = REVIVAL_SILENCE_SEC;
       return;
     }
-    game.history.push("🍂");
+    game.history.push("OUT");
     sendSfx("out");
-    finishRound(`第 ${game.ballCount} 球：🍂枯れ葉OUTで終了`, 0);
+    finishRound(`第 ${game.ballCount} 球：枯れ葉OUTで終了`, 0);
     return;
   }
   if (key === "special") {
     game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
-    game.history.push("🌈");
+    game.history.push("SP");
     game.innerMode = "special";
     game.spVariant = rollDynamicSpVariant(rollPoLevelFor("special"));
     game.spRevealed = false;
@@ -3409,7 +3490,7 @@ function resolveOuterHit(idx) {
     return;
   }
   game.history.push(info.emoji); sendSfx("hit"); applySuitHits([key], null, key);
-  if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "🎉 50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); }
+  if (game.ballCount >= MAX_BALLS) { game.pendingEndText = "50球完全制覇！PERFECT GAME！！"; game.isPerfectRound = true; game.phase = "PERFECT_HOLD"; game.countdown = PERFECT_HOLD_SEC; sendBanner("PERFECT GAME", "50球完全制覇！", "perfect", 4200); sendSfx("special"); }
   else { game.nextAction = "outer"; game.phase = "LAUNCH_PAUSE"; game.countdown = LAUNCH_PAUSE_SEC; }
 }
 
@@ -3418,15 +3499,15 @@ function resolveInnerHit(idx) {
   if (game.innerMode === "sansan_continue") {
     if (res && res.kind === "reset") {
       const restored = resetSansanOutPockets();
-      game.history.push("🔄復活");
+      game.history.push("復活");
       sendSfx("special");
       sendBanner("2色スート復活！", restored > 0 ? `OUT ${restored}枠が2色スートにリセット！` : "全18枠2色スートで継続！", "sansan", 2800);
-      game.statusMessage = restored > 0 ? `🔄 2色スート復活！OUT ${restored}枠をリセットして継続！` : "🔄 2色スート復活！（全18枠2色スートのまま継続！）";
+      game.statusMessage = restored > 0 ? `2色スート復活！OUT ${restored}枠をリセットして継続！` : "2色スート復活！（全18枠2色スートのまま継続！）";
     } else if (res && res.kind === "mult") {
       game.bonusMult = round2(game.bonusMult + (res.multAdd || 0));
-      game.history.push(`✨${res.emoji}`);
+      game.history.push(res.emoji);
       sendSfx("special");
-      game.statusMessage = `🌻 SANSAN内周：${res.label}（OUTはそのまま継続！）`;
+      game.statusMessage = `SANSAN内周：${res.label}（OUTはそのまま継続！）`;
       syncAllPlayers();
     }
     game.outerMode = "sansan";
@@ -3442,7 +3523,7 @@ function resolveInnerHit(idx) {
       const bonusPct = (game.jpc.jpMult - 1) * 100;
       sendSfx("special");
       sendBanner("JACKPOT UP!!", `JP配当 +100%（現在 ×${game.jpc.jpMult} / +${bonusPct}%）再抽選！`, "jpc", 3200);
-      game.statusMessage = `🔥 JACKPOT UP！！当選時JP配当 ×${game.jpc.jpMult}（+${bonusPct}%）で再抽選！`;
+      game.statusMessage = `JACKPOT UP！！当選時JP配当 ×${game.jpc.jpMult}（+${bonusPct}%）で再抽選！`;
       game.nextAction = "jpc_inner";
       game.phase = "INNER_DELAY";
       game.countdown = 3.6;
@@ -3543,16 +3624,16 @@ function resolveInnerHit(idx) {
       "jpc",
       4500
     );
-    game.statusMessage = `👑 JACKPOT CHANCE 決着！ST.${winStation} ${game.jpc.winnerName} が当選（×${jpMult}）！`;
+    game.statusMessage = `JACKPOT CHANCE 決着！ST.${winStation} ${game.jpc.winnerName} が当選（×${jpMult}）！`;
     syncAllPlayers();
     scheduleSaveAll();
     game.phase = "JPC_RESULT";
     game.countdown = JPC_RESULT_SEC;
     return;
   }
-  if (game.innerMode === "special") { sendSfx("special"); if (res.suits) { applySuitHits(res.suits, res.id, null); game.history.push(res.emoji); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.multAdd) { game.bonusMult = round2(game.bonusMult + res.multAdd); game.history.push(`✨${res.emoji}`); syncAllPlayers(); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.isJpc) { serverStats.ballsSinceLastJpc = 0; game.history.push("🌟JPC"); sendBanner("WONDERFUL CHALLENGE", "即割り込み開催！", "jpc", 3500); scheduleSaveAll(); startJpcPrep(); } else if (res.isSansan) { enterSansanTime("18枠2色スート＆BALL消費なし！"); game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } return; }
+  if (game.innerMode === "special") { sendSfx("special"); if (res.suits) { applySuitHits(res.suits, res.id, null); game.history.push(res.emoji); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.multAdd) { game.bonusMult = round2(game.bonusMult + res.multAdd); game.history.push(res.emoji); syncAllPlayers(); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } else if (res.isJpc) { serverStats.ballsSinceLastJpc = 0; game.history.push("JPC"); sendBanner("WONDERFUL CHALLENGE", "即割り込み開催！", "jpc", 3500); scheduleSaveAll(); startJpcPrep(); } else if (res.isSansan) { enterSansanTime("18枠2色スート＆BALL消費なし！"); game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; } return; }
   if (game.innerMode === "revival_continue") { sendSfx("special"); if (res.multAdd > 0) game.bonusMult = round2(game.bonusMult + res.multAdd); game.patternIndex = pickRandomPattern(game.patternIndex); game.outerMode = "normal"; game.innerMode = "special"; game.spVariant = "hidden"; game.spRevealed = false; game.spTeasing = false; syncAllPlayers(); game.nextAction = "outer"; game.phase = "ZOOM_OUT_DELAY"; game.countdown = ZOOM_OUT_SEC; return; }
-  if (game.innerMode === "revival_return") { sendSfx(res.retMult > 0 ? "special" : "out"); finishRound(`🔥 リターン抽選結果：${res.label}`, res.retMult || 0); }
+  if (game.innerMode === "revival_return") { sendSfx(res.retMult > 0 ? "special" : "out"); finishRound(`リターン抽選結果：${res.label}`, res.retMult || 0); }
 }
 
 function finishRound(reasonText, returnMult = 0) {
@@ -3601,8 +3682,9 @@ function finishRound(reasonText, returnMult = 0) {
 }
 
 function spawnWcBurstBall() {
+  // ワンダフルチャレンジ中は常に同じ方向（dir = -1）で発射
   const a0 = Math.random() * Math.PI * 2, dir = -1, speed = 11.4 + Math.random() * 2.6;
-const nb = {
+  const nb = {
     id: ++wcBallSeq, active: true, mode: "outer",
     x: CX + Math.cos(a0) * 211, y: CY + Math.sin(a0) * 211,
     vx: -Math.sin(a0) * speed * dir - Math.cos(a0) * (0.15 + Math.random() * 0.25),
@@ -3613,7 +3695,7 @@ const nb = {
   wcBalls.push(nb);
   game.jpc.wcLaunchedCount = (game.jpc.wcLaunchedCount || 0) + 1;
   game.jpc.wcBurstTimer = WC_BURST_INTERVAL_SEC;
- game.statusMessage = "WONDERFUL CHALLENGE 連続発射中";
+  game.statusMessage = "WONDERFUL CHALLENGE 連続発射中";
   sendSfx("launch");
   scheduleSaveAll();
 }
@@ -3631,11 +3713,11 @@ function resolveWcBurstHit(idx) {
     const stSlots = game.jpc.innerEntries.filter((n) => Number(n) === stNum).length;
     sendSfx("special");
     game.statusMessage = stObj.count === 3
-      ? `🎉 ST.${stNum} ${stObj.ownerName} が JACKPOT CHANCE 進出！（枠 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`
-      : `🔥 ST.${stNum} ${stObj.ownerName} が進出枠追加！（計${stSlots}枠 / 全体 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`;
+      ? `ST.${stNum} ${stObj.ownerName} が JACKPOT CHANCE 進出！（枠 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`
+      : `ST.${stNum} ${stObj.ownerName} が進出枠追加！（計${stSlots}枠 / 全体 ${game.jpc.innerEntries.length}/${JPC_MAX_ENTRIES}）`;
   } else {
     sendSfx("hit");
-    game.statusMessage = `🌟 WONDERFUL CHALLENGE：ST.${stNum} ${stObj.count}HIT！（JP ${Math.round(calcWonderfulChallengeRate(stObj.count) * 100)}%確定）`;
+    game.statusMessage = `WONDERFUL CHALLENGE：ST.${stNum} ${stObj.count}HIT！（JP ${Math.round(calcWonderfulChallengeRate(stObj.count) * 100)}%確定）`;
   }
   syncAllPlayers();
   scheduleSaveAll();
@@ -3650,6 +3732,7 @@ function stepWcBurstBalls(dt) {
     game.jpc.wcBurstTimer = (Number(game.jpc.wcBurstTimer) || 0) - dt;
     if (game.jpc.wcBurstTimer <= 0) spawnWcBurstBall();
   }
+
   const substeps = 3, sdt = dt / substeps, stepScale = sdt * 60;
   const rMax = R_OUTER_WALL - BALL_R, rMin = R_MID_WALL + BALL_R, rRing = R_OUTER_POCKET_RING, pocketR = OUTER_POCKET_R, pocketCount = 20, omega = OUTER_OMEGA;
   const occupied = new Set();
@@ -3710,7 +3793,7 @@ function stepWcBurstBalls(dt) {
         occupied.add(nearestIdx);
         sendSfx("pocket_lock");
         const key = getCurrentOuterPockets()[nearestIdx];
-        game.statusMessage = `🌟 WONDERFUL CHALLENGE【ST.${parseInt(String(key || "").replace("st_", ""), 10)}】に入賞！`;
+        game.statusMessage = `WONDERFUL CHALLENGE【ST.${parseInt(String(key || "").replace("st_", ""), 10)}】に入賞！`;
         break;
       }
     }
@@ -3730,10 +3813,11 @@ function stepWcBurstBalls(dt) {
     }
   }
 
-  if ((reachedFiveSlots || (game.jpc.wcLaunchedCount || 0) >= burstLimit) && wcBalls.length === 0) {
+  const nowReachedFive = (game.jpc.innerEntries || []).length >= JPC_MAX_ENTRIES - 1;
+  if ((nowReachedFive || (game.jpc.wcLaunchedCount || 0) >= burstLimit) && wcBalls.length === 0) {
     game.jpc.wcMultiActive = false;
     game.jpc.wcRound = (Number(game.jpc.wcRound) || 1) + 1;
-    if ((game.jpc.innerEntries || []).length >= JPC_MAX_ENTRIES - 1) {
+    if (nowReachedFive) {
       game.jpc.isLastBall = true;
       sendBanner("LAST BALL!!", "最後の1球は3HIT扱い・進出確定！", "jpc", 3200);
       game.nextAction = "jpc_outer";
@@ -3959,10 +4043,6 @@ wss.on("connection", (ws, req) => {
           if (!rec.tower) { sendError(ws, "E2006", "タワーにベットされていません"); return; }
           if (![...SUITS, ...PAIR_IDS].includes(msg.choice)) { sendError(ws, "E2004", "タワーの選択スートが不正です"); return; }
           rec.tower.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
-        } else if (msg.game === "baccarat") {
-          if (!rec.baccarat) { sendError(ws, "E2006", "バカラにベットされていません"); return; }
-          if (!["player", "banker", "draw"].includes(msg.choice)) { sendError(ws, "E2004", "バカラの選択サイドが不正です"); return; }
-          rec.baccarat.choice = msg.choice; scheduleSaveAll(); syncPlayerClients(player.id); broadcast(buildSnapshot());
         } else {
           sendError(ws, "E2004", "選択変更に対応していないゲームです");
         }
@@ -4444,7 +4524,7 @@ wss.on("connection", (ws, req) => {
           game.nextAction = null;
           game.suitCombos = { sun: 0, drop: 0, leaf: 0, flower: 0 };
           game.towerSuitStreaks = { sun: 0, drop: 0, leaf: 0, flower: 0 };
-          game.history.push("🍂");
+          game.history.push("OUT");
           if (game.ballCount <= 10 && !game.revivalUsed) {
             game.pendingEndText = "枯れ葉OUTで終了";
             game.pendingReturnMult = 0;
@@ -4529,7 +4609,7 @@ let isShuttingDown = false;
 async function shutdown(reason = "SIGTERM") {
   if (isShuttingDown) return;
   isShuttingDown = true;
-  console.log(`💾 停止前セーブ実行（${reason}）`);
+  console.log(`停止前セーブ実行（${reason}）`);
   clearTimeout(saveTimer);
   try { await saveAllDataNow(); } catch (e) { console.error("停止前セーブ失敗:", e); }
   process.exit(reason === "uncaughtException" ? 1 : 0);
@@ -4546,7 +4626,7 @@ async function startServer() {
   else syncAllPlayers();
   cachedBgmBStatus = null;
   const stB = getBgmBStatus();
-  console.log(`🎵 BGM(B)チェック: 1=${stB.b1 ? "OK" : "未配置"} / 2=${stB.b2 ? "OK" : "未配置"} / 3=${stB.b3 ? "OK" : "未配置"} / 4=${stB.b4 ? "OK" : "未配置"} | 現在=${game.bgmPattern} 次=${serverStats.nextBgmPattern} | bgm一覧=[${stB.dirFiles.join(", ")}]`);
-  server.listen(PORT, () => console.log(`🌻 さんさんガーデン 起動`));
+  console.log(`BGM(B)チェック: 1=${stB.b1 ? "OK" : "未配置"} / 2=${stB.b2 ? "OK" : "未配置"} / 3=${stB.b3 ? "OK" : "未配置"} / 4=${stB.b4 ? "OK" : "未配置"} | 現在=${game.bgmPattern} 次=${serverStats.nextBgmPattern} | bgm一覧=[${stB.dirFiles.join(", ")}]`);
+  server.listen(PORT, () => console.log(`さんさんガーデン 起動`));
 }
 startServer();
