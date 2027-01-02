@@ -5539,7 +5539,7 @@
             const cur = steps[stepIdx];
             const isLast = stepIdx === steps.length - 1;
             const dropMap = new Map();
-            if (cur.kind === "gravity" && Array.isArray(cur.drops)) {
+            if ((cur.kind === "gravity" || cur.kind === "refill") && Array.isArray(cur.drops)) {
               for (const d of cur.drops) dropMap.set(d.toIdx, d.dist || 1);
             }
             if (cur.kind === "path" || cur.kind === "rainbow_active") {
