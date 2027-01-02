@@ -5312,6 +5312,7 @@
       } catch (e) {}
     }
     function playSfx(name) {
+      if (appScreen !== "game") return;
       if (!soundOn || !audioCtx || audioCtx.state !== "running") return;
       const rimScale = (volCfg.se_rim ?? 100) / 100, mechScale = (volCfg.se_mech ?? 100) / 100, evScale = (volCfg.se_event ?? 100) / 100, outScale = (volCfg.se_out ?? 100) / 100;
       if (name === "rim") playLuxuryRimClick(rimScale);
