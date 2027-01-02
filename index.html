@@ -9213,6 +9213,20 @@
     document.getElementById("backToTitleBtn").addEventListener("click", () => {
       setAppScreen("title");
     });
+    const lobbySjpBannerEl = document.getElementById("lobbySjpBanner");
+    if (lobbySjpBannerEl) {
+      const openLobbySjpDetail = () => {
+        syncRollDomValues();
+        eventModal.classList.add("show");
+      };
+      lobbySjpBannerEl.addEventListener("click", openLobbySjpDetail);
+      lobbySjpBannerEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openLobbySjpDetail();
+        }
+      });
+    }
     document.getElementById("lobbyGameGrid").addEventListener("click", (e) => {
       const enterCard = e.target.closest("[data-lobby-enter]");
       if (enterCard) {
