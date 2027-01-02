@@ -5383,7 +5383,7 @@
       } catch (e) {}
     }
     function playRichLaunchSound(scale = 1) {
-      if (!audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
         const sub = audioCtx.createOscillator(), subG = audioCtx.createGain();
@@ -5401,7 +5401,7 @@
       } catch (e) {}
     }
     function playLuxuryRimClick(scale = 1) {
-      if (!audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, pitch = 980 + Math.random() * 220;
         const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -5411,7 +5411,7 @@
       } catch (e) {}
     }
     function playBalloonPopSound(scale = 1) {
-      if (!audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = "sine"; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(68, now + 0.22);
@@ -5421,7 +5421,7 @@
       } catch (e) {}
     }
     function playGlassCrackSound(scale = 1) {
-      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
         const len = Math.floor(audioCtx.sampleRate * 0.075), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
@@ -5434,7 +5434,7 @@
       } catch (e) {}
     }
     function playGlassShatterSound(wave = 0, scale = 1) {
-      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
         const len = Math.floor(audioCtx.sampleRate * 0.22), buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate), d = buf.getChannelData(0);
@@ -5449,7 +5449,7 @@
       } catch (e) {}
     }
     function playGrandShatterSound(scale = 1) {
-      if (!soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
+      if (appScreen !== "game" || !soundOn || !audioCtx || audioCtx.state !== "running" || scale <= 0.001) return;
       try {
         const now = audioCtx.currentTime, target = sfxBus || audioCtx.destination;
         const sub = audioCtx.createOscillator(), subG = audioCtx.createGain();
