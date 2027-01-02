@@ -3067,8 +3067,10 @@ function rollJpStepIncrease(betAmount, bonusMult = 1.0) {
 }
 function addJpStep(player, amount = 1, betAmount = 0, jpBonusMult = 1.0, sourceLabel = "") {
   if (!player || amount <= 0) return 0; let addedSteps = 0, addedValue = 0;
-  for (let i = 0; i < amount; i++) { if ((player.jpSteps || 0) >= MAX_JP_STEPS) break; player.jpSteps = (player.jpSteps || 0) + 1; addedSteps += 1; if (betAmount > 0) { const inc = rollJpStepIncrease(betAmount, jpBonusMult); player.jpValue = Math.max(0, Math.floor((player.jpValue || 0) + inc)); addedValue += inc; } }
-  if (addedSteps > 0) for (const c of wss.clients) if (c.readyState === 1 && c.playerId === player.id) c.send(JSON.stringify({ type: "jpGain", addedSteps, addedValue, jpSteps: player.jpSteps, jpValue: player.jpValue, sourceLabel }));
+  const evBonus = liveOps ? liveOps.getActiveEventBonusForPlayer(player, "wonderful_garden") : { jpStepMult: 1 };
+  const effMult = jpBonusMult * (evBonus.jpStepMult || 1);
+  for (let i = 0; i < amount; i++) { if ((player.jpSteps || 0) >= MAX_JP_STEPS) break; player.jpSteps = (player.jpSteps || 0) + 1; addedSteps += 1; if (betAmount > 0) { const inc = rollJpStepIncrease(betAmount, effMult); player.jpValue = Math.max(0, Math.floor((player.jpValue || 0) + inc)); addedValue += inc; } }
+if (addedSteps > 0) for (const c of wss.clients) if (c.readyState === 1 && c.playerId === player.id) c.send(JSON.stringify({ type: "jpGain", addedSteps, addedValue, jpSteps: player.jpSteps, jpValue: player.jpValue, sourceLabel }));
   return addedValue;
 }
 
