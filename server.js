@@ -4881,7 +4881,7 @@ wss.on("connection", (ws, req) => {
           return;
         }
         let claimedCount = 0;
-        for (const def of MISSION_DEFS) {
+        for (const def of getActiveMissionDefs(player)) {
           if (cat && def.category !== cat) continue;
           const prog = Math.max(0, Math.floor(Number(player.missions.progress[def.id]) || 0));
           if (prog < def.target || player.missions.claimed[def.id]) continue;
