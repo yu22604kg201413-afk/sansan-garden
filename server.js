@@ -4081,11 +4081,30 @@ function finishRound(reasonText, returnMult = 0) {
       cloverBonus = Math.min(200, Math.max(0, sum.totalPayout));
       pl.activeCloverBuff = false;
     }
-    const pay = sum.totalPayout + sum.returnBonus + cloverBonus;
+    const evBonus = (pl && liveOps) ? liveOps.getActiveEventBonusForPlayer(pl, "wonderful_garden") : { payoutBonusPct: 0 };
+    const eventPayoutBonus = (evBonus.payoutBonusPct > 0 && sum.totalPayout > 0)
+      ? Math.floor(sum.totalPayout * (evBonus.payoutBonusPct / 100))
+      : 0;
+    const pay = sum.totalPayout + sum.returnBonus + cloverBonus + eventPayoutBonus;
     if (pl) {
       if (pay > 0) {
         pl.medals += pay;
         addMissionProgress(pl, "payout", pay);
+      }
+      if (sum.totalBet > 0) {
+        addMissionProgress(pl, "bet", sum.totalBet);
+        addMissionProgress(pl, "rounds", 1);
+      }
+      if (sum.bingo && sum.bingo.bet > 0 && sum.bingo.lines > 0) addMissionProgress(pl, "bingo_lines", sum.bingo.lines);
+      if (sum.baccarat && sum.baccarat.bet > 0 && sum.baccarat.broken > 0) addMissionProgress(pl, "shatter_broken", sum.baccarat.broken);
+      if (liveOps) {
+        liveOps.recordRankingProgress(pl, {
+          totalBet: grandBet,
+          totalWin: pay + jpcAndMiniWin,
+          roundWin: pay + jpcAndMiniWin,
+          roundsPlayed: sum.totalBet > 0 ? 1 : 0,
+          jpcTotalWin: jpcAndMiniWin,
+        });
       }
       if (cloverBonus > 0) {
         for (const c of wss.clients) {
