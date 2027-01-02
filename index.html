@@ -4971,6 +4971,7 @@
       return "";
     }
     const BGM_MP3_MAP = {
+      title: "title.mp3", lobby: "lobby.mp3",
       betting: "betting.mp3",
       ball_1: "ball_1.mp3", ball_2: "ball_2.mp3", ball_3: "ball_3.mp3", ball_4: "ball_4.mp3",
       ball_1_b: "ball_1_b.mp3", ball_2_b: "ball_2_b.mp3", ball_3_b: "ball_3_b.mp3", ball_4_b: "ball_4_b.mp3",
@@ -4980,6 +4981,7 @@
       jpc_win: "jpc_win.mp3", perfect: "perfect.mp3", result: "result.mp3",
     };
     const BGM_SCENE_NAMES = {
+      title: "タイトル画面", lobby: "ロビー画面",
       betting: "ベットタイム",
       ball_1: "1〜10球目(A)", ball_2: "11〜20球目(A)", ball_3: "21〜30球目(A)", ball_4: "31〜40球目(A)",
       ball_1_b: "1〜10球目(B)", ball_2_b: "11〜20球目(B)", ball_3_b: "21〜30球目(B)", ball_4_b: "31〜40球目(B)",
@@ -4989,13 +4991,13 @@
       jpc_win: "JP当選", perfect: "PERFECT GAME", result: "リザルト",
     };
     const BGM_DURATION_SEC = {
+      title: 32.0, lobby: 32.0,
       betting: 16.0,
       ball_1: 16.0, ball_2: 14.4, ball_3: 12.48, ball_4: 11.2,
       ball_1_b: 16.0, ball_2_b: 14.4, ball_3_b: 12.48, ball_4_b: 11.2,
       ball_5: 9.92, special: 11.84, sansan: 9.6, sansan_jp: 106.0, revival_outer: 11.2, revival_inner: 10.24,
       jpc_start: 7.04, jpc_outer: 11.2, jpc_inner: 9.28, jpc_win: 6.4, perfect: 6.08, result: 8.96,
     };
-    const FALLBACK_TRACKS = {
       betting: { stepMs: 320, lead: [523,0,659,587,494,0,440,0,392,0,494,523,587,0,659,0], bass: [131,0,196,0,110,0,165,0] },
       ball_1: { stepMs: 250, lead: [523,659,784,659,880,784,659,587,523,587,659,784,659,0,587,0], bass: [131,0,196,0,175,0,196,0] },
       ball_2: { stepMs: 225, lead: [587,0,740,880,988,880,740,659,587,740,880,1175,988,880,740,0], bass: [147,0,220,0,196,0,294,0] },
