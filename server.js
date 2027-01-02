@@ -5130,6 +5130,19 @@ process.on("uncaughtException", (err) => { console.error("uncaughtException:", e
 process.on("unhandledRejection", (err) => { console.error("unhandledRejection:", err); });
 
 async function startServer() {
+  liveOps = createLiveOps({
+    path, fs, crypto, baseDir: __dirname,
+    useUpstash, upstashCommand,
+    players, wss, broadcast, syncPlayerClients,
+    scheduleSaveAll, ensurePlayerStats, getPublicPlayerId, getOnlinePlayerIdSet,
+    findPlayerByUserId, addPlayerExp, addPlayerItem, addInboxReward,
+    baseItemDefs: ITEM_DEFS,
+    baseMissionDefs: MISSION_DEFS,
+    getJstDateString, getJstMissionDayKey, getNextDailyMissionResetMs,
+    getServerActualPo, TARGET_PO,
+    inquiryWebhookUrl: INQUIRY_WEBHOOK_URL,
+  });
+  await liveOps.loadAll();
   await loadAllData();
   ensureDailySansanJpSchedule(Date.now());
   if (!roundRestored) resetForNextRound();
