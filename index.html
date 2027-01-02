@@ -9580,6 +9580,57 @@
     }
     inquiryBodyEl?.addEventListener("input", updateInquiryCharCount);
 
+    const DEV_INQ_CAT_LABELS = {
+      bug: "不具合・エラー報告",
+      billing: "メダル・チケットについて",
+      account: "アカウント・データ連携",
+      feedback: "ご意見・ご要望",
+      other: "その他",
+    };
+
+    function formatInqDateJst(isoStr) {
+      try {
+        return new Date(isoStr).toLocaleString("ja-JP", {
+          timeZone: "Asia/Tokyo",
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit",
+        });
+      } catch (e) {
+        return String(isoStr || "");
+      }
+    }
+
+    function renderDevInquiries(list) {
+      const items = Array.isArray(list) ? list : [];
+      const sumEl = document.getElementById("devInqSummary");
+      const listEl = document.getElementById("devInquiryList");
+      const unresolvedCnt = items.filter((it) => !it.resolved).length;
+      if (sumEl) sumEl.textContent = `未対応 ${unresolvedCnt}件 / 全${items.length}件`;
+      if (!listEl) return;
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="bag-empty" style="padding:14px 8px;">保存されているお問い合わせはありません。</div>`;
+        return;
+      }
+      listEl.innerHTML = items.map((it) => `
+        <div class="dev-inq-card ${it.resolved ? "is-done" : ""}">
+          <div class="dev-inq-top">
+            <span class="num-3d" style="color:#ffe07d;">${escapeHtml(it.id)} · ${escapeHtml(DEV_INQ_CAT_LABELS[it.category] || it.category)}</span>
+            <span class="dev-inq-badge">${it.resolved ? "対応済" : "未対応"}</span>
+          </div>
+          <div class="dev-inq-meta">
+            日時：${escapeHtml(formatInqDateJst(it.createdAt))} ／ 環境：Ver.${escapeHtml(it.appVersion || "-")} (${escapeHtml(it.screen || "-")})<br>
+            送信者：${escapeHtml(it.playerName || "未設定")}（${escapeHtml(it.userId || "未取得")}）<br>
+            連絡先：${escapeHtml(it.contact || "未記入")}
+          </div>
+          <div class="dev-inq-body">${escapeHtml(it.body || "")}</div>
+          <div class="dev-inq-actions">
+            <button type="button" class="btn-small" data-dev-action="toggleInquiryResolved" data-dev-inq-id="${escapeHtml(it.id)}">${it.resolved ? "未対応に戻す" : "✓ 対応済にする"}</button>
+            <button type="button" class="btn-small" style="border-color:#ff6b6b;color:#fecaca;" data-dev-action="deleteInquiry" data-dev-inq-id="${escapeHtml(it.id)}">削除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
     function handleInquiryResult(msg) {
       clearTimeout(inquiryTimeoutTimer);
       inquirySending = false;
