@@ -4991,6 +4991,36 @@ wss.on("connection", (ws, req) => {
           }
           return;
         }
+        if (act === "getInquiries") {
+          ws.send(JSON.stringify({ type: "devInquiriesData", inquiries: recentInquiries }));
+          return;
+        }
+        if (act === "toggleInquiryResolved") {
+          const targetId = String(msg.inquiryId || "").trim();
+          const target = recentInquiries.find((it) => it.id === targetId);
+          if (!target) {
+            sendError(ws, "E4098", "対象のお問い合わせが見つかりません");
+            return;
+          }
+          target.resolved = !target.resolved;
+          saveInquiriesNow();
+          ws.send(JSON.stringify({ type: "devInquiriesData", inquiries: recentInquiries }));
+          ws.send(JSON.stringify({ type: "notice", text: `【裏設定】${target.id} を「${target.resolved ? "対応済" : "未対応"}」に変更しました` }));
+          return;
+        }
+        if (act === "deleteInquiry") {
+          const targetId = String(msg.inquiryId || "").trim();
+          const idx = recentInquiries.findIndex((it) => it.id === targetId);
+          if (idx < 0) {
+            sendError(ws, "E4098", "削除対象のお問い合わせが見つかりません");
+            return;
+          }
+          const [removed] = recentInquiries.splice(idx, 1);
+          saveInquiriesNow();
+          ws.send(JSON.stringify({ type: "devInquiriesData", inquiries: recentInquiries }));
+          ws.send(JSON.stringify({ type: "notice", text: `【裏設定】お問い合わせ ${removed.id} を削除しました` }));
+          return;
+        }
         if (act === "skipToBetting") {
           resetForNextRound();
           ws.send(JSON.stringify({ type: "notice", text: "【裏設定】ベットタイムへ移行しました" }));
