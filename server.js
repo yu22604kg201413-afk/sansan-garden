@@ -48,11 +48,53 @@ const CONFIG_PATH = path.join(__dirname, "config.json");
 const DATA_PATH = path.join(__dirname, "players_data.json");
 const STATS_PATH = path.join(__dirname, "server_stats.json");
 const ACTIVE_ROUND_PATH = path.join(__dirname, "active_round.json");
+const INQUIRIES_PATH = path.join(__dirname, "inquiries.json");
 const BGM_DIR = path.join(__dirname, "bgm");
 const ASSETS_DIR = path.join(__dirname, "assets");
 const UPSTASH_PLAYERS_KEY = "sansan_garden_players_net_v1";
 const UPSTASH_STATS_KEY = "sansan_garden_server_v3";
 const UPSTASH_ACTIVE_ROUND_KEY = "sansan_garden_active_round_v1";
+const UPSTASH_INQUIRIES_KEY = "sansan_garden_inquiries_v1";
+
+function restoreInquiriesFromArray(raw) {
+  if (!Array.isArray(raw)) return;
+  const cleaned = [];
+  for (const it of raw) {
+    if (!it || typeof it !== "object" || !it.id) continue;
+    cleaned.push({
+      id: String(it.id),
+      category: INQUIRY_CATEGORY_LABELS[it.category] ? it.category : "other",
+      contact: String(it.contact || "").slice(0, 80),
+      body: String(it.body || "").slice(0, 1000),
+      userId: String(it.userId || "未取得"),
+      playerName: String(it.playerName || "未設定"),
+      appVersion: String(it.appVersion || "-").slice(0, 20),
+      screen: String(it.screen || "-").slice(0, 20),
+      createdAt: String(it.createdAt || new Date().toISOString()),
+      resolved: Boolean(it.resolved),
+    });
+  }
+  recentInquiries.splice(0, recentInquiries.length, ...cleaned.slice(0, 100));
+}
+
+async function saveInquiriesNow() {
+  const payload = JSON.stringify(recentInquiries.slice(0, 100));
+  if (useUpstash) {
+    try {
+      await upstashCommand(["SET", UPSTASH_INQUIRIES_KEY, payload]);
+    } catch (e) {
+      console.error("Upstash問い合わせ保存エラー:", e.message || e);
+    }
+  } else {
+    try {
+      const tmpPath = `${INQUIRIES_PATH}.tmp`;
+      fs.writeFileSync(tmpPath, payload, "utf8");
+      fs.renameSync(tmpPath, INQUIRIES_PATH);
+    } catch (e) {
+      console.error("ローカル問い合わせ保存エラー:", e.message || e);
+    }
+  }
+}
 
 const cleanEnv = (v) => String(v || "").trim().replace(/^["']|["']$/g, "");
 const round1 = (n) => Math.round(n * 10) / 10;
