@@ -6831,13 +6831,13 @@
     }
 
     setInterval(() => {
+      if (liteMode) return;
       if (!serverState || serverState.phase !== "BETTING") return;
       if (serverState.jpc && serverState.jpc.active) return;
       howtoStepIdx += 1;
       lastPaneHtml = "";
       updateGamePane();
     }, HOWTO_SLIDE_MS);
-
     // 右ゲームパネル（data-rollの中身を固定化することでロール中のDOM再構築・フリーズを完全排除）
     function updateGamePane() {
       const st = serverState; if (!st) return;
