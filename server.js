@@ -564,7 +564,7 @@ function buildClientItemsList(p) {
     const sorted = arr.slice().sort((a, b) => (a.expiresAt || Number.MAX_SAFE_INTEGER) - (b.expiresAt || Number.MAX_SAFE_INTEGER));
     const count = sorted.reduce((acc, e) => acc + e.count, 0);
     if (count <= 0) continue;
-    const def = ITEM_DEFS[itemId] || { id: itemId, name: itemId, category: "other", image: "", bgMode: "none", desc: "所持アイテム", effectUses: 0, bonusCap: 0, usable: false };
+    const def = getEffectiveItemDef(itemId) || { id: itemId, name: itemId, category: "other", image: "", bgMode: "none", desc: "所持アイテム", effectUses: 0, bonusCap: 0, usable: false, usableTitles: ["all"] };
     const nearest = sorted.find((e) => e.expiresAt > 0);
     list.push({
       id: itemId,
@@ -576,6 +576,8 @@ function buildClientItemsList(p) {
       effectUses: Number(def.effectUses) || 0,
       bonusCap: Number(def.bonusCap) || 0,
       usable: Boolean(def.usable),
+      usableTitles: Array.isArray(def.usableTitles) ? def.usableTitles : ["all"],
+      usableTitlesText: liveOps ? liveOps.formatUsableTitlesText(def.usableTitles) : "全タイトル共通",
       count,
       nearestExpiresAt: nearest ? nearest.expiresAt : 0,
       expiries: sorted.map((e) => ({ count: e.count, expiresAt: e.expiresAt })),
