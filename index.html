@@ -6110,10 +6110,6 @@
         lastPaneHtml = ""; updateGamePane();
       } else if (msg.type === "shatterFx") {
         if (appScreen !== "game" || liteMode) {
-        showNotice(`⚡ バルーンA チャンスタイム +${msg.add || 3}回！（残り${msg.totalLeft || 0}回 HIT2倍）`);
-        lastPaneHtml = ""; updateGamePane();
-      } else if (msg.type === "shatterFx") {
-        if (liteMode) {
           clearTimeout(shatterFxTimer);
           shatterFxState = null;
           lastPaneHtml = "";
