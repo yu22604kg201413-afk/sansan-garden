@@ -6965,7 +6965,7 @@
           } else {
             const cRates = (curStep && Array.isArray(curStep.ceilingRates) && curStep.ceilingRates.length === 8)
               ? curStep.ceilingRates
-              : (Array.isArray(modeObj.ceilingRates) && modeObj.ceilingRates.length === 8 ? modeObj.ceilingRates : [0.06, 0.10, 0.16, 0.26, 0.26, 0.16, 0.10, 0.06]);
+              : (Array.isArray(modeObj.ceilingRates) && modeObj.ceilingRates.length === 8 ? modeObj.ceilingRates : [0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04]);
             const cLevels = (curStep && Array.isArray(curStep.ceilingLevels) && curStep.ceilingLevels.length === 8)
               ? curStep.ceilingLevels
               : (Array.isArray(modeObj.ceilingLevels) && modeObj.ceilingLevels.length === 8 ? modeObj.ceilingLevels : [1, 1, 1, 1, 1, 1, 1, 1]);
