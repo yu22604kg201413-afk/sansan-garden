@@ -3823,6 +3823,90 @@
       gap: 8px; flex-wrap: wrap;
     }
     .inquiry-count { font-size: 0.74rem; font-weight: 800; color: var(--muted); }
+    .dev-inq-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(216, 178, 94, 0.34);
+    }
+    .dev-inq-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .dev-inq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .dev-inq-card {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(14, 26, 30, 0.95);
+      border: 1.5px solid rgba(246, 196, 83, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+    }
+    .dev-inq-card.is-done {
+      opacity: 0.62;
+      border-color: rgba(57, 217, 163, 0.35);
+    }
+    .dev-inq-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 900;
+    }
+    .dev-inq-badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      font-weight: 900;
+      background: rgba(255, 94, 87, 0.22);
+      border: 1px solid #ff6b6b;
+      color: #fecaca;
+    }
+    .dev-inq-card.is-done .dev-inq-badge {
+      background: rgba(57, 217, 163, 0.2);
+      border-color: var(--neon);
+      color: #c9fff0;
+    }
+    .dev-inq-meta {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #b7d2ce;
+      line-height: 1.4;
+      word-break: break-all;
+    }
+    .dev-inq-body {
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(5, 10, 12, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .dev-inq-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 2px;
+    }
     @media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
       .title-top-actions { top: 8px; right: 8px; gap: 6px; }
       .title-action-btn { min-width: 100px; padding: 6px 10px; font-size: 0.74rem; border-radius: 10px; }
