@@ -37,7 +37,7 @@
     body.mode-revival { --bg-1: #240908; --border: rgba(255,116,66,0.58); --neon: #ff6b35; --neon-glow: rgba(255,107,53,0.55); }
     body.mode-jpc { --bg-1: #180b30; --border: rgba(224,170,255,0.62); --neon: #d980fa; --neon-glow: rgba(217,128,250,0.58); }
 
-    * { box-sizing: border-box; }
+- { box-sizing: border-box; }
     html, body { height: 100%; height: 100dvh; margin: 0; }
     body {
       font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif;
@@ -7246,16 +7246,16 @@
                 <div class="shatter-grid">${cellsHtml}</div>
                 ${shockSvg}
                 ${pathSvg}
-                <div class="shatter-grid">${cellsHtml}</div>
-                ${shockSvg}
+                <div class="shatter-active-line-bar">▲ ACTIVE LINE（最下段のみ作動）▲</div>
               </div>
             </div>
           `;
         }
       }
-
-      if (html !== lastPaneHtml) {
-                const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
+        const sType = getCurrentShatterType();
+        const modeObj = sType === "B" ? sh.modeB : sh.modeA;
+        const hasBet = mySummary.baccarat.bet > 0, refBet = hasBet ? mySummary.baccarat.bet : 100;
+        const curMedals = hasBet ? Math.floor(mySummary.baccarat.bet * (Number(modeObj.totalRate) || 0) * st.bonusMult) : 0;
         setRollTarget("shatter_pay", curMedals, delayMs);
         const spSh = allProg.baccarat || {};
         if (isBetting) {
@@ -8878,3 +8878,6 @@
   </script>
 </body>
 </html>
+
+画面スクリプトでエラーが発生しました
+Uncaught SyntaxError: Unexpected token '}' (line:7406:5)
