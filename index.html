@@ -8967,9 +8967,16 @@
       const titleEl = document.getElementById("menuModalTitle");
       if (titleEl) {
         if (viewName === "support") titleEl.textContent = "SUPPORT";
+        else if (viewName === "dataLink") titleEl.textContent = "DATA LINK";
         else if (appScreen === "title" && (viewName === "options" || viewName === "mixer")) titleEl.textContent = "OPTIONS";
         else if (appScreen === "title" && viewName === "notice") titleEl.textContent = "NOTICE";
         else titleEl.textContent = "MENU";
+      }
+      if (viewName === "dataLink") {
+        const sUid = document.getElementById("supportUserIdText");
+        if (sUid) sUid.textContent = me.userId || "—";
+        const sMsg = document.getElementById("supportUidMsg");
+        if (sMsg) sMsg.textContent = "";
       }
       if (viewName === "mixer") { syncMixerInputs(); if (serverState) updateUI(); }
       if (viewName === "inbox" || viewName === "items") renderInboxAndItems();
