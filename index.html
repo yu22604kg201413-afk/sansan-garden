@@ -5575,7 +5575,7 @@
             stepIdx += 1;
             const waitMs =
               cur.kind === "path" ? 1300 :
-              cur.kind === "gradeup" ? 950 :
+              (Number.isInteger(cur.ceilingUpCol) && cur.ceilingUpCol >= 0) ? 740 :
               cur.kind === "rainbow_active" ? 720 :
               cur.kind === "reset" ? 820 :
               cur.kind === "gravity" || cur.kind === "refill" ? 480 :
